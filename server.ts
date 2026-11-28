@@ -5,8 +5,6 @@ import { sampleAccessRouter } from './src/server/demoAccess.ts';
 import { demoAccounts, isDeveloper } from './src/domain/demoAccounts.ts';
 import express, { type Request, type Response } from 'express';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   ServiceError,
   SupabasePrivateAssetStorage,
@@ -17,9 +15,6 @@ import {
 import type { AuditObjectType } from './src/domain/accountTypes.ts';
 import type { Department } from './src/domain/types.ts';
 import { VontaAddendumService } from './src/server/addendumService.ts';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -47,7 +42,7 @@ const defaultVontaService = defaultSupabaseAdmin
     )
   : null;
 
-const defaultAddendumService = new VontaAddendumService(() => new Date());
+export const defaultAddendumService = new VontaAddendumService(() => new Date());
 
 function handleRouteError(res: Response, err: unknown) {
   if (err instanceof ServiceError) {
@@ -986,34 +981,4 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
   });
 
   return app;
-}
-
-async function startServer() {
-  defaultAddendumService.startCutoffScheduler(30_000);
-  const app = createVontaApp();
-  const portFlag = process.argv.indexOf('--port');
-  const PORT = Number(portFlag >= 0 ? process.argv[portFlag + 1] : process.env.PORT) || 3000;
-
-  if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
-  }
-
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`VONTA server running on http://localhost:${PORT}`);
-  });
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
-  void startServer();
 }
