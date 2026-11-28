@@ -38,7 +38,7 @@ Open `/demo/access`. All six sample accounts use the public demo password `demo1
 | owner-demo | owner-demo@demo.vonta.example |
 | admin-demo | admin-demo@demo.vonta.example |
 
-A demo cookie grants access to sample data only. Production accounts use Supabase Auth and active project memberships. Set the server secret in Vercel to keep sample sessions valid across function instances. Local development without a database uses a temporary signer.
+A demo cookie grants access to sample data only. Production accounts use Supabase Auth and active project memberships. All Vercel function instances in one deployment accept the same sample session, even before you configure Supabase. The build generates a private sample signer outside the web assets. Local development uses a temporary signer.
 
 ## Project workflows
 

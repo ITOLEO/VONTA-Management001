@@ -6,13 +6,12 @@ import { demoAccounts, demoForEmail } from '../domain/demoAccounts';
 const cookieName = 'vonta_sample';
 const lifetime = 8 * 60 * 60;
 const localKey = randomBytes(32);
-function signature(data: string) {
-  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || localKey;
+function signature(data: string, key: Buffer | string) {
   return createHmac('sha256', key)
     .update('vonta-sample-session/v1/' + data)
     .digest('hex');
 }
-function readDemo(req: Request) {
+function readDemo(req: Request, key: Buffer | string) {
   const raw =
     (req.headers.cookie || '')
       .split(';')
@@ -27,10 +26,11 @@ function readDemo(req: Request) {
     Number(expiry) <= Date.now() / 1000
   )
     return null;
-  if (!timingSafeEqual(Buffer.from(mac), Buffer.from(signature(role + '.' + expiry)))) return null;
+  if (!timingSafeEqual(Buffer.from(mac), Buffer.from(signature(role + '.' + expiry, key)))) return null;
   return demoAccounts.find((a) => a.role === role) ?? null;
 }
-export function sampleAccessRouter(client: SupabaseClient | null) {
+export function sampleAccessRouter(client: SupabaseClient | null, deploymentKey?: Buffer) {
+  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || deploymentKey || localKey;
   const router = Router();
   const options = {
     httpOnly: true,
@@ -64,15 +64,15 @@ export function sampleAccessRouter(client: SupabaseClient | null) {
         .upsert({ role: account.role, last_sign_in_at: new Date().toISOString() });
       if (error) console.warn('Demo sign-in activity could not be recorded.', error.code);
     }
-    res.cookie(cookieName, payload + '.' + signature(payload), {
+    res.cookie(cookieName, payload + '.' + signature(payload, key), {
       ...options,
       maxAge: lifetime * 1000,
     });
     res.json({ role: account.role });
   });
-  router.get('/session', (req, res) => res.json({ role: readDemo(req)?.role ?? null }));
+  router.get('/session', (req, res) => res.json({ role: readDemo(req, key)?.role ?? null }));
   router.get('/directory', (req, res) => {
-    if (readDemo(req)?.role !== 'admin') {
+    if (readDemo(req, key)?.role !== 'admin') {
       res.sendStatus(403);
       return;
     }

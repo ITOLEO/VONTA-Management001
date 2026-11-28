@@ -14,7 +14,7 @@
   ],
   "functions": {
     "api/index.mjs": {
-      "includeFiles": "build/vonta-server.mjs"
+      "includeFiles": "build/**"
     }
   }
 }

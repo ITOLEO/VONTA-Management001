@@ -63,6 +63,7 @@ function handleRouteError(res: Response, err: unknown) {
 }
 
 export interface CreateVontaAppOptions {
+  demoSigningKey?: Buffer;
   service?: VontaDomainService;
   addendumService?: VontaAddendumService;
   authVerifier?: (token: string) => Promise<AuthenticatedActor | null>;
@@ -79,15 +80,6 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
     req: Request,
     res: Response
   ): Promise<{ actor: AuthenticatedActor; service: VontaDomainService } | null> {
-    if (!activeService) {
-      res.status(503).json({
-        code: 'SUPABASE_NOT_CONFIGURED',
-        message:
-          'Supabase server credentials (SUPABASE_URL and SUPABASE_SECRET_KEY) are not configured in this environment.',
-      });
-      return null;
-    }
-
     const header = req.headers.authorization;
     if (!header || !header.startsWith('Bearer ')) {
       res.status(401).json({
@@ -102,6 +94,15 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
       res.status(401).json({
         code: 'UNAUTHORIZED',
         message: 'Missing bearer access token.',
+      });
+      return null;
+    }
+
+    if (!activeService) {
+      res.status(503).json({
+        code: 'SUPABASE_NOT_CONFIGURED',
+        message:
+          'Supabase server credentials (SUPABASE_URL and SUPABASE_SECRET_KEY) are not configured in this environment.',
       });
       return null;
     }
@@ -218,7 +219,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
     };
   }
 
-  app.use('/api/demo', sampleAccessRouter(defaultSupabaseAdmin));
+  app.use('/api/demo', sampleAccessRouter(defaultSupabaseAdmin, options?.demoSigningKey));
   app.get('/api/admin/directory', async (req, res) => {
     res.setHeader('Cache-Control', 'private, no-store');
     try {
