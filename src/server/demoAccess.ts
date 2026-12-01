@@ -263,12 +263,15 @@ export function sampleAccessRouter(client: SupabaseClient | null, deploymentKey?
     });
 
     if (rpcError) {
+      const errCode = rpcError.code || 'RPC_ERROR';
+      const isMissingFunction = errCode === 'PGRST202' || errCode === '42883';
       return {
         ok: false,
         status: 503,
         code: 'MIGRATION_REQUIRED',
-        message:
-          'Demo workspace activation function is missing in Supabase. Run the complete SQL migration first.',
+        message: isMissingFunction
+          ? 'Demo workspace activation function is missing in Supabase. Run the complete SQL migration first.'
+          : `Supabase demo activation failed (${errCode}): ${rpcError.message}`,
       };
     }
 

@@ -334,8 +334,9 @@ returns table (
 )
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, auth
 as $$
+#variable_conflict use_column
 declare
   v_now timestamptz := now();
 begin
@@ -388,5 +389,7 @@ $$;
 
 revoke all on function public.enter_demo_workspace(text) from public, anon, authenticated;
 grant execute on function public.enter_demo_workspace(text) to service_role;
+
+notify pgrst, 'reload schema';
 
 commit;
