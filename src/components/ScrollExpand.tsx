@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
   type CSSProperties,
   type HTMLAttributes,
   type ReactNode,
@@ -69,6 +70,7 @@ export default function ScrollExpand({
   const trackRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
+  const posterImgRef = useRef<HTMLImageElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const outerTitleRef = useRef<HTMLDivElement | null>(null);
@@ -78,6 +80,12 @@ export default function ScrollExpand({
   const hintRef = useRef<HTMLDivElement | null>(null);
   const topBandRef = useRef<HTMLDivElement | null>(null);
   const bottomBandRef = useRef<HTMLDivElement | null>(null);
+  const [videoReady, setVideoReady] = useState(false);
+  const [activePoster, setActivePoster] = useState(poster || '/media/hero.webp');
+
+  useEffect(() => {
+    setActivePoster(poster || '/media/hero.webp');
+  }, [poster]);
 
   const propsRef = useRef({
     startWidth,
@@ -116,6 +124,12 @@ export default function ScrollExpand({
     video.defaultMuted = true;
     video.playsInline = true;
 
+    const markReadyIfDecoded = () => {
+      if (video.readyState >= 2 && video.videoWidth > 0) {
+        setVideoReady(true);
+      }
+    };
+
     const tryPlay = () => {
       if (video.paused) {
         void video.play().catch(() => {
@@ -124,9 +138,21 @@ export default function ScrollExpand({
       }
     };
 
+    markReadyIfDecoded();
     tryPlay();
 
-    const handleReady = () => tryPlay();
+    const handleReady = () => {
+      markReadyIfDecoded();
+      tryPlay();
+    };
+    const handlePlaying = () => {
+      setVideoReady(true);
+    };
+    const handleTimeUpdate = () => {
+      if (video.currentTime > 0 && video.videoWidth > 0) {
+        setVideoReady(true);
+      }
+    };
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') tryPlay();
     };
@@ -137,6 +163,8 @@ export default function ScrollExpand({
     video.addEventListener('loadedmetadata', handleReady);
     video.addEventListener('loadeddata', handleReady);
     video.addEventListener('canplay', handleReady);
+    video.addEventListener('playing', handlePlaying);
+    video.addEventListener('timeupdate', handleTimeUpdate);
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('scroll', handleFirstInteraction, { passive: true, once: true });
     window.addEventListener('pointerdown', handleFirstInteraction, { passive: true, once: true });
@@ -158,6 +186,8 @@ export default function ScrollExpand({
       video.removeEventListener('loadedmetadata', handleReady);
       video.removeEventListener('loadeddata', handleReady);
       video.removeEventListener('canplay', handleReady);
+      video.removeEventListener('playing', handlePlaying);
+      video.removeEventListener('timeupdate', handleTimeUpdate);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('scroll', handleFirstInteraction);
       window.removeEventListener('pointerdown', handleFirstInteraction);
@@ -182,7 +212,11 @@ export default function ScrollExpand({
 
     frame.style.clipPath = state.clipPath;
     frame.style.setProperty('-webkit-clip-path', state.clipPath);
-    media.style.transform = `scale(${state.mediaScale.toFixed(4)})`;
+    const mediaTransform = `scale(${state.mediaScale.toFixed(4)})`;
+    media.style.transform = mediaTransform;
+    if (posterImgRef.current) {
+      posterImgRef.current.style.transform = mediaTransform;
+    }
 
     if (rootRef.current) {
       rootRef.current.dataset.expandProgress = state.progress.toFixed(3);
@@ -314,21 +348,44 @@ export default function ScrollExpand({
 
   const media =
     mediaType === 'video' ? (
-      <video
-        ref={videoRef}
-        data-testid="scroll-expand-video"
-        className="scroll-expand__media"
-        poster={poster}
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="auto"
-        aria-hidden="true"
-      >
-        {src ? <source src={src} type="video/mp4" /> : null}
-        {fallbackSrc ? <source src={fallbackSrc} type="video/mp4" /> : null}
-      </video>
+      <>
+        {activePoster ? (
+          <img
+            ref={posterImgRef}
+            className="scroll-expand__media scroll-expand__poster"
+            src={activePoster}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            onError={() => {
+              if (activePoster !== '/media/hero.webp') {
+                setActivePoster('/media/hero.webp');
+              }
+            }}
+          />
+        ) : null}
+        <video
+          ref={videoRef}
+          data-testid="scroll-expand-video"
+          className="scroll-expand__media"
+          src={src || fallbackSrc || undefined}
+          poster={activePoster}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          aria-hidden="true"
+          onLoadedData={(e) => {
+            if (e.currentTarget.videoWidth > 0) setVideoReady(true);
+          }}
+          onPlaying={() => setVideoReady(true)}
+          style={{
+            opacity: videoReady ? 1 : 0,
+            transition: 'opacity 260ms ease',
+          }}
+        />
+      </>
     ) : (
       <img ref={imgRef} className="scroll-expand__media" src={src} alt={alt} draggable={false} />
     );

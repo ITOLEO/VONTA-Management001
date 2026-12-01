@@ -19,7 +19,6 @@ import { VontaSplashScreen, shouldShowLandingSplash } from '../components/VontaS
 import AccordionGallery, { type AccordionGalleryItem } from '../components/AccordionGallery';
 import FeaturePanoramaBanner from '../components/FeaturePanoramaBanner';
 import HeroVideoStage, {
-  HERO_VIDEO_ORIGINAL_SRC,
   HERO_VIDEO_POSTER_SRC,
   HERO_VIDEO_WEB_SRC,
 } from '../components/HeroVideoStage';
@@ -391,7 +390,6 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
               <ScrollExpand
                 mediaType="video"
                 src={HERO_VIDEO_WEB_SRC}
-                fallbackSrc={HERO_VIDEO_ORIGINAL_SRC}
                 poster={HERO_VIDEO_POSTER_SRC}
                 title="VONTA MANAGEMENT"
                 scrollHint="Scroll to expand"

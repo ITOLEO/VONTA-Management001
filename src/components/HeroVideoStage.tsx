@@ -7,8 +7,9 @@ import {
 } from '../utils/heroVideoMorph';
 
 export const HERO_VIDEO_WEB_SRC = '/media/vonta-hero.mp4';
-export const HERO_VIDEO_ORIGINAL_SRC = '/assets/aistudio/VONTA_MOCKUP_video_80582a45.mp4';
+export const HERO_VIDEO_ORIGINAL_SRC = '/media/vonta-hero.mp4';
 export const HERO_VIDEO_POSTER_SRC = '/media/vonta-hero-poster.jpg';
+export const HERO_VIDEO_FALLBACK_POSTER_SRC = '/media/hero.webp';
 
 interface HeroVideoStageProps {
   onNavbarSolidChange?: (solid: boolean) => void;
@@ -18,17 +19,30 @@ export default function HeroVideoStage({ onNavbarSolidChange }: HeroVideoStagePr
   const prefersReducedMotion = Boolean(useReducedMotion());
   const stageRef = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  const posterRef = useRef<HTMLImageElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const topScrimRef = useRef<HTMLDivElement>(null);
   const bottomScrimRef = useRef<HTMLDivElement>(null);
   const captionRef = useRef<HTMLDivElement>(null);
   const lastSolidRef = useRef<boolean | null>(null);
   const [phraseIndex, setPhraseIndex] = useState(0);
+  const [videoReady, setVideoReady] = useState(false);
+  const [posterSrc, setPosterSrc] = useState(HERO_VIDEO_POSTER_SRC);
 
   // Keep full-duration video playing smoothly without ever trimming or resetting on scroll
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+
+    const markReadyIfDecoded = () => {
+      if (video.readyState >= 2 && video.videoWidth > 0) {
+        setVideoReady(true);
+      }
+    };
 
     const tryPlay = () => {
       if (video.paused) {
@@ -38,25 +52,52 @@ export default function HeroVideoStage({ onNavbarSolidChange }: HeroVideoStagePr
       }
     };
 
+    markReadyIfDecoded();
     tryPlay();
 
-    const handleCanPlay = () => tryPlay();
+    const handleLoadedData = () => {
+      markReadyIfDecoded();
+      tryPlay();
+    };
+    const handlePlaying = () => {
+      setVideoReady(true);
+    };
+    const handleCanPlay = () => {
+      markReadyIfDecoded();
+      tryPlay();
+    };
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') tryPlay();
     };
+    const handleFirstInteraction = () => {
+      tryPlay();
+    };
     const handleTimeUpdate = () => {
+      if (video.currentTime > 0 && video.videoWidth > 0) {
+        setVideoReady(true);
+      }
       const nextIdx = pickHeroPhraseIndex(video.currentTime, video.duration || 47.6);
       setPhraseIndex((prev) => (prev === nextIdx ? prev : nextIdx));
     };
 
+    video.addEventListener('loadedmetadata', handleCanPlay);
+    video.addEventListener('loadeddata', handleLoadedData);
     video.addEventListener('canplay', handleCanPlay);
+    video.addEventListener('playing', handlePlaying);
     video.addEventListener('timeupdate', handleTimeUpdate);
     document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('scroll', handleFirstInteraction, { passive: true, once: true });
+    window.addEventListener('pointerdown', handleFirstInteraction, { passive: true, once: true });
 
     return () => {
+      video.removeEventListener('loadedmetadata', handleCanPlay);
+      video.removeEventListener('loadeddata', handleLoadedData);
       video.removeEventListener('canplay', handleCanPlay);
+      video.removeEventListener('playing', handlePlaying);
       video.removeEventListener('timeupdate', handleTimeUpdate);
       document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('scroll', handleFirstInteraction);
+      window.removeEventListener('pointerdown', handleFirstInteraction);
     };
   }, []);
 
@@ -68,6 +109,7 @@ export default function HeroVideoStage({ onNavbarSolidChange }: HeroVideoStagePr
       rafId = 0;
       const stage = stageRef.current;
       const frame = frameRef.current;
+      const poster = posterRef.current;
       const video = videoRef.current;
       const topScrim = topScrimRef.current;
       const bottomScrim = bottomScrimRef.current;
@@ -93,8 +135,12 @@ export default function HeroVideoStage({ onNavbarSolidChange }: HeroVideoStagePr
               ? 'block'
               : 'compact-height';
 
+      const mediaTransform = `translate3d(0, ${morph.videoTranslateYPct}%, 0) scale(${morph.videoScale})`;
+      if (poster) {
+        poster.style.transform = mediaTransform;
+      }
       if (video) {
-        video.style.transform = `translate3d(0, ${morph.videoTranslateYPct}%, 0) scale(${morph.videoScale})`;
+        video.style.transform = mediaTransform;
       }
 
       if (topScrim) {
@@ -141,21 +187,40 @@ export default function HeroVideoStage({ onNavbarSolidChange }: HeroVideoStagePr
     >
       <div className="vt-hero-sticky">
         <div ref={frameRef} data-testid="hero-video-frame" className="vt-hero-frame">
+          <img
+            ref={posterRef}
+            src={posterSrc}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            onError={() => {
+              if (posterSrc !== HERO_VIDEO_FALLBACK_POSTER_SRC) {
+                setPosterSrc(HERO_VIDEO_FALLBACK_POSTER_SRC);
+              }
+            }}
+            className="vt-hero-video"
+          />
           <video
             ref={videoRef}
             data-testid="hero-video-player"
             className="vt-hero-video"
+            src={HERO_VIDEO_WEB_SRC}
             autoPlay
             muted
             loop
             playsInline
             preload="auto"
-            poster={HERO_VIDEO_POSTER_SRC}
+            poster={posterSrc}
             aria-hidden="true"
-          >
-            <source src={HERO_VIDEO_WEB_SRC} type="video/mp4" />
-            <source src={HERO_VIDEO_ORIGINAL_SRC} type="video/mp4" />
-          </video>
+            onLoadedData={(e) => {
+              if (e.currentTarget.videoWidth > 0) setVideoReady(true);
+            }}
+            onPlaying={() => setVideoReady(true)}
+            style={{
+              opacity: videoReady ? 1 : 0,
+              transition: 'opacity 260ms ease',
+            }}
+          />
 
           {/* Subtle top scrim ensures WCAG AA legibility for white navbar over bright frames */}
           <div ref={topScrimRef} className="vt-hero-scrim-top" aria-hidden="true" />
