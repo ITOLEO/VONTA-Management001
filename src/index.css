@@ -2,8 +2,9 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
-  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Manrope", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-editorial: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --color-vonta-navy: #1B2A4A;
   --color-vonta-orange: #D4652F;
   --color-vonta-action: #A64011;
@@ -22,7 +23,7 @@
   --vonta-bg-subtle: #F7F7F5;
   --vonta-bg-elevated: #FAF9F6;
   --vonta-text-primary: #1B2A4A;
-  --vonta-text-secondary: #4F5C67;
+  --vonta-text-secondary: #52606B;
   --vonta-border-default: #D9DEE2;
   --vonta-border-subtle: #E6E8EB;
   --vonta-accent: #D4652F;
@@ -51,7 +52,7 @@ html[data-theme="dark"] {
     background-color: var(--vonta-bg-canvas);
     color: var(--vonta-text-primary);
     font-size: 16px;
-    line-height: 1.5;
+    line-height: 1.6;
   }
 
   body {
@@ -66,6 +67,7 @@ html[data-theme="dark"] {
   h3,
   h4 {
     font-family: var(--font-display);
+    letter-spacing: -0.035em;
   }
 
   button,
@@ -77,58 +79,69 @@ html[data-theme="dark"] {
     font-family: var(--font-sans);
   }
 
+  table th,
+  table td {
+    padding-top: 0.95rem;
+    padding-bottom: 0.95rem;
+  }
+
   *:focus-visible {
     outline: 2px solid var(--vonta-focus);
     outline-offset: 2px;
   }
 }
 
-/* Stage 01: Shared VONTA typography roles (Manrope headings, Inter body & controls) */
+/* Shared VONTA typography roles (Inter clean geometric system) */
 .font-display {
   font-family: var(--font-display);
 }
 
+.font-editorial {
+  font-family: var(--font-editorial);
+}
+
 .vonta-display {
   font-family: var(--font-display);
-  font-size: clamp(2.25rem, 4vw, 4rem);
+  font-size: clamp(2.25rem, 4vw, 52px);
   line-height: 1.08;
-  letter-spacing: -0.028em;
-  font-weight: 700;
+  letter-spacing: -0.035em;
+  font-weight: 600;
   text-wrap: balance;
 }
 
 .vonta-page-title {
   font-family: var(--font-display);
-  font-size: clamp(1.5rem, 1.85vw, 1.875rem);
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  font-weight: 700;
+  font-size: clamp(1.55rem, 2vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  font-weight: 600;
 }
 
 .vonta-section-title {
   font-family: var(--font-display);
-  font-size: clamp(1.125rem, 1.25vw, 1.25rem);
+  font-size: clamp(1.15rem, 1.3vw, 1.35rem);
   line-height: 1.3;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.025em;
   font-weight: 600;
 }
 
 .vonta-body {
   font-family: var(--font-sans);
+  font-weight: 400;
   font-size: 1rem;
-  line-height: 1.55;
+  line-height: 1.6;
 }
 
 .vonta-control {
   font-family: var(--font-sans);
   font-size: 0.875rem;
-  line-height: 1.43;
+  line-height: 1.45;
 }
 
 .vonta-meta {
   font-family: var(--font-sans);
   font-size: 0.8125rem;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 /* Keep ultra-small legacy micro-labels legible at 12px without inflating 12–14px controls, clocks, or PIN IDs */

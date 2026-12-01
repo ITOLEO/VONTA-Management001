@@ -67,7 +67,7 @@ export function AuthPage({ defaultMode = 'sign-in' }: { defaultMode?: AuthMode }
         setFormInfo(
           supabase
             ? 'Verification processed. Continue to your projects or sign in.'
-            : 'Supabase Auth is not configured in this environment. Verification parameters were cleared from the URL.'
+            : 'Live sign-in is unavailable in this environment. Verification parameters were cleared from the URL.'
         );
       }
     };
@@ -137,9 +137,7 @@ export function AuthPage({ defaultMode = 'sign-in' }: { defaultMode?: AuthMode }
       return;
     }
     if (!isConfigured) {
-      setFormError(
-        'Supabase Auth is not configured in this environment. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to enable live sign-in.'
-      );
+      setFormError('Live sign-in is unavailable in this environment.');
       return;
     }
 
@@ -217,7 +215,6 @@ export function AuthPage({ defaultMode = 'sign-in' }: { defaultMode?: AuthMode }
                     : 'Your verification link has been processed.'}
           </p>
 
-          {!isConfigured && !demoAccount && <p role="status" className="vt-note">Live account access is waiting for configuration. Sample accounts are available.</p>}
           {demoAccount && <p className="vt-note">Sample password <code>demo123123</code></p>}
           {mode === 'callback' ? (
             <div className="mt-5 space-y-4">

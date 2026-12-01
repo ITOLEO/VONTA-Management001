@@ -15,6 +15,7 @@ import { ResetDemoModal } from './ResetDemoModal';
 import { ProfileMenu } from './ProfileMenu';
 import { ProjectClock } from './ProjectClock';
 import { ProjectHeaderActions } from './ProjectHeaderActions';
+import { VontaWordmark } from './VontaWordmark';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import {
   buildProjectSearchDestinations,
@@ -192,9 +193,9 @@ export function ProjectNavbar({
             <Link
               to={routes.directoryPath}
               data-testid="vonta-navbar-logo"
-              className="shrink-0 whitespace-nowrap rounded text-[17px] leading-[24px] font-bold tracking-tight text-[#1B2A4A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] sm:text-[18px]"
+              className="inline-flex shrink-0 items-center rounded py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
             >
-              VONTA
+              <VontaWordmark className="h-[18px] w-auto sm:h-[20px]" alt="VONTA" />
             </Link>
 
             {inProjectContext ? (

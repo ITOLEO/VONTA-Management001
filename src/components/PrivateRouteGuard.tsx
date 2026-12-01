@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { ArrowRight, Loader2, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { VontaWordmark } from './VontaWordmark';
 
 /**
  * Protects all private /projects/* and /profile routes.
@@ -37,9 +38,9 @@ export function PrivateRouteGuard({ children }: { children: React.ReactNode }) {
           <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between px-4 sm:px-6 lg:px-8">
             <Link
               to="/"
-              className="text-[18px] leading-[24px] font-bold tracking-tight text-[#1B2A4A]"
+              className="inline-flex items-center rounded py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
             >
-              VONTA
+              <VontaWordmark className="h-[19px] w-auto" alt="VONTA" />
             </Link>
             <Link
               to="/auth/sign-in"
@@ -57,7 +58,7 @@ export function PrivateRouteGuard({ children }: { children: React.ReactNode }) {
           >
             <div className="flex items-center gap-2 text-[13px] leading-[18px] font-semibold text-[#A64011]">
               <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Sign-in required · Authentication staging not configured
+              Sign-in required
             </div>
             <h1 className="mt-2 text-[26px] leading-[32px] font-bold tracking-tight text-[#1B2A4A]">
               Sign in to access private projects
@@ -65,12 +66,7 @@ export function PrivateRouteGuard({ children }: { children: React.ReactNode }) {
             <p className="mt-2 text-[15px] leading-[22px] text-[#4F5C67]">
               Private routes under <code className="rounded bg-[#F4F3EF] px-1.5 py-0.5 text-[13px]">/projects</code>{' '}
               and <code className="rounded bg-[#F4F3EF] px-1.5 py-0.5 text-[13px]">/profile</code>{' '}
-              require a live Supabase session. Demo projects are never loaded here.
-            </p>
-            <p className="mt-2 text-[13px] leading-[18px] text-[#4F5C67]">
-              Configure <code className="rounded bg-[#F4F3EF] px-1 py-0.5">VITE_SUPABASE_URL</code>{' '}
-              and <code className="rounded bg-[#F4F3EF] px-1 py-0.5">VITE_SUPABASE_PUBLISHABLE_KEY</code>{' '}
-              for the browser, plus server credentials in the environment, to enable live sign-in.
+              require an active account session. Demo projects are never loaded here.
             </p>
 
             <div className="mt-6 flex flex-wrap items-center gap-3">

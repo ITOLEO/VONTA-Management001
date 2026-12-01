@@ -55,6 +55,10 @@ export function formatThemeLabel(choice: ThemeChoice): string {
   }
 }
 
+export function getToggledTheme(resolved: ResolvedTheme): 'light' | 'dark' {
+  return resolved === 'dark' ? 'light' : 'dark';
+}
+
 export function useThemePreference(): {
   theme: ThemeChoice;
   resolvedTheme: ResolvedTheme;

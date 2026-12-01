@@ -132,8 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!supabase) {
         return {
           ok: false,
-          error:
-            'Supabase Auth is not configured (missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY).',
+          error: 'Live authentication is unavailable in this environment.',
         };
       }
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -160,8 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!supabase) {
         return {
           ok: false,
-          error:
-            'Supabase Auth is not configured (missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY).',
+          error: 'Live authentication is unavailable in this environment.',
         };
       }
       const redirectTo =
@@ -199,8 +197,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!supabase) {
       return {
         ok: false,
-        error:
-          'Supabase Auth is not configured (missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY).',
+        error: 'Live authentication is unavailable in this environment.',
       };
     }
     const redirectTo =
@@ -219,7 +216,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const completePasswordReset = useCallback(
     async (newPassword: string): Promise<AuthActionResult> => {
       if (!supabase) {
-        return { ok: false, error: 'Supabase Auth is not configured.' };
+        return { ok: false, error: 'Live authentication is unavailable in this environment.' };
       }
       const { data, error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) {

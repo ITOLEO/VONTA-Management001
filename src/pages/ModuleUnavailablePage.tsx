@@ -10,6 +10,7 @@ import {
 } from '../domain/budgetLedger';
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { ContextualRail } from '../components/ContextualRail';
+import { VontaWordmark } from '../components/VontaWordmark';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import {
   ACCOUNTING_VIEWS,
@@ -460,8 +461,8 @@ export function ModuleUnavailablePage({ moduleKey }: { moduleKey: string }) {
             data-testid="module-dev-card"
             className="w-full max-w-md rounded-xl border border-[#D9DEE2] bg-white px-8 py-12 text-center"
           >
-            <div className="text-[20px] leading-[24px] font-bold tracking-tight text-[#1B2A4A]">
-              VONTA
+            <div className="flex justify-center">
+              <VontaWordmark className="h-[22px] w-auto" alt="VONTA" />
             </div>
             <h1
               id="module-dev-heading"

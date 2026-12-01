@@ -60,7 +60,7 @@ export class GeminiBlueprintExtractor implements BlueprintAiExtractor {
     if (!apiKey) {
       throw new AiProviderUnavailableError(
         'AI_PROVIDER_UNCONFIGURED',
-        'GEMINI_API_KEY is not configured on the server. Your blueprint source and draft remain saved—retry once the AI provider is configured, or draft calibrated walls manually in Review.'
+        'Blueprint AI extraction is currently unavailable in this environment. Your blueprint source and draft remain saved, and you can draft calibrated walls manually in Review.'
       );
     }
 
