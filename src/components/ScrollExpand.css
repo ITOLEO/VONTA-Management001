@@ -172,11 +172,17 @@
   font-size: 13.5px;
   font-weight: 500;
   letter-spacing: 0.03em;
-  color: var(--muted, #52606b);
+  color: rgba(82, 96, 107, 0.52);
+  color: color-mix(in srgb, var(--muted, #52606b) 54%, transparent);
   pointer-events: none;
   user-select: none;
   white-space: nowrap;
   will-change: opacity, transform;
+}
+
+html[data-theme='dark'] .scroll-expand__hint {
+  color: rgba(169, 183, 198, 0.52);
+  color: color-mix(in srgb, var(--muted, #a9b7c6) 54%, transparent);
 }
 
 /* Infinite seamless horizontal logo marquee matching VONTA watermark aesthetic */
@@ -216,7 +222,7 @@
 }
 
 .vonta-marquee__logo {
-  height: clamp(38px, 4.4vw, 62px);
+  height: clamp(52px, 6.2vw, 88px);
   width: auto;
   display: block;
   flex-shrink: 0;
@@ -267,7 +273,7 @@ html[data-theme='dark'] .vonta-marquee__logo {
   }
 
   .vonta-marquee__logo {
-    height: 32px;
+    height: 42px;
   }
 
   .scroll-expand__hint {
