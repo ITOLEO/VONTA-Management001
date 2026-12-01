@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
+import { useDownwardScrollReveal } from '../utils/downwardScrollReveal';
 import {
   Box,
   ChevronLeft,
@@ -10,7 +11,6 @@ import {
   MapPin,
   SlidersHorizontal,
   Users,
-  Workflow,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -18,9 +18,17 @@ import { Brand, PublicFooter, PublicHeader } from '../components/PublicSiteChrom
 import { VontaSplashScreen, shouldShowLandingSplash } from '../components/VontaSplashScreen';
 import AccordionGallery, { type AccordionGalleryItem } from '../components/AccordionGallery';
 import FeaturePanoramaBanner from '../components/FeaturePanoramaBanner';
+import HeroVideoStage, {
+  HERO_VIDEO_ORIGINAL_SRC,
+  HERO_VIDEO_POSTER_SRC,
+  HERO_VIDEO_WEB_SRC,
+} from '../components/HeroVideoStage';
 import HowItWorksShowcase from '../components/HowItWorksShowcase';
 import ProjectControlsShowcase from '../components/ProjectControlsShowcase';
+import ScrollExpand from '../components/ScrollExpand';
 import ScrollRevealTitle from '../components/ScrollRevealTitle';
+import ScrollStack, { ScrollStackItem } from '../components/ScrollStack';
+import VontaLogoMarquee from '../components/VontaLogoMarquee';
 import workerRoleImg from '../assets/images/vonta_role_worker_1796006931410.jpg';
 import mandorRoleImg from '../assets/images/vonta_role_mandor_1796006934399.jpg';
 import accountingRoleImg from '../assets/images/vonta_role_accounting_1796006933906.jpg';
@@ -116,33 +124,48 @@ const steps = [
 ];
 
 function SectionLabel({
-  number,
   text,
   icon: Icon,
+  immediate = false,
 }: {
-  number: string;
   text: string;
   icon: LucideIcon;
+  immediate?: boolean;
 }) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const labelRef = useRef<HTMLSpanElement | null>(null);
+  const reveal = useDownwardScrollReveal(labelRef, {
+    disabled: prefersReducedMotion || immediate,
+    enterOffsetRatio: 0.12,
+  });
+
   return (
-    <motion.span
-      className="vt-label"
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 0.46, ease: [0.22, 1, 0.36, 1] }}
+    <span
+      ref={labelRef}
+      className="inline-flex"
+      data-reveal-state={reveal.visible ? 'visible' : 'hidden'}
     >
-      <span className="vt-label-num">{number}</span>
-      <Icon size={15} strokeWidth={1.85} className="vt-label-icon" aria-hidden="true" />
-      <span className="vt-label-text">{text}</span>
-    </motion.span>
+      <motion.span
+        className="vt-label"
+        initial={false}
+        animate={reveal.visible ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+        transition={
+          reveal.visible && reveal.animate && !prefersReducedMotion
+            ? { duration: 0.46, ease: [0.22, 1, 0.36, 1] }
+            : { duration: 0 }
+        }
+      >
+        <Icon size={15} strokeWidth={1.85} className="vt-label-icon" aria-hidden="true" />
+        <span className="vt-label-text">{text}</span>
+      </motion.span>
+    </span>
   );
 }
 export function LandingPage({ section = 'overview' }: { section?: PublicSection }) {
   const { user } = useAuth();
   const location = useLocation();
   const [step, setStep] = useState(0);
+  const [navbarSolid, setNavbarSolid] = useState<boolean>(section !== 'overview');
   const [showSplash, setShowSplash] = useState<boolean>(
     () => section === 'overview' && shouldShowLandingSplash(location.search)
   );
@@ -151,6 +174,16 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
   }, []);
   const selected = steps[step];
   const access = user ? '/projects' : '/auth/sign-in';
+
+  useEffect(() => {
+    if (section !== 'overview') {
+      setNavbarSolid(true);
+    } else if (location.hash) {
+      setNavbarSolid(true);
+    } else {
+      setNavbarSolid(false);
+    }
+  }, [section, location.hash]);
 
   useEffect(() => {
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -165,10 +198,11 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
       <a className="vt-skip" href="#content">
         Skip to content
       </a>
-      <PublicHeader />
+      <PublicHeader overlayHero={section === 'overview'} solidOverHero={navbarSolid} />
       <main id="content">
         {section === 'overview' ? (
           <>
+            <HeroVideoStage onNavbarSolidChange={setNavbarSolid} />
             <section className="vt-intro">
               <ScrollRevealTitle delay={0.03} yOffset={20} duration={0.52}>
                 <h1>
@@ -190,109 +224,141 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
                 </Link>
               </div>
             </section>
-            <section id="who-uses-vonta" className="vt-roles">
-              <div className="vt-inner">
-                <div className="vt-roles-head">
-                  <SectionLabel number="01" text="Who uses VONTA" icon={Users} />
-                  <ScrollRevealTitle delay={0.09} yOffset={24}>
-                    <h2>Five roles. One live site.</h2>
-                  </ScrollRevealTitle>
-                </div>
-                <AccordionGallery
-                  items={roleItems}
-                  defaultIndex={2}
-                  expandRatio={0.46}
-                  trigger="hover"
-                  accentColor="#D4652F"
-                  overlayColor="#1B2A4A"
-                  textColor="#FFFFFF"
-                  grayscale
-                  showLabels
-                  duration={0.6}
-                  ease="power3.out"
-                  parallax={0.5}
-                  tilt={8}
-                  stagger={0.06}
-                  height={540}
-                  gap={16}
-                  radius={18}
-                  orientation="horizontal"
-                  ariaLabel="Who uses VONTA: Worker, Foreman, Accounting, Contractor, and Business Owner"
-                />
-              </div>
-            </section>
-            <section id="how-it-works" className="vt-how">
-              <div className="vt-inner">
-                <div className="vt-how-head">
-                  <SectionLabel number="02" text="How it works" icon={Workflow} />
-                  <ScrollRevealTitle delay={0.09} yOffset={24}>
-                    <h2>How it works</h2>
-                  </ScrollRevealTitle>
-                </div>
-                <HowItWorksShowcase />
-              </div>
-            </section>
-            <section id="blueprint-to-3d" className="vt-tour vt-inner">
-              <div className="vt-heading">
-                <div>
-                  <SectionLabel number="03" text="Sample project · A-03" icon={Compass} />
-                  <ScrollRevealTitle delay={0.09} yOffset={24}>
-                    <h2>Inside Paviliun Kerja</h2>
-                  </ScrollRevealTitle>
-                </div>
-                <div className="vt-pager" aria-label="Sample project steps">
-                  <button
-                    type="button"
-                    aria-label="Previous step"
-                    disabled={step === 0}
-                    onClick={() => setStep(step - 1)}
-                  >
-                    <ChevronLeft />
-                  </button>
-                  <span>
-                    {step + 1} / {steps.length}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Next step"
-                    disabled={step === steps.length - 1}
-                    onClick={() => setStep(step + 1)}
-                  >
-                    <ChevronRight />
-                  </button>
-                </div>
-              </div>
-              <div className="vt-tourgrid">
-                <div className="vt-plate">
-                  <img loading="lazy" src={selected.image} alt={selected.alt} />
-                </div>
-                <div className="vt-tourtext">
-                  <div className="vt-tabs">
-                    {steps.map((item, i) => (
-                      <button
-                        key={item.name}
-                        type="button"
-                        aria-pressed={i === step}
-                        onClick={() => setStep(i)}
-                      >
-                        {item.name}
-                      </button>
-                    ))}
-                  </div>
-                  <div aria-live="polite">
-                    <h3>{selected.heading}</h3>
-                    <p>{selected.text}</p>
-                    <Link className="vt-under" to={sample + selected.path}>
-                      {selected.action}
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </section>
+            <div className="vt-stack-band">
+              <ScrollStack
+                useWindowScroll
+                smoothScroll={false}
+                stackPosition={66}
+                itemDistance={84}
+                itemStackDistance={18}
+                itemScale={0.045}
+                baseScale={0.88}
+                dimAmount={0.16}
+                tiltAmount={0}
+                holdDistance={88}
+                className="vt-landing-stack"
+              >
+                <ScrollStackItem
+                  itemClassName="vt-stack-card vt-stack-card-roles"
+                  testId="stack-layer-roles"
+                >
+                  <section id="who-uses-vonta" className="vt-roles">
+                    <div className="vt-inner">
+                      <div className="vt-roles-head">
+                        <SectionLabel text="Who uses VONTA" icon={Users} />
+                        <ScrollRevealTitle delay={0.06} yOffset={20} duration={0.5}>
+                          <h2>Five roles. One live site.</h2>
+                        </ScrollRevealTitle>
+                      </div>
+                      <AccordionGallery
+                        items={roleItems}
+                        defaultIndex={2}
+                        expandRatio={0.46}
+                        trigger="hover"
+                        accentColor="#D4652F"
+                        overlayColor="#1B2A4A"
+                        textColor="#FFFFFF"
+                        grayscale
+                        showLabels
+                        duration={0.6}
+                        ease="power3.out"
+                        parallax={0.5}
+                        tilt={8}
+                        stagger={0.11}
+                        height={460}
+                        gap={16}
+                        radius={18}
+                        orientation="horizontal"
+                        ariaLabel="Who uses VONTA: Worker, Foreman, Accounting, Contractor, and Business Owner"
+                      />
+                    </div>
+                  </section>
+                </ScrollStackItem>
+
+                <ScrollStackItem
+                  itemClassName="vt-stack-card vt-stack-card-how"
+                  testId="stack-layer-how"
+                >
+                  <section id="how-it-works" className="vt-how">
+                    <div className="vt-inner">
+                      <div className="vt-how-head">
+                        <ScrollRevealTitle delay={0.05} yOffset={20} duration={0.5}>
+                          <h2>How it works</h2>
+                        </ScrollRevealTitle>
+                      </div>
+                      <HowItWorksShowcase />
+                    </div>
+                  </section>
+                </ScrollStackItem>
+
+                <ScrollStackItem
+                  itemClassName="vt-stack-card vt-stack-card-tour"
+                  testId="stack-layer-tour"
+                >
+                  <section id="blueprint-to-3d" className="vt-tour vt-inner">
+                    <div className="vt-heading">
+                      <div>
+                        <SectionLabel text="Sample project · A-03" icon={Compass} />
+                        <ScrollRevealTitle delay={0.06} yOffset={20} duration={0.5}>
+                          <h2>Inside Paviliun Kerja</h2>
+                        </ScrollRevealTitle>
+                      </div>
+                      <div className="vt-pager" aria-label="Sample project steps">
+                        <button
+                          type="button"
+                          aria-label="Previous step"
+                          disabled={step === 0}
+                          onClick={() => setStep(step - 1)}
+                        >
+                          <ChevronLeft />
+                        </button>
+                        <span>
+                          {step + 1} / {steps.length}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Next step"
+                          disabled={step === steps.length - 1}
+                          onClick={() => setStep(step + 1)}
+                        >
+                          <ChevronRight />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="vt-tourgrid">
+                      <div className="vt-plate">
+                        <img loading="lazy" src={selected.image} alt={selected.alt} />
+                      </div>
+                      <div className="vt-tourtext">
+                        <div className="vt-tabs">
+                          {steps.map((item, i) => (
+                            <button
+                              key={item.name}
+                              type="button"
+                              aria-pressed={i === step}
+                              onClick={() => setStep(i)}
+                            >
+                              {item.name}
+                            </button>
+                          ))}
+                        </div>
+                        <div aria-live="polite">
+                          <h3>{selected.heading}</h3>
+                          <p>{selected.text}</p>
+                          <Link className="vt-under" to={sample + selected.path}>
+                            {selected.action}
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                </ScrollStackItem>
+              </ScrollStack>
+            </div>
             <section id="field-pin-qc" className="vt-band">
               <div className="vt-inner vt-split">
                 <div>
-                  <SectionLabel number="04" text="Field operations" icon={MapPin} />
+                  <SectionLabel text="Field operations" icon={MapPin} />
                   <ScrollRevealTitle delay={0.09} yOffset={24}>
                     <h2>
                       What changed
@@ -314,8 +380,50 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
             </section>
             <section className="vt-inner vt-work" id="role-oversight">
               <ProjectControlsShowcase
-                header={<SectionLabel number="05" text="Project controls" icon={SlidersHorizontal} />}
+                header={<SectionLabel text="Project controls" icon={SlidersHorizontal} />}
               />
+            </section>
+            <section
+              id="vonta-showcase"
+              aria-label="VONTA Management full-screen showcase"
+              className="w-full"
+            >
+              <ScrollExpand
+                mediaType="video"
+                src={HERO_VIDEO_WEB_SRC}
+                fallbackSrc={HERO_VIDEO_ORIGINAL_SRC}
+                poster={HERO_VIDEO_POSTER_SRC}
+                title="VONTA MANAGEMENT"
+                scrollHint="Scroll to expand"
+                startWidth={28}
+                startHeight={33}
+                startRadius={24}
+                endRadius={0}
+                mediaZoom={1.35}
+                scrollDistance={1.15}
+                holdDistance={0.35}
+                smoothing={0.1}
+                overlayScrim={0.58}
+                useWindowScroll
+                topBand={<VontaLogoMarquee direction="left" />}
+                bottomBand={<VontaLogoMarquee direction="right" />}
+              >
+                <div className="mx-auto max-w-[780px]">
+                  <h2
+                    style={{ fontFamily: 'var(--font-display)', color: '#ffffff' }}
+                    className="m-0 text-[clamp(2rem,4.6vw,3.75rem)] leading-[1.06] font-bold tracking-[-0.035em] text-white drop-shadow-[0_10px_32px_rgba(0,0,0,0.65)]"
+                  >
+                    Precision at every Pin.
+                  </h2>
+                  <p
+                    style={{ fontFamily: 'var(--font-sans)', color: 'rgba(255, 255, 255, 0.92)' }}
+                    className="mx-auto mt-4 max-w-[580px] text-[clamp(1rem,1.45vw,1.2rem)] leading-[1.6] font-normal text-white/90 drop-shadow-[0_6px_24px_rgba(0,0,0,0.6)]"
+                  >
+                    Every calibrated drawing, 3D room, field photo, and site budget opens into one
+                    connected workspace built for live construction.
+                  </p>
+                </div>
+              </ScrollExpand>
             </section>
           </>
         ) : (

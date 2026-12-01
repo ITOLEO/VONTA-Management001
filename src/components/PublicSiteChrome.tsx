@@ -118,8 +118,8 @@ const NAV_GROUPS: Record<'Product' | 'Workflows', NavMenuItem[]> = {
 function CrescentRaysIcon() {
   return (
     <svg
-      width="20"
-      height="20"
+      width="17"
+      height="17"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -149,7 +149,13 @@ export function Brand() {
   );
 }
 
-export function PublicHeader() {
+export function PublicHeader({
+  overlayHero = false,
+  solidOverHero = true,
+}: {
+  overlayHero?: boolean;
+  solidOverHero?: boolean;
+} = {}) {
   const { user } = useAuth();
   const { resolvedTheme, setTheme } = useThemePreference();
   const isDark = resolvedTheme === 'dark';
@@ -163,6 +169,14 @@ export function PublicHeader() {
   const nav = useRef<HTMLElement>(null);
   const closeMenuTimerRef = useRef<number | null>(null);
   const access = user ? '/projects' : '/auth/sign-in';
+  const isTransparentOverlay = overlayHero && !solidOverHero && menu === null && !mobile;
+  const headerClassName = [
+    'vt-nav',
+    overlayHero ? 'vt-nav-fixed' : '',
+    isTransparentOverlay ? 'vt-nav-transparent' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const cancelPendingClose = useCallback(() => {
     if (closeMenuTimerRef.current !== null) {
@@ -218,7 +232,8 @@ export function PublicHeader() {
   return (
     <header
       ref={nav}
-      className="vt-nav"
+      className={headerClassName}
+      data-nav-mode={isTransparentOverlay ? 'transparent' : 'solid'}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           nav.current?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus();
@@ -257,7 +272,7 @@ export function PublicHeader() {
               >
                 <span>{group}</span>
                 <ChevronDown
-                  size={14}
+                  size={13}
                   className={isOpen ? 'vt-chevron vt-chevron-open' : 'vt-chevron'}
                   aria-hidden="true"
                 />
@@ -292,7 +307,7 @@ export function PublicHeader() {
                           }}
                         >
                           <span className="vt-mega-icon" aria-hidden="true">
-                            <Icon size={18} strokeWidth={1.8} />
+                            <Icon size={16} strokeWidth={1.8} />
                           </span>
                           <span className="vt-mega-copy">
                             <strong className="vt-mega-title">{item.label}</strong>
@@ -323,13 +338,13 @@ export function PublicHeader() {
           aria-pressed={isDark}
           title={isDark ? 'Switch to light mode' : 'Switch to night mode'}
         >
-          {isDark ? <Sun size={19} strokeWidth={1.9} aria-hidden="true" /> : <CrescentRaysIcon />}
+          {isDark ? <Sun size={16} strokeWidth={1.9} aria-hidden="true" /> : <CrescentRaysIcon />}
         </button>
         <Link className="vt-demo-link" to="/demo/access">
           Try demo
         </Link>
         <Link className="vt-signin-btn" to={access}>
-          <LogIn size={17} strokeWidth={2} aria-hidden="true" />
+          <LogIn size={15} strokeWidth={2} aria-hidden="true" />
           <span>{user ? 'My projects' : 'Sign in'}</span>
         </Link>
         <button

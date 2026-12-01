@@ -9,6 +9,10 @@ import React, {
 } from 'react';
 import { RotateCw } from 'lucide-react';
 import { computeCardSwapSlot, computeCardSwapTransform } from '../utils/optionWheelMath';
+import {
+  computeCardSwapLayerEntry,
+  getCardSwapEntranceTotalMs,
+} from '../utils/projectControlsEntrance';
 
 export interface CardSwapItem {
   id?: string;
@@ -65,6 +69,9 @@ export interface CardSwapProps<T extends CardSwapItem = CardSwapItem> {
   controlButtonClassName?: string;
   className?: string;
   ariaLabel?: string;
+  revealed?: boolean;
+  animateEntrance?: boolean;
+  entranceRunId?: number;
 }
 
 export default function CardSwap<T extends CardSwapItem = CardSwapItem>({
@@ -99,6 +106,9 @@ export default function CardSwap<T extends CardSwapItem = CardSwapItem>({
   controlButtonClassName = '',
   className = '',
   ariaLabel = 'Interactive stacked feature cards',
+  revealed = true,
+  animateEntrance = false,
+  entranceRunId = 0,
 }: CardSwapProps<T>) {
   const childCards = useMemo(() => {
     if (items && items.length > 0) return null;
@@ -158,17 +168,155 @@ export default function CardSwap<T extends CardSwapItem = CardSwapItem>({
     commitIndex(currentActive + 1);
   }, [commitIndex, currentActive, totalCount]);
 
+  const effectiveVisible = Math.max(1, Math.min(totalCount, visibleCards));
+  const entranceTotalMs = getCardSwapEntranceTotalMs(effectiveVisible);
+  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const entranceRafRef = useRef<number>(0);
+  const entranceElapsedRef = useRef<number>(0);
+  const [entranceState, setEntranceState] = useState<'hidden' | 'entering' | 'settled'>(() =>
+    revealed && !animateEntrance ? 'settled' : revealed ? 'entering' : 'hidden'
+  );
+
+  const deckConfigRef = useRef({
+    totalCount,
+    currentActive,
+    effectiveVisible,
+    cardDistance,
+    verticalDistance,
+    depth,
+    skewAmount,
+    visibleCards,
+    hoverSpread,
+    dim,
+    blur,
+  });
+  deckConfigRef.current = {
+    totalCount,
+    currentActive,
+    effectiveVisible,
+    cardDistance,
+    verticalDistance,
+    depth,
+    skewAmount,
+    visibleCards,
+    hoverSpread,
+    dim,
+    blur,
+  };
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (entranceRafRef.current !== 0) {
+      window.cancelAnimationFrame(entranceRafRef.current);
+      entranceRafRef.current = 0;
+    }
+
+    if (!revealed) {
+      entranceElapsedRef.current = 0;
+      setEntranceState('hidden');
+      return;
+    }
+
+    if (!animateEntrance || prefersReduced) {
+      entranceElapsedRef.current = entranceTotalMs;
+      setEntranceState('settled');
+      return;
+    }
+
+    entranceElapsedRef.current = 0;
+    setEntranceState('entering');
+    const startTime = performance.now();
+
+    const applyFrame = (elapsed: number) => {
+      entranceElapsedRef.current = elapsed;
+      const cfg = deckConfigRef.current;
+      for (let index = 0; index < cfg.totalCount; index += 1) {
+        const el = cardRefs.current[index];
+        if (!el) continue;
+        const slot = computeCardSwapSlot(index, cfg.currentActive, cfg.totalCount);
+        const tf = computeCardSwapTransform(slot, cfg.totalCount, {
+          cardDistance: cfg.cardDistance,
+          verticalDistance: cfg.verticalDistance,
+          depth: cfg.depth,
+          skewAmount: cfg.skewAmount,
+          visibleCards: cfg.visibleCards,
+          hoverSpread: cfg.hoverSpread,
+          dim: cfg.dim,
+          blur: cfg.blur,
+          isHovered: false,
+        });
+        if (!tf.visible) {
+          el.style.opacity = '0';
+          continue;
+        }
+        const entry = computeCardSwapLayerEntry(slot, cfg.effectiveVisible, elapsed);
+        const liveX = tf.x + entry.extraX;
+        const liveY = tf.y + entry.extraY;
+        const liveZ = tf.z + entry.extraZ;
+        const liveScale = tf.scale * entry.scaleFactor;
+        const liveOpacity = tf.opacity * entry.opacityFactor;
+        el.style.transform = `translate3d(${liveX.toFixed(1)}px, ${liveY.toFixed(1)}px, ${liveZ.toFixed(1)}px) skewY(${tf.skewYDeg.toFixed(2)}deg) scale(${liveScale.toFixed(3)})`;
+        el.style.opacity = liveOpacity.toFixed(3);
+      }
+    };
+
+    applyFrame(0);
+
+    const tick = (now: number) => {
+      const elapsed = Math.min(entranceTotalMs, now - startTime);
+      applyFrame(elapsed);
+      if (elapsed < entranceTotalMs) {
+        entranceRafRef.current = window.requestAnimationFrame(tick);
+      } else {
+        entranceRafRef.current = 0;
+        setEntranceState('settled');
+      }
+    };
+
+    entranceRafRef.current = window.requestAnimationFrame(tick);
+    return () => {
+      if (entranceRafRef.current !== 0) {
+        window.cancelAnimationFrame(entranceRafRef.current);
+        entranceRafRef.current = 0;
+      }
+    };
+  }, [revealed, animateEntrance, entranceRunId, entranceTotalMs]);
+
+  const isEntranceActive = entranceState !== 'settled';
+
+  const settleEntranceImmediately = useCallback(() => {
+    if (entranceRafRef.current !== 0) {
+      window.cancelAnimationFrame(entranceRafRef.current);
+      entranceRafRef.current = 0;
+    }
+    if (revealed && entranceState !== 'settled') {
+      setEntranceState('settled');
+    }
+  }, [entranceState, revealed]);
+
   useEffect(() => {
     if (!autoplay || totalCount <= 1) return;
+    if (!revealed || isEntranceActive) return;
     if (pauseOnHover && isHovered) return;
     if (isDragging) return;
     const timer = window.setInterval(() => {
       advanceNext();
     }, Math.max(1200, delay));
     return () => window.clearInterval(timer);
-  }, [advanceNext, autoplay, delay, isDragging, isHovered, pauseOnHover, totalCount]);
-
-  const effectiveVisible = Math.max(1, Math.min(totalCount, visibleCards));
+  }, [
+    advanceNext,
+    autoplay,
+    delay,
+    isDragging,
+    isEntranceActive,
+    isHovered,
+    pauseOnHover,
+    revealed,
+    totalCount,
+  ]);
   const stackExtraX = Math.max(0, effectiveVisible - 1) * cardDistance * (1 + hoverSpread);
   const stackExtraY = Math.max(0, effectiveVisible - 1) * verticalDistance;
   const skewDropPx = Math.round(width * Math.tan((Math.abs(skewAmount) * Math.PI) / 180));
@@ -252,6 +400,8 @@ export default function CardSwap<T extends CardSwapItem = CardSwapItem>({
       ref={stageRef}
       data-testid="vonta-card-swap"
       data-active-index={currentActive}
+      data-entrance-state={entranceState}
+      data-entrance-run={entranceRunId}
       role="region"
       aria-label={ariaLabel}
       onMouseEnter={() => setIsHovered(true)}
@@ -301,11 +451,30 @@ export default function CardSwap<T extends CardSwapItem = CardSwapItem>({
             isHovered,
           });
           const isFront = slot === 0;
+          const liveLayerEntry =
+            isEntranceActive && tf.visible
+              ? computeCardSwapLayerEntry(
+                  slot,
+                  effectiveVisible,
+                  revealed ? entranceElapsedRef.current : 0,
+                )
+              : null;
+
           const dragX = isFront && isDragging ? dragDelta.x : 0;
           const dragY = isFront && isDragging ? dragDelta.y : 0;
           const dragTilt = isFront && isDragging ? Math.max(-8, Math.min(8, dragDelta.x * 0.04)) : 0;
-          const parallaxX = isFront && !isDragging ? pointerParallax.x * 0.35 : 0;
-          const parallaxY = isFront && !isDragging ? pointerParallax.y * 0.35 : 0;
+          const parallaxX = isFront && !isDragging && !isEntranceActive ? pointerParallax.x * 0.35 : 0;
+          const parallaxY = isFront && !isDragging && !isEntranceActive ? pointerParallax.y * 0.35 : 0;
+
+          const liveX = tf.x + dragX + parallaxX + (liveLayerEntry?.extraX ?? 0);
+          const liveY = tf.y + dragY + parallaxY + (liveLayerEntry?.extraY ?? 0);
+          const liveZ = tf.z + (liveLayerEntry?.extraZ ?? 0);
+          const liveScale = tf.scale * (liveLayerEntry?.scaleFactor ?? 1);
+          const liveOpacity = !revealed
+            ? 0
+            : liveLayerEntry
+              ? tf.opacity * liveLayerEntry.opacityFactor
+              : tf.opacity;
 
           const topPos = stackExtraY + 8;
           const leftPos = 10;
@@ -316,6 +485,9 @@ export default function CardSwap<T extends CardSwapItem = CardSwapItem>({
           return (
             <div
               key={key}
+              ref={(node) => {
+                cardRefs.current[index] = node;
+              }}
               data-testid={`card-swap-card-${index}`}
               data-slot={slot}
               data-active={isFront ? 'true' : 'false'}
@@ -324,6 +496,7 @@ export default function CardSwap<T extends CardSwapItem = CardSwapItem>({
                   dragRef.current.moved = false;
                   return;
                 }
+                settleEntranceImmediately();
                 if (!isFront && tf.visible) {
                   commitIndex(index);
                 }
@@ -343,18 +516,18 @@ export default function CardSwap<T extends CardSwapItem = CardSwapItem>({
                 boxShadow: isFront
                   ? '0 28px 64px rgba(15, 23, 42, 0.32)'
                   : '0 18px 40px rgba(15, 23, 42, 0.2)',
-                transform: `translate3d(${(tf.x + dragX + parallaxX).toFixed(1)}px, ${(tf.y + dragY + parallaxY).toFixed(1)}px, ${tf.z.toFixed(1)}px) skewY(${(tf.skewYDeg + dragTilt).toFixed(2)}deg) scale(${tf.scale.toFixed(3)})`,
+                transform: `translate3d(${liveX.toFixed(1)}px, ${liveY.toFixed(1)}px, ${liveZ.toFixed(1)}px) skewY(${(tf.skewYDeg + dragTilt).toFixed(2)}deg) scale(${liveScale.toFixed(3)})`,
                 filter: tf.blurPx > 0.05 ? `blur(${tf.blurPx}px)` : 'none',
-                opacity: tf.opacity,
+                opacity: Number(liveOpacity.toFixed(3)),
                 zIndex: tf.zIndex,
-                pointerEvents: tf.visible ? 'auto' : 'none',
+                pointerEvents: tf.visible && revealed ? 'auto' : 'none',
                 touchAction: isFront && draggable ? 'none' : 'auto',
                 cursor: isFront ? (draggable ? 'grab' : 'default') : 'pointer',
                 transition:
-                  isFront && isDragging
+                  (isFront && isDragging) || isEntranceActive
                     ? 'none'
                     : `transform ${transitionMs}ms ${transitionEase}, opacity ${Math.round(transitionMs * 0.7)}ms ease, filter ${Math.round(transitionMs * 0.85)}ms ease, box-shadow 240ms ease`,
-                willChange: 'transform, opacity, filter',
+                willChange: 'transform, opacity',
                 overflow: 'hidden',
               }}
             >

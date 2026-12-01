@@ -4,6 +4,10 @@ import {
   computeCircularOffset,
   computeWheelItemTransform,
 } from '../utils/optionWheelMath';
+import {
+  computeWheelArcEntry,
+  getWheelEntranceTotalMs,
+} from '../utils/projectControlsEntrance';
 
 export interface OptionWheelProps {
   items: string[];
@@ -27,6 +31,9 @@ export interface OptionWheelProps {
   height?: number;
   showIndex?: boolean;
   ariaLabel?: string;
+  revealed?: boolean;
+  animateEntrance?: boolean;
+  entranceRunId?: number;
   onChange?: (index: number, item: string) => void;
   onActivate?: (index: number, item: string) => void;
 }
@@ -80,6 +87,9 @@ export default function OptionWheel({
   height = 360,
   showIndex = true,
   ariaLabel = 'Scrollable topic wheel',
+  revealed = true,
+  animateEntrance = false,
+  entranceRunId = 0,
   onChange,
   onActivate,
 }: OptionWheelProps) {
@@ -99,6 +109,119 @@ export default function OptionWheel({
   const wheelAccumRef = useRef<number>(0);
   const wheelResetTimerRef = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const entranceRafRef = useRef<number>(0);
+  const entranceElapsedRef = useRef<number>(0);
+
+  const entranceTotalMs = getWheelEntranceTotalMs(items.length);
+  const [entranceState, setEntranceState] = useState<'hidden' | 'entering' | 'settled'>(() =>
+    revealed && !animateEntrance ? 'settled' : revealed ? 'entering' : 'hidden'
+  );
+
+  const layoutConfigRef = useRef({
+    fontSizeRem: fontSize,
+    spacing,
+    curve,
+    tilt,
+    blur,
+    fade,
+    inset,
+    side,
+    loop,
+    itemsLength: items.length,
+    activeIdx,
+  });
+  layoutConfigRef.current = {
+    fontSizeRem: fontSize,
+    spacing,
+    curve,
+    tilt,
+    blur,
+    fade,
+    inset,
+    side,
+    loop,
+    itemsLength: items.length,
+    activeIdx,
+  };
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (entranceRafRef.current !== 0) {
+      window.cancelAnimationFrame(entranceRafRef.current);
+      entranceRafRef.current = 0;
+    }
+
+    if (!revealed) {
+      entranceElapsedRef.current = 0;
+      setEntranceState('hidden');
+      return;
+    }
+
+    if (!animateEntrance || prefersReduced) {
+      entranceElapsedRef.current = entranceTotalMs;
+      setEntranceState('settled');
+      return;
+    }
+
+    entranceElapsedRef.current = 0;
+    setEntranceState('entering');
+    const startTime = performance.now();
+
+    const applyFrame = (elapsed: number) => {
+      entranceElapsedRef.current = elapsed;
+      const cfg = layoutConfigRef.current;
+      for (let idx = 0; idx < cfg.itemsLength; idx += 1) {
+        const el = itemRefs.current[idx];
+        if (!el) continue;
+        const baseOffset = computeCircularOffset(idx, cfg.activeIdx, cfg.itemsLength, cfg.loop);
+        const arc = computeWheelArcEntry(idx, baseOffset, elapsed, cfg.itemsLength);
+        const tf = computeWheelItemTransform(arc.offset, cfg);
+        const baseTf = computeWheelItemTransform(baseOffset, cfg);
+        const climbOpacity = Math.max(tf.opacity, 0.72) * arc.opacityFactor;
+        const settleBlend = arc.progress * arc.progress;
+        const liveOpacity = climbOpacity + (baseTf.opacity - climbOpacity) * settleBlend;
+        el.style.transform = `translate3d(${tf.x.toFixed(1)}px, calc(-50% + ${tf.y.toFixed(1)}px), 0) rotate(${tf.rotateDeg.toFixed(2)}deg) scale(${tf.scale.toFixed(3)})`;
+        el.style.opacity = liveOpacity.toFixed(3);
+      }
+    };
+
+    applyFrame(0);
+
+    const tick = (now: number) => {
+      const elapsed = Math.min(entranceTotalMs, now - startTime);
+      applyFrame(elapsed);
+      if (elapsed < entranceTotalMs) {
+        entranceRafRef.current = window.requestAnimationFrame(tick);
+      } else {
+        entranceRafRef.current = 0;
+        setEntranceState('settled');
+      }
+    };
+
+    entranceRafRef.current = window.requestAnimationFrame(tick);
+    return () => {
+      if (entranceRafRef.current !== 0) {
+        window.cancelAnimationFrame(entranceRafRef.current);
+        entranceRafRef.current = 0;
+      }
+    };
+  }, [revealed, animateEntrance, entranceRunId, entranceTotalMs]);
+
+  const isEntranceActive = entranceState !== 'settled';
+
+  const settleEntranceImmediately = useCallback(() => {
+    if (entranceRafRef.current !== 0) {
+      window.cancelAnimationFrame(entranceRafRef.current);
+      entranceRafRef.current = 0;
+    }
+    if (revealed && entranceState !== 'settled') {
+      setEntranceState('settled');
+    }
+  }, [entranceState, revealed]);
 
   const commitIndex = useCallback(
     (nextRaw: number, playSound = true) => {
@@ -161,6 +284,7 @@ export default function OptionWheel({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!draggable) return;
+    settleEntranceImmediately();
     dragStartYRef.current = e.clientY;
     dragPointerIdRef.current = e.pointerId;
     dragMovedRef.current = false;
@@ -226,7 +350,8 @@ export default function OptionWheel({
   };
 
   const visualPosition = activeIdx + dragOffset;
-  const transitionMs = isDragging ? 0 : Math.max(120, Math.min(420, smoothing * 1.45));
+  const transitionMs =
+    isDragging || isEntranceActive ? 0 : Math.max(120, Math.min(420, smoothing * 1.45));
 
   return (
     <div
@@ -237,6 +362,8 @@ export default function OptionWheel({
       aria-activedescendant={`option-wheel-item-${activeIdx}`}
       data-testid="vonta-option-wheel"
       data-selected-index={activeIdx}
+      data-entrance-state={entranceState}
+      data-entrance-run={entranceRunId}
       onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -246,12 +373,20 @@ export default function OptionWheel({
         height: `${height}px`,
         touchAction: draggable ? 'none' : 'auto',
       }}
-      className="relative w-full select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[#0B63CE] focus-visible:ring-offset-2"
+      className="relative w-full select-none overflow-visible outline-none focus-visible:ring-2 focus-visible:ring-[#0B63CE] focus-visible:ring-offset-2"
     >
       {/* Subtle architectural active detent rail on the left edge */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-0 z-10 flex -translate-y-1/2 items-center gap-2"
+        style={{
+          opacity: revealed ? 1 : 0,
+          transform: revealed ? 'translateY(-50%) scaleY(1)' : 'translateY(-50%) scaleY(0.35)',
+          transition:
+            revealed && animateEntrance
+              ? 'opacity 360ms ease 120ms, transform 420ms cubic-bezier(0.22, 1, 0.36, 1) 120ms'
+              : 'none',
+        }}
+        className="pointer-events-none absolute top-1/2 left-0 z-10 flex items-center gap-2"
       >
         <span
           className="block rounded-full transition-colors duration-200"
@@ -266,8 +401,8 @@ export default function OptionWheel({
       {/* Curved title stack */}
       <div className="relative h-full w-full">
         {items.map((label, idx) => {
-          const offset = computeCircularOffset(idx, visualPosition, items.length, loop);
-          const tf = computeWheelItemTransform(offset, {
+          const baseOffset = computeCircularOffset(idx, visualPosition, items.length, loop);
+          const layoutCfg = {
             fontSizeRem: fontSize,
             spacing,
             curve,
@@ -276,12 +411,33 @@ export default function OptionWheel({
             fade,
             inset,
             side,
-          });
+          };
+          const baseTf = computeWheelItemTransform(baseOffset, layoutCfg);
+          const liveArc = isEntranceActive
+            ? computeWheelArcEntry(
+                idx,
+                baseOffset,
+                revealed ? entranceElapsedRef.current : 0,
+                items.length,
+              )
+            : null;
+          const tf = liveArc ? computeWheelItemTransform(liveArc.offset, layoutCfg) : baseTf;
+          const initialOpacity = liveArc
+            ? (() => {
+                const climbOpacity = Math.max(tf.opacity, 0.72) * liveArc.opacityFactor;
+                const settleBlend = liveArc.progress * liveArc.progress;
+                return climbOpacity + (baseTf.opacity - climbOpacity) * settleBlend;
+              })()
+            : baseTf.opacity;
+          const isVisualActive = isEntranceActive ? idx === activeIdx : baseTf.isActive;
           const isSelected = idx === activeIdx && !isDragging;
 
           return (
             <button
               key={label}
+              ref={(node) => {
+                itemRefs.current[idx] = node;
+              }}
               id={`option-wheel-item-${idx}`}
               type="button"
               role="option"
@@ -294,6 +450,7 @@ export default function OptionWheel({
                   dragMovedRef.current = false;
                   return;
                 }
+                settleEntranceImmediately();
                 if (idx === activeIdx) {
                   playSoftDetentClick(soundVolume);
                   onActivate?.(idx, label);
@@ -307,20 +464,21 @@ export default function OptionWheel({
                 left: 0,
                 transformOrigin: side === 'left' ? 'left center' : 'right center',
                 transform: `translate3d(${tf.x.toFixed(1)}px, calc(-50% + ${tf.y.toFixed(1)}px), 0) rotate(${tf.rotateDeg.toFixed(2)}deg) scale(${tf.scale.toFixed(3)})`,
-                filter: tf.blurPx > 0.05 ? `blur(${tf.blurPx.toFixed(2)}px)` : 'none',
-                opacity: tf.opacity,
-                color: tf.isActive ? activeColor : textColor,
+                filter: baseTf.blurPx > 0.05 ? `blur(${baseTf.blurPx.toFixed(2)}px)` : 'none',
+                opacity: Number(initialOpacity.toFixed(3)),
+                color: isVisualActive ? activeColor : textColor,
                 fontSize: `clamp(1.65rem, ${(fontSize * 0.84).toFixed(2)}vw, ${fontSize}rem)`,
                 fontFamily: 'var(--font-display)',
-                fontWeight: tf.isActive ? 700 : 500,
+                fontWeight: isVisualActive ? 700 : 500,
                 letterSpacing: '-0.04em',
                 lineHeight: 1.08,
                 whiteSpace: 'nowrap',
+                pointerEvents: revealed ? 'auto' : 'none',
                 transition:
                   transitionMs > 0
                     ? `transform ${transitionMs}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${transitionMs}ms ease, filter ${transitionMs}ms ease, color 180ms ease`
                     : 'none',
-                willChange: 'transform, opacity, filter',
+                willChange: 'transform, opacity',
               }}
               className="group cursor-pointer border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0B63CE]"
             >

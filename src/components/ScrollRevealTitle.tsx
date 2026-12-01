@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { useDownwardScrollReveal } from '../utils/downwardScrollReveal';
 
 export interface ScrollRevealTitleProps {
   children: ReactNode;
@@ -20,7 +21,12 @@ export default function ScrollRevealTitle({
   duration = 0.56,
   testId,
 }: ScrollRevealTitleProps) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const triggerRef = useRef<HTMLDivElement | null>(null);
+  const reveal = useDownwardScrollReveal(triggerRef, {
+    disabled: prefersReducedMotion,
+    enterOffsetRatio: 0.12,
+  });
 
   if (prefersReducedMotion) {
     return (
@@ -31,19 +37,28 @@ export default function ScrollRevealTitle({
   }
 
   return (
-    <motion.div
+    <div
+      ref={triggerRef}
       data-testid={testId}
-      initial={{ opacity: 0, y: yOffset }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{
-        duration,
-        delay,
-        ease: EASE_OUT_EXPO,
-      }}
+      data-reveal-state={reveal.visible ? 'visible' : 'hidden'}
+      data-reveal-run={reveal.runId}
       className={className}
     >
-      {children}
-    </motion.div>
+      <motion.div
+        initial={false}
+        animate={reveal.visible ? { opacity: 1, y: 0 } : { opacity: 0, y: yOffset }}
+        transition={
+          reveal.visible && reveal.animate
+            ? {
+                duration,
+                delay,
+                ease: EASE_OUT_EXPO,
+              }
+            : { duration: 0 }
+        }
+      >
+        {children}
+      </motion.div>
+    </div>
   );
 }

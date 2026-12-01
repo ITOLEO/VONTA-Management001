@@ -1,10 +1,11 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowUpRight, Box, Compass, Layers, MapPin, Users } from 'lucide-react';
 import OptionWheel from './OptionWheel';
 import CardSwap, { type CardSwapItem } from './CardSwap';
 import { useThemePreference } from '../utils/themePreference';
+import { useDownwardScrollReveal } from '../utils/downwardScrollReveal';
 import spatialImg from '../assets/images/vonta_ctrl_spatial_1796009216490.jpg';
 import pinsImg from '../assets/images/vonta_ctrl_pins_1796009218636.jpg';
 import materialsImg from '../assets/images/vonta_ctrl_materials_1796009219300.jpg';
@@ -92,6 +93,12 @@ const WHEEL_LABELS = CONTROL_ITEMS.map((item) => item.title);
 export default function ProjectControlsShowcase({ header }: { header?: ReactNode }) {
   const { resolvedTheme } = useThemePreference();
   const isDark = resolvedTheme === 'dark';
+  const prefersReducedMotion = useReducedMotion();
+  const showcaseRef = useRef<HTMLDivElement | null>(null);
+  const reveal = useDownwardScrollReveal(showcaseRef, {
+    disabled: Boolean(prefersReducedMotion),
+    enterOffsetRatio: 0.14,
+  });
 
   const [selectedIndex, setSelectedIndex] = useState<number>(2);
   const activeItem = CONTROL_ITEMS[selectedIndex];
@@ -105,13 +112,19 @@ export default function ProjectControlsShowcase({ header }: { header?: ReactNode
   const dimColor = isDark ? '#0D1422' : '#111C33';
 
   return (
-    <div data-testid="project-controls-showcase" className="w-full">
+    <div
+      ref={showcaseRef}
+      data-testid="project-controls-showcase"
+      data-reveal-state={reveal.visible ? 'visible' : 'hidden'}
+      data-reveal-run={reveal.runId}
+      className="w-full"
+    >
       {/* Main Row: [04 Label + Logo + OptionWheel] vertically aligned with [CardSwap Gallery] */}
       <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)] lg:gap-8">
-        {/* Left Column: 04 Section Label positioned slightly higher above Feature Logo + Curved OptionWheel */}
+        {/* Left Column: Section Label positioned higher above Feature Logo + Curved OptionWheel */}
         <div className="relative flex w-full flex-col lg:pl-[clamp(16px,2.5vw,48px)]">
           {header && (
-            <div className="mb-3 lg:absolute lg:-top-14 lg:left-[clamp(16px,2.5vw,48px)] lg:mb-0 [&_.vt-label]:mb-0">
+            <div className="mb-2 lg:absolute lg:-top-20 lg:left-[clamp(16px,2.5vw,48px)] lg:mb-0 [&_.vt-label]:mb-0">
               {header}
             </div>
           )}
@@ -121,6 +134,14 @@ export default function ProjectControlsShowcase({ header }: { header?: ReactNode
               data-testid="feature-square-logo"
               data-feature-id={activeItem.id}
               aria-label={`${activeItem.title} icon`}
+              style={{
+                opacity: reveal.visible ? 1 : 0,
+                transform: reveal.visible ? 'scale(1) translateY(0px)' : 'scale(0.84) translateY(10px)',
+                transition:
+                  reveal.visible && reveal.animate
+                    ? 'opacity 420ms ease, transform 480ms cubic-bezier(0.22, 1, 0.36, 1)'
+                    : 'none',
+              }}
               className="flex h-16 w-16 shrink-0 items-center justify-center text-[#94A3B8] sm:h-24 sm:w-24 dark:text-[#64748B]"
             >
               <AnimatePresence mode="wait">
@@ -160,6 +181,9 @@ export default function ProjectControlsShowcase({ header }: { header?: ReactNode
                 height={390}
                 showIndex={false}
                 ariaLabel="Project controls topic wheel"
+                revealed={reveal.visible}
+                animateEntrance={reveal.animate}
+                entranceRunId={reveal.runId}
                 onChange={handleWheelChange}
               />
             </div>
@@ -198,6 +222,9 @@ export default function ProjectControlsShowcase({ header }: { header?: ReactNode
             cardBorderColor={cardBorderColor}
             dimColor={dimColor}
             ariaLabel="VONTA project controls stacked cards"
+            revealed={reveal.visible}
+            animateEntrance={reveal.animate}
+            entranceRunId={reveal.runId}
             renderCard={(item, { isActive }) => (
               <div className="flex h-full w-full flex-col overflow-hidden text-white">
                 {/* Full-Bleed Architectural Photo */}

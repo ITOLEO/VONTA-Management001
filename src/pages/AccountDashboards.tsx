@@ -3,12 +3,10 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle,
-  ArrowRight,
   Briefcase,
   ChevronRight,
   Compass,
   HardHat,
-  Lock,
   LogOut,
   Wallet,
   type LucideIcon,
@@ -244,14 +242,6 @@ export function DemoAccessPage() {
                         >
                           <Icon size={19} strokeWidth={1.85} aria-hidden="true" />
                         </span>
-                        {!isActivated && (
-                          <Lock
-                            size={15}
-                            strokeWidth={1.9}
-                            className="text-[#8B95A1] dark:text-slate-500"
-                            aria-hidden="true"
-                          />
-                        )}
                       </div>
 
                       <h2 className="mt-4 !text-[18px] !font-semibold !leading-[1.3] !tracking-[-0.015em] text-[#1B2A4A] dark:text-slate-100">
@@ -267,19 +257,12 @@ export function DemoAccessPage() {
                         {account.slug}
                       </span>
                       {isActivated ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-semibold text-[#A64011] dark:text-[#F0824B]">
-                          <span>
-                            {isEntering
-                              ? 'Opening…'
-                              : dbReady === false
-                                ? 'SQL pending'
-                                : 'Open'}
-                          </span>
-                          <ArrowRight
-                            size={14}
-                            className="transition-transform duration-150 group-hover:translate-x-0.5"
-                            aria-hidden="true"
-                          />
+                        <span className="shrink-0 whitespace-nowrap font-semibold text-[#A64011] dark:text-[#F0824B]">
+                          {isEntering
+                            ? 'Opening…'
+                            : dbReady === false
+                              ? 'SQL pending'
+                              : 'Open'}
                         </span>
                       ) : (
                         <span className="shrink-0 whitespace-nowrap font-medium text-[#7B8794] dark:text-slate-500">

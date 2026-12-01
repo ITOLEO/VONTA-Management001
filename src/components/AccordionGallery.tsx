@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
+import {
+  computeChaseCardEntry,
+  useDownwardScrollReveal,
+} from '../utils/downwardScrollReveal';
 
 export interface AccordionGalleryItem {
   image: string;
@@ -35,6 +39,7 @@ export interface AccordionGalleryProps {
   orientation?: 'horizontal' | 'vertical';
   ariaLabel?: string;
   className?: string;
+  immediate?: boolean;
 }
 
 const EASE_MAP: Record<string, string> = {
@@ -90,6 +95,7 @@ export default function AccordionGallery({
   orientation = 'horizontal',
   ariaLabel = 'Interactive role gallery',
   className = '',
+  immediate = false,
 }: AccordionGalleryProps) {
   const safeDefault =
     items.length > 0 ? Math.max(0, Math.min(defaultIndex, items.length - 1)) : 0;
@@ -98,7 +104,12 @@ export default function AccordionGallery({
   const [pointerOffset, setPointerOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isMobileStack, setIsMobileStack] = useState<boolean>(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const reveal = useDownwardScrollReveal(wrapperRef, {
+    disabled: prefersReducedMotion || immediate,
+    enterOffsetRatio: 0.14,
+  });
 
   useEffect(() => {
     setActiveIndex(safeDefault);
@@ -203,20 +214,12 @@ export default function AccordionGallery({
   );
 
   return (
-    <motion.div
+    <div
+      ref={wrapperRef}
       className={`w-full ${className}`}
       data-testid="vonta-role-accordion"
-      initial={prefersReducedMotion ? false : { opacity: 0, x: 140 }}
-      whileInView={{ opacity: 1, x: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={
-        prefersReducedMotion
-          ? { duration: 0.01 }
-          : {
-              opacity: { duration: 0.36, ease: [0.22, 1, 0.36, 1] },
-              x: { type: 'spring', stiffness: 205, damping: 16, mass: 0.9 },
-            }
-      }
+      data-reveal-state={reveal.visible ? 'visible' : 'hidden'}
+      data-reveal-run={reveal.runId}
     >
       {/* Main Interactive Accordion Strip */}
       <div
@@ -244,7 +247,7 @@ export default function AccordionGallery({
           const maxTiltDeg = Math.min(tilt, 6) * 0.45;
           const rotY = isActive && !prefersReducedMotion ? pointerOffset.x * maxTiltDeg : 0;
           const rotX = isActive && !prefersReducedMotion ? -pointerOffset.y * maxTiltDeg : 0;
-          const entryDelay = prefersReducedMotion ? 0 : idx * stagger;
+          const chase = computeChaseCardEntry(idx, items.length, Math.max(stagger, 0.11));
 
           const verticalTitleSize = isMobileStack
             ? item.label.length > 10
@@ -256,7 +259,7 @@ export default function AccordionGallery({
                 ? 'clamp(1.65rem, 2vw, 2.15rem)'
                 : 'clamp(1.4rem, 1.65vw, 1.8rem)';
 
-          const panelStyle: React.CSSProperties = {
+          const slotStyle: React.CSSProperties = {
             flex: effectiveOrientation === 'horizontal' ? `${flexRatio} 1 0%` : 'none',
             height:
               effectiveOrientation === 'vertical'
@@ -264,6 +267,14 @@ export default function AccordionGallery({
                   ? '450px'
                   : '74px'
                 : '100%',
+            minWidth: 0,
+            transition: `flex ${effectiveDuration}s ${cssEase}, height ${effectiveDuration}s ${cssEase}`,
+            willChange: 'transform, opacity',
+          };
+
+          const panelStyle: React.CSSProperties = {
+            width: '100%',
+            height: '100%',
             minWidth: 0,
             display: 'flex',
             flexDirection: 'row',
@@ -283,30 +294,60 @@ export default function AccordionGallery({
                 ? `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`
                 : 'rotateX(0deg) rotateY(0deg)',
             transformStyle: 'preserve-3d',
-            transition: `flex ${effectiveDuration}s ${cssEase}, height ${effectiveDuration}s ${cssEase}, border-color 0.28s ease, box-shadow 0.32s ease, transform 0.25s ease-out`,
-            transitionDelay: `0s, 0s, 0s, 0s, 0s`,
-            animationDelay: `${entryDelay}s`,
+            transition: `border-color 0.28s ease, box-shadow 0.32s ease, transform 0.25s ease-out`,
           };
 
           return (
-            <div
+            <motion.div
               key={item.label}
-              role="button"
-              tabIndex={0}
-              aria-expanded={isActive}
-              aria-label={`${item.label}${item.description ? ` — ${item.description}` : ''}`}
-              data-accordion-index={idx}
-              data-active={isActive ? 'true' : 'false'}
-              data-testid={`accordion-role-panel-${idx}`}
-              style={panelStyle}
-              className="group select-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
-              onMouseEnter={() => {
-                if (trigger === 'hover' && !isMobileStack) activatePanel(idx);
-              }}
-              onClick={() => activatePanel(idx)}
-              onFocus={() => activatePanel(idx)}
-              onPointerMove={(e) => handlePointerMove(idx, e)}
-              onPointerLeave={handlePointerLeave}
+              style={slotStyle}
+              initial={false}
+              animate={
+                reveal.visible
+                  ? { opacity: 1, x: 0, scale: 1 }
+                  : { opacity: 0, x: chase.startX, scale: chase.startScale }
+              }
+              transition={
+                reveal.visible && reveal.animate && !prefersReducedMotion
+                  ? {
+                      opacity: {
+                        duration: 0.34,
+                        delay: chase.delaySec,
+                        ease: [0.22, 1, 0.36, 1],
+                      },
+                      x: {
+                        type: 'spring',
+                        stiffness: 185,
+                        damping: 20,
+                        mass: 0.9,
+                        delay: chase.delaySec,
+                      },
+                      scale: {
+                        duration: 0.44,
+                        delay: chase.delaySec,
+                        ease: [0.22, 1, 0.36, 1],
+                      },
+                    }
+                  : { duration: 0 }
+              }
+            >
+              <div
+                role="button"
+                tabIndex={0}
+                aria-expanded={isActive}
+                aria-label={`${item.label}${item.description ? ` — ${item.description}` : ''}`}
+                data-accordion-index={idx}
+                data-active={isActive ? 'true' : 'false'}
+                data-testid={`accordion-role-panel-${idx}`}
+                style={panelStyle}
+                className="group select-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
+                onMouseEnter={() => {
+                  if (trigger === 'hover' && !isMobileStack) activatePanel(idx);
+                }}
+                onClick={() => activatePanel(idx)}
+                onFocus={() => activatePanel(idx)}
+                onPointerMove={(e) => handlePointerMove(idx, e)}
+                onPointerLeave={handlePointerLeave}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
@@ -550,10 +591,11 @@ export default function AccordionGallery({
                   </div>
                 </div>
               )}
-            </div>
+              </div>
+            </motion.div>
           );
         })}
       </div>
-    </motion.div>
+    </div>
   );
 }
