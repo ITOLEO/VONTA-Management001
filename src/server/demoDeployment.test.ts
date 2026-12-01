@@ -3,7 +3,7 @@ import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import test from 'node:test';
 
-test('Vercel instances share sample sessions before Supabase is configured', {timeout: 15000}, async (t) => {
+test('Vercel bundle fails closed for Architect demo before Supabase and SQL migration are configured', { timeout: 15000 }, async (t) => {
   async function startInstance() {
     const code = [
       "import app from './api/index.mjs';",
@@ -12,8 +12,12 @@ test('Vercel instances share sample sessions before Supabase is configured', {ti
     const child = fork('', [], {
       execArgv: ['--input-type=module', '--eval', code],
       env: {
-        ...process.env, NODE_ENV: 'production', SUPABASE_URL: '', VITE_SUPABASE_URL: '',
-        SUPABASE_SECRET_KEY: '', SUPABASE_SERVICE_ROLE_KEY: '',
+        ...process.env,
+        NODE_ENV: 'production',
+        SUPABASE_URL: '',
+        VITE_SUPABASE_URL: '',
+        SUPABASE_SECRET_KEY: '',
+        SUPABASE_SERVICE_ROLE_KEY: '',
       },
       stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
     });
@@ -28,17 +32,35 @@ test('Vercel instances share sample sessions before Supabase is configured', {ti
     return 'http://127.0.0.1:' + port;
   }
 
-  const [first, second] = await Promise.all([startInstance(), startInstance()]);
-  const login = await fetch(first + '/api/demo/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'contractor-demo@demo.vonta.example', password: 'demo123123' }),
+  const baseUrl = await startInstance();
+
+  const statusRes = await fetch(baseUrl + '/api/demo/status');
+  assert.equal(statusRes.status, 200);
+  const statusJson = await statusRes.json();
+  assert.equal(statusJson.configured, false);
+  assert.equal(statusJson.migrationReady, false);
+  assert.equal(statusJson.architectActive, false);
+
+  const enterArchitect = await fetch(baseUrl + '/api/demo/enter', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'architect' }),
   });
-  assert.equal(login.status, 200);
-  const cookie = login.headers.getSetCookie()[0]?.split(';')[0];
-  assert.ok(cookie);
-  const headers = { Cookie: cookie };
-  const session = await fetch(second + '/api/demo/session', { headers });
-  assert.deepEqual(await session.json(), {role: 'contractor'});
-  const directory = await fetch(second + '/api/admin/directory', { headers });
-  assert.equal(directory.status, 401);
+  assert.equal(enterArchitect.status, 503);
+  const enterJson = await enterArchitect.json();
+  assert.equal(enterJson.code, 'SUPABASE_NOT_CONFIGURED');
+
+  const enterWorker = await fetch(baseUrl + '/api/demo/enter', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'worker' }),
+  });
+  assert.equal(enterWorker.status, 403);
+
+  const enterRemovedAdmin = await fetch(baseUrl + '/api/demo/enter', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'admin' }),
+  });
+  assert.equal(enterRemovedAdmin.status, 400);
 });

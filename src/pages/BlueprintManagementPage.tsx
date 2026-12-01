@@ -31,6 +31,7 @@ import { buildLiveBlueprintSheets } from '../domain/liveBlueprintAdapter';
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { PrivateNavbar } from '../components/PrivateNavbar';
 import { ContextualRail } from '../components/ContextualRail';
+import FeaturePanoramaBanner from '../components/FeaturePanoramaBanner';
 import { OverviewBlueprintRailSlot } from '../components/OverviewBlueprintRailSlot';
 import { OrbitableModelPreview } from '../components/OrbitableModelPreview';
 import { getProjectRoutes } from '../utils/projectRoutes';
@@ -247,7 +248,10 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
   return (
     <div className="min-h-dvh flex flex-col bg-[#F4F3EF] text-[#1B2A4A]">
       {mode === 'demo' ? (
-        <ProjectNavbar />
+        <>
+          <ProjectNavbar />
+          <FeaturePanoramaBanner />
+        </>
       ) : (
         <PrivateNavbar
           inProjectContext
@@ -256,7 +260,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
         />
       )}
 
-      <div className="flex min-h-[calc(100dvh-60px)] flex-1">
+      <div className="flex flex-1">
         <ContextualRail
           moduleLabel="Overview"
           groups={railGroups}

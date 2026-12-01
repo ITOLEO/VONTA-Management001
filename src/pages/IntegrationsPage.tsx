@@ -98,6 +98,7 @@ export function IntegrationsPage({ mode = 'public' }: { mode?: 'public' | 'sampl
       title="Integrations"
       subtitle="Bring a dimensioned sheet into the workspace. Share a project handoff with the people who need it."
       action={<Link to={name ? base : '/'}>{name ? 'Back to project' : 'Home'}</Link>}
+      showPanorama={mode === 'public'}
     >
       <div className="vt-tools">
         <section>

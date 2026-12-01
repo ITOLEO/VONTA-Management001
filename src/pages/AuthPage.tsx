@@ -29,7 +29,7 @@ export function AuthPage({ defaultMode = 'sign-in' }: { defaultMode?: AuthMode }
 
   const location = useLocation();
   const requestedRole = searchParams.get('demo');
-  const demoAccount = demoAccounts.find(a=>a.role===requestedRole);
+  const demoAccount = demoAccounts.find((a) => a.role === requestedRole && a.activated);
   const returnTo = location.state?.from === '/admin' ? '/admin' : '/projects';
   const modeParam = searchParams.get('mode') as AuthMode | null;
   const mode: AuthMode =
@@ -129,11 +129,21 @@ export function AuthPage({ defaultMode = 'sign-in' }: { defaultMode?: AuthMode }
     if (mode === 'sign-in' && demoForEmail(trimmedEmail)) {
       setSubmitting(true);
       try {
-        const result = await fetch('/api/demo/login', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:trimmedEmail,password})});
-        if (!result.ok) throw new Error('Check your demo email and password.');
-        navigate('/demo/dashboard', {replace:true});
-      } catch (error) {setFormError(error instanceof Error ? error.message : 'Demo sign-in unavailable.');}
-      finally {setSubmitting(false);}
+        const result = await fetch('/api/demo/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: trimmedEmail, password }),
+        });
+        if (!result.ok) {
+          const body = (await result.json().catch(() => ({}))) as { message?: string };
+          throw new Error(body.message || 'Check your demo email and password.');
+        }
+        navigate('/demo/dashboard', { replace: true });
+      } catch (error) {
+        setFormError(error instanceof Error ? error.message : 'Demo sign-in unavailable.');
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
     if (!isConfigured) {

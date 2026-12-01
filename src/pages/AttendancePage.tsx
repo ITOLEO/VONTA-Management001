@@ -18,6 +18,7 @@ import {
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { PrivateNavbar } from '../components/PrivateNavbar';
 import { ContextualRail } from '../components/ContextualRail';
+import FeaturePanoramaBanner from '../components/FeaturePanoramaBanner';
 import { useDemo } from '../context/DemoContext';
 import { DEMO_TODAY, useDemoAddendum } from '../context/DemoAddendumContext';
 import { useAuth } from '../context/AuthContext';
@@ -419,8 +420,9 @@ export const DemoAttendancePage: React.FC = () => {
   return (
     <div className="min-h-dvh bg-[#F4F3EF] flex flex-col text-[#1B2A4A]">
       <ProjectNavbar inProjectContext hasContextualRail />
+      <FeaturePanoramaBanner />
 
-      <div className="flex flex-1 min-h-[calc(100dvh-60px)]">
+      <div className="flex flex-1">
         <ContextualRail
           moduleLabel="Attendance"
           groups={railGroups}

@@ -1,0 +1,421 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  Blocks,
+  Box,
+  Briefcase,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
+  Compass,
+  Layers3,
+  LogIn,
+  MapPin,
+  Menu,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sun,
+  Users,
+  Wallet,
+  Workflow,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { VontaWordmark } from './VontaWordmark';
+import { getToggledTheme, useThemePreference } from '../utils/themePreference';
+import '../pages/public-site.css';
+
+export const PUBLIC_SAMPLE_PROJECT = '/demo/projects/paviliun-kerja';
+
+interface NavMenuItem {
+  label: string;
+  description: string;
+  path: string;
+  icon: LucideIcon;
+}
+
+const NAV_GROUPS: Record<'Product' | 'Workflows', NavMenuItem[]> = {
+  Product: [
+    {
+      label: '3D Spatial Workspace',
+      description: 'Inspect rooms, select walls, and anchor private markups directly in 3D.',
+      path: '/features/3d-workspace',
+      icon: Box,
+    },
+    {
+      label: 'Field Pins & QC',
+      description: 'Attach tasks, site photos, and inspection sign-offs to exact room spots.',
+      path: `${PUBLIC_SAMPLE_PROJECT}/pin`,
+      icon: MapPin,
+    },
+    {
+      label: 'Materials & Budgets',
+      description: 'Match Pin material specs to department budgets and spot cost drift early.',
+      path: '/features/accounting',
+      icon: Wallet,
+    },
+    {
+      label: 'Blueprint Register',
+      description: 'Review dimensioned A-03 sheets, scale checks, and issued revisions.',
+      path: `${PUBLIC_SAMPLE_PROJECT}/blueprints`,
+      icon: Compass,
+    },
+    {
+      label: 'Team & Attendance',
+      description: 'Track daily site check-ins, department rosters, and leave requests live.',
+      path: `${PUBLIC_SAMPLE_PROJECT}/attendance`,
+      icon: Users,
+    },
+    {
+      label: 'Role Access Demos',
+      description: 'Preview Worker, Accounting, Architect, and Owner workspaces.',
+      path: '/demo/access',
+      icon: ShieldCheck,
+    },
+  ],
+  Workflows: [
+    {
+      label: 'Who Uses VONTA',
+      description: 'See how field crews, foremen, accounting, contractors, and owners stay synced.',
+      path: '/#who-uses-vonta',
+      icon: Briefcase,
+    },
+    {
+      label: 'How It Works',
+      description: 'Walk through sheet calibration, 3D inspection, Pins, budgets, and crew sign-offs.',
+      path: '/#how-it-works',
+      icon: Workflow,
+    },
+    {
+      label: 'Drawing to 3D Model',
+      description: 'Calibrate floor plans against known dimensions and inspect rooms in 3D.',
+      path: '/#blueprint-to-3d',
+      icon: Layers3,
+    },
+    {
+      label: 'Pin Evidence & QC',
+      description: 'Review before-and-after site photos and approve completed room work.',
+      path: '/#field-pin-qc',
+      icon: ClipboardCheck,
+    },
+    {
+      label: 'Project Controls',
+      description: 'Follow budgets, attendance, and CAD sheets beyond the drawing set.',
+      path: '/#role-oversight',
+      icon: SlidersHorizontal,
+    },
+    {
+      label: 'CAD & Google Tools',
+      description: 'Prepare plans in SketchUp and AutoCAD, then sync briefs with Google tools.',
+      path: '/integrations',
+      icon: Blocks,
+    },
+  ],
+};
+
+function CrescentRaysIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <g transform="translate(0.5 4.2) scale(0.76)">
+        <path
+          d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"
+          vectorEffect="non-scaling-stroke"
+        />
+      </g>
+      <line x1="15.2" y1="2.8" x2="15.2" y2="5.1" />
+      <line x1="19.6" y1="5.0" x2="18.0" y2="6.6" />
+      <line x1="21.4" y1="9.4" x2="19.1" y2="9.4" />
+    </svg>
+  );
+}
+
+export function Brand() {
+  return (
+    <Link to="/" className="vt-brand" aria-label="VONTA home">
+      <VontaWordmark className="vt-brand-img" alt="" />
+    </Link>
+  );
+}
+
+export function PublicHeader() {
+  const { user } = useAuth();
+  const { resolvedTheme, setTheme } = useThemePreference();
+  const isDark = resolvedTheme === 'dark';
+  const handleToggleTheme = useCallback(() => {
+    setTheme(getToggledTheme(resolvedTheme));
+  }, [resolvedTheme, setTheme]);
+
+  const location = useLocation();
+  const [menu, setMenu] = useState<keyof typeof NAV_GROUPS | null>(null);
+  const [mobile, setMobile] = useState(false);
+  const nav = useRef<HTMLElement>(null);
+  const closeMenuTimerRef = useRef<number | null>(null);
+  const access = user ? '/projects' : '/auth/sign-in';
+
+  const cancelPendingClose = useCallback(() => {
+    if (closeMenuTimerRef.current !== null) {
+      window.clearTimeout(closeMenuTimerRef.current);
+      closeMenuTimerRef.current = null;
+    }
+  }, []);
+
+  const handleGroupMouseEnter = useCallback(
+    (group: keyof typeof NAV_GROUPS) => {
+      if (mobile) return;
+      cancelPendingClose();
+      setMenu(group);
+    },
+    [cancelPendingClose, mobile],
+  );
+
+  const handleGroupMouseLeave = useCallback(() => {
+    if (mobile) return;
+    cancelPendingClose();
+    closeMenuTimerRef.current = window.setTimeout(() => {
+      setMenu(null);
+      closeMenuTimerRef.current = null;
+    }, 150);
+  }, [cancelPendingClose, mobile]);
+
+  useEffect(() => {
+    return () => {
+      if (closeMenuTimerRef.current !== null) {
+        window.clearTimeout(closeMenuTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    cancelPendingClose();
+    setMenu(null);
+    setMobile(false);
+  }, [location.key, location.hash, cancelPendingClose]);
+
+  useEffect(() => {
+    function close(event: PointerEvent) {
+      if (!nav.current?.contains(event.target as Node)) {
+        cancelPendingClose();
+        setMenu(null);
+        setMobile(false);
+      }
+    }
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [cancelPendingClose]);
+
+  return (
+    <header
+      ref={nav}
+      className="vt-nav"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          nav.current?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus();
+          cancelPendingClose();
+          setMenu(null);
+          setMobile(false);
+        }
+      }}
+    >
+      <Brand />
+      <nav aria-label="Main navigation" className={mobile ? 'vt-links vt-open' : 'vt-links'}>
+        {(Object.keys(NAV_GROUPS) as Array<keyof typeof NAV_GROUPS>).map((group) => {
+          const isOpen = menu === group;
+          return (
+            <div
+              className="vt-navgroup"
+              key={group}
+              onMouseEnter={() => handleGroupMouseEnter(group)}
+              onMouseLeave={handleGroupMouseLeave}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  cancelPendingClose();
+                  setMenu(null);
+                }
+              }}
+            >
+              <button
+                type="button"
+                className={isOpen ? 'vt-navtrigger vt-navtrigger-open' : 'vt-navtrigger'}
+                aria-expanded={isOpen}
+                aria-haspopup="menu"
+                onClick={() => {
+                  cancelPendingClose();
+                  setMenu(isOpen ? null : group);
+                }}
+              >
+                <span>{group}</span>
+                <ChevronDown
+                  size={14}
+                  className={isOpen ? 'vt-chevron vt-chevron-open' : 'vt-chevron'}
+                  aria-hidden="true"
+                />
+              </button>
+              <AnimatePresence>
+                {isOpen && (
+                  <motion.div
+                    key={group}
+                    role="menu"
+                    aria-label={`${group} menu`}
+                    data-testid={`nav-mega-${group.toLowerCase()}`}
+                    initial={{ opacity: 0, y: 8, scale: 0.985 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.985 }}
+                    transition={{ duration: 0.17, ease: [0.22, 1, 0.36, 1] }}
+                    className="vt-drop vt-mega"
+                    onMouseEnter={cancelPendingClose}
+                    onMouseLeave={handleGroupMouseLeave}
+                  >
+                    {NAV_GROUPS[group].map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <Link
+                          key={item.path}
+                          role="menuitem"
+                          to={item.path}
+                          className="vt-mega-item"
+                          onClick={() => {
+                            cancelPendingClose();
+                            setMenu(null);
+                            setMobile(false);
+                          }}
+                        >
+                          <span className="vt-mega-icon" aria-hidden="true">
+                            <Icon size={18} strokeWidth={1.8} />
+                          </span>
+                          <span className="vt-mega-copy">
+                            <strong className="vt-mega-title">{item.label}</strong>
+                            <span className="vt-mega-desc">{item.description}</span>
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          );
+        })}
+        <Link to="/integrations" className="vt-navlink">
+          Integrations
+        </Link>
+        <Link className="vt-mobile-demo" to="/demo/access">
+          Try demo
+        </Link>
+      </nav>
+      <div className="vt-actions">
+        <button
+          type="button"
+          className="vt-theme-toggle"
+          onClick={handleToggleTheme}
+          aria-label={isDark ? 'Switch to light mode' : 'Switch to night mode'}
+          aria-pressed={isDark}
+          title={isDark ? 'Switch to light mode' : 'Switch to night mode'}
+        >
+          {isDark ? <Sun size={19} strokeWidth={1.9} aria-hidden="true" /> : <CrescentRaysIcon />}
+        </button>
+        <Link className="vt-demo-link" to="/demo/access">
+          Try demo
+        </Link>
+        <Link className="vt-signin-btn" to={access}>
+          <LogIn size={17} strokeWidth={2} aria-hidden="true" />
+          <span>{user ? 'My projects' : 'Sign in'}</span>
+        </Link>
+        <button
+          type="button"
+          className="vt-mobile"
+          onClick={() => setMobile(!mobile)}
+          aria-label="Toggle navigation"
+          aria-expanded={mobile}
+        >
+          {mobile ? <X /> : <Menu />}
+        </button>
+      </div>
+    </header>
+  );
+}
+
+export function PublicFooter({ compact = false }: { compact?: boolean }) {
+  const { user } = useAuth();
+  const access = user ? '/projects' : '/auth/sign-in';
+  const developer =
+    user?.app_metadata?.vonta_platform_role === 'developer' && !user.app_metadata.vonta_demo;
+
+  return (
+    <footer className="vt-footer" style={compact ? { paddingTop: '28px', paddingBottom: '28px' } : undefined}>
+      <div className="vt-inner">
+        {!compact && (
+          <div className="vt-footgrid">
+            <div className="vt-footcol">
+              <strong>Site &amp; field workspace</strong>
+              <Link to={PUBLIC_SAMPLE_PROJECT}>Project overview</Link>
+              <Link to="/features/3d-workspace">3D spatial workspace</Link>
+              <Link to={`${PUBLIC_SAMPLE_PROJECT}/blueprints`}>Blueprint register</Link>
+              <Link to={`${PUBLIC_SAMPLE_PROJECT}/pin`}>Field Pin board</Link>
+              <Link to={`${PUBLIC_SAMPLE_PROJECT}/pin/wall-surface-preparation`}>Wall prep QC Pin</Link>
+              <Link to={`${PUBLIC_SAMPLE_PROJECT}/attendance`}>Daily attendance</Link>
+              <Link to={`${PUBLIC_SAMPLE_PROJECT}/team`}>Team &amp; role access</Link>
+            </div>
+            <div className="vt-footcol">
+              <strong>Project controls</strong>
+              <Link to="/features/accounting">Materials &amp; budgets</Link>
+              <Link to={`${PUBLIC_SAMPLE_PROJECT}/accounting`}>Accounting ledger</Link>
+              <Link to={`${PUBLIC_SAMPLE_PROJECT}/inventory`}>Inventory &amp; stock</Link>
+              <Link to={`${PUBLIC_SAMPLE_PROJECT}/store-requests`}>Store requests</Link>
+              <Link to={`${PUBLIC_SAMPLE_PROJECT}/purchase-requests`}>Purchase requests</Link>
+              <Link to={`${PUBLIC_SAMPLE_PROJECT}/market-list`}>Market list</Link>
+              <Link to={`${PUBLIC_SAMPLE_PROJECT}/goods-receipts`}>Goods receipts</Link>
+            </div>
+            <div className="vt-footcol">
+              <strong>Roles &amp; integrations</strong>
+              <Link to="/demo/access">Worker workspace</Link>
+              <Link to="/demo/access">Accounting control</Link>
+              <Link to="/demo/access">Architect workspace</Link>
+              <Link to="/demo/access">Owner view</Link>
+              <Link to="/integrations">CAD &amp; Google tools</Link>
+            </div>
+            <div className="vt-foot-topwrap">
+              <button
+                type="button"
+                className="vt-backtop-btn"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              >
+                <ChevronUp size={15} strokeWidth={2.2} aria-hidden="true" />
+                <span>Back to top</span>
+              </button>
+            </div>
+          </div>
+        )}
+        <div
+          className="vt-footbase"
+          style={compact ? { marginTop: 0, paddingTop: 0, borderTop: 'none' } : undefined}
+        >
+          <div className="vt-footbrand">
+            <Link to="/" className="vt-brand vt-brand-mini" aria-label="VONTA home">
+              <VontaWordmark className="vt-brand-mini-img" alt="" />
+            </Link>
+            <span>From drawing set to job site.</span>
+          </div>
+          <div className="vt-footbase-links">
+            <Link to={PUBLIC_SAMPLE_PROJECT}>Paviliun Kerja</Link>
+            <Link to="/integrations">Integrations</Link>
+            <Link to="/demo/access">Try demo</Link>
+            <Link to={access}>{user ? 'My projects' : 'Sign in'}</Link>
+            {developer && <Link to="/admin">Administration</Link>}
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}

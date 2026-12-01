@@ -31,6 +31,7 @@ import {
 import type { PinWorkStatus, SpatialPin } from '../domain/types';
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { ContextualRail } from '../components/ContextualRail';
+import FeaturePanoramaBanner from '../components/FeaturePanoramaBanner';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import { buildPinDepartmentRailGroups } from '../utils/moduleNavConfig';
 
@@ -273,8 +274,9 @@ export function WorkListPage() {
   return (
     <div className="min-h-dvh flex flex-col bg-[#F4F3EF] text-[#1B2A4A]">
       <ProjectNavbar />
+      <FeaturePanoramaBanner />
 
-      <div className="flex min-h-[calc(100dvh-60px)] flex-1">
+      <div className="flex flex-1">
         <ContextualRail
           moduleLabel="PIN"
           groups={pinRailGroups}

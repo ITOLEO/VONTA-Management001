@@ -1,18 +1,21 @@
 import type { ProjectRole } from './accountTypes';
-export type DemoRole = ProjectRole | 'admin';
+
+export type DemoRole = 'worker' | 'accounting' | 'architect' | 'owner';
+
 export const demoProject = '/demo/projects/paviliun-kerja';
-interface DemoAccount {
+
+export interface DemoAccount {
   role: DemoRole;
+  slug: string;
   name: string;
   email: string;
   title: string;
+  description: string;
+  activated: boolean;
   tasks: readonly [string, string][];
 }
-function account(role: DemoRole, title: string, tasks: DemoAccount['tasks']): DemoAccount {
-  const name = role + '-demo';
-  return { role, name, email: name + '@demo.vonta.example', title, tasks };
-}
-const leadTasks: DemoAccount['tasks'] = [
+
+const leadTasks: readonly [string, string][] = [
   ['Drawing register', 'blueprints'],
   ['Spatial workspace', 'spatial'],
   ['Field Pins', 'pin'],
@@ -21,30 +24,101 @@ const leadTasks: DemoAccount['tasks'] = [
   ['Daily attendance', 'attendance'],
   ['Project settings', 'settings'],
 ];
-export const demoAccounts = [
-  account('worker', 'Worker', [
-    ['Field Pins', 'pin'],
-    ['Daily attendance', 'attendance'],
-    ['Locate work', 'spatial'],
-  ]),
-  account('accounting', 'Accounting', [
-    ['Department budgets', 'accounting'],
-    ['Pin material requirements', 'pin'],
-    ['Project overview', ''],
-  ]),
-  account('contractor', 'Contractor', leadTasks),
-  account('architect', 'Architect', leadTasks),
-  account('owner', 'Owner', [
-    ['Project overview', ''],
-    ['Inspect the model', 'spatial'],
-    ['Department budgets', 'accounting'],
-    ['Team and attendance', 'attendance'],
-  ]),
-  account('admin', 'Developer demo', []),
+
+const workerTasks: readonly [string, string][] = [
+  ['Field Pins', 'pin'],
+  ['Daily attendance', 'attendance'],
+  ['Locate work', 'spatial'],
 ];
-export function demoForEmail(email: string) {
+
+const accountingTasks: readonly [string, string][] = [
+  ['Department budgets', 'accounting'],
+  ['Pin material requirements', 'pin'],
+  ['Project overview', ''],
+];
+
+const ownerTasks: readonly [string, string][] = [
+  ['Project overview', ''],
+  ['Inspect the model', 'spatial'],
+  ['Department budgets', 'accounting'],
+  ['Team and attendance', 'attendance'],
+];
+
+export const projectRoleTasks: Record<ProjectRole, readonly [string, string][]> = {
+  worker: workerTasks,
+  accounting: accountingTasks,
+  contractor: leadTasks,
+  architect: leadTasks,
+  owner: ownerTasks,
+};
+
+export function getTasksForProjectRole(role: ProjectRole): readonly [string, string][] {
+  return projectRoleTasks[role] ?? [];
+}
+
+function account(
+  role: DemoRole,
+  title: string,
+  description: string,
+  activated: boolean,
+  tasks: readonly [string, string][],
+): DemoAccount {
+  const name = `${role}-demo`;
+  return {
+    role,
+    slug: name,
+    name,
+    email: `${name}@demo.vonta.example`,
+    title,
+    description,
+    activated,
+    tasks,
+  };
+}
+
+export const demoAccounts: readonly DemoAccount[] = [
+  account(
+    'worker',
+    'Worker',
+    'Open assigned field Pins, check in daily attendance, and upload room work photos.',
+    false,
+    workerTasks,
+  ),
+  account(
+    'accounting',
+    'Accounting',
+    'Track department budgets, review material allocations, and monitor cost variance.',
+    false,
+    accountingTasks,
+  ),
+  account(
+    'architect',
+    'Architect',
+    'Inspect A-03 blueprints, review 3D room models, and verify site Pins directly.',
+    true,
+    leadTasks,
+  ),
+  account(
+    'owner',
+    'Owner',
+    'Follow overall site progress, quality sign-offs, and live project cashflow.',
+    false,
+    ownerTasks,
+  ),
+];
+
+export const activeDemoRoles: readonly DemoRole[] = demoAccounts
+  .filter((a) => a.activated)
+  .map((a) => a.role);
+
+export function isActivatedDemoRole(role: string | null | undefined): role is DemoRole {
+  return Boolean(role && demoAccounts.some((a) => a.role === role && a.activated));
+}
+
+export function demoForEmail(email: string): DemoAccount | undefined {
   return demoAccounts.find((a) => a.email === email.trim().toLowerCase());
 }
+
 export function isDeveloper(metadata: Record<string, unknown> | undefined) {
   return metadata?.vonta_platform_role === 'developer' && !metadata.vonta_demo;
 }

@@ -1,4 +1,4 @@
-import { demoAccounts } from '../domain/demoAccounts';
+import { getTasksForProjectRole } from '../domain/demoAccounts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -267,7 +267,7 @@ export function PrivateProjectOverviewPage() {
           <div className="w-full">
             <nav className="vt-role-tools" aria-label="Tools for your project role">
               <strong>{formatRoleLabel(project.membership.role, project.membership)} tools</strong>
-              {demoAccounts.find(a=>a.role===project.membership.role)?.tasks.filter(([,slug])=>Boolean(slug)).map(([label,slug])=>
+              {getTasksForProjectRole(project.membership.role).filter(([,slug])=>Boolean(slug)).map(([label,slug])=>
                 <Link key={slug} to={routes.modulePath(slug)}>{label}</Link>
               )}
             </nav>

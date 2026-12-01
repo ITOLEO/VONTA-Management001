@@ -646,7 +646,7 @@ html[data-theme='dark'] .vt-panorama img {
   max-width: 980px;
 }
 .vt-feature {
-  padding-block: clamp(72px, 8vw, 132px);
+  padding-block: clamp(44px, 5vw, 80px) clamp(72px, 8vw, 132px);
   display: grid;
   justify-items: start;
   gap: 2.25rem;
