@@ -154,6 +154,139 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
   },
 ];
 
+export const VONTA_AI_STEPS: HowItWorksStep[] = [
+  {
+    id: 'ai-blueprint-scale',
+    tabLabel: 'Blueprint AI',
+    iconKey: 'compass',
+    overviewTitle: 'Automated Blueprint & Scale Assist',
+    overviewParagraphs: [
+      'Upload issued CAD or PDF floor plans and let Vonta AI detect structural grid intersections, wall partitions, and room perimeters automatically. Instead of manually tracing every corridor on Sheet A-03, estimators confirm detected millimeter spans in seconds.',
+      'Whenever updated revisions arrive from the architecture studio, Vonta AI compares overlapping sheets side by side—highlighting shifted door openings, wall thickness deltas, and affected Pin zones before crews cut rebar or frame partitions.',
+    ],
+    workflowHeading: 'How Vonta AI assists',
+    workflowSteps: [
+      'Upload the latest issued drawing sheet into the Blueprint Register for instant grid detection.',
+      'Confirm the suggested millimeter reference span between structural axes to calibrate the entire level.',
+      'Inspect highlighted revision deltas comparing active sheets against superseded studio drawings.',
+      'Sync updated room boundaries straight into the 3D Spatial Workspace and open Field Pins.',
+    ],
+    expectSummary:
+      'Faster sheet calibration and automatic revision diffing across every drawing cycle without manual re-tracing.',
+    expectPoints: [
+      'Instant side-by-side highlight of moved openings, walls, and room boundaries.',
+      'Consistent millimeter calibration carried automatically into 3D room volumes.',
+      'Zero unflagged drawing discrepancies reaching active site formwork.',
+    ],
+    actionLabel: 'Open Blueprint AI workflow',
+    path: `${SAMPLE_BASE}/blueprints`,
+  },
+  {
+    id: 'ai-spatial-checks',
+    tabLabel: 'Spatial scan',
+    iconKey: 'box',
+    overviewTitle: '3D Clash & Readiness Scan',
+    overviewParagraphs: [
+      'Vonta AI continuously scans room geometry, MEP chases, and active Pin locations inside the 3D Spatial Workspace to flag conflicts before trades mobilize. Unresolved wall openings, missing clearance notes, or overlapping schedules surface cleanly by room.',
+      'Supervisors orbit straight to flagged wall segments in Paviliun Kerja, review linked drawings and material allocations in context, and clear blockers days ahead of scheduled pours.',
+    ],
+    workflowHeading: 'How Vonta AI assists',
+    workflowSteps: [
+      'Run a room readiness scan inside the 3D Spatial Workspace before issuing weekly trade clearances.',
+      'Review prioritized clash alerts pinned directly onto affected concrete or partition wall faces.',
+      'Inspect linked dimensions, material specs, and prerequisite finish steps in one side panel.',
+      'Convert verified spatial findings into assigned Field Pins with one click.',
+    ],
+    expectSummary:
+      'Proactive spatial conflict checks anchored directly onto live 3D room surfaces.',
+    expectPoints: [
+      'Room-by-room readiness scores highlighting incomplete rough-in prerequisites.',
+      'Direct camera focus jumping straight to each flagged wall inside the 3D model.',
+      'Clear accountability tying spatial conflicts to trade supervisors.',
+    ],
+    actionLabel: 'Explore 3D Spatial Scan',
+    path: `${SAMPLE_BASE}/spatial`,
+  },
+  {
+    id: 'ai-qc-vision',
+    tabLabel: 'QC vision',
+    iconKey: 'mappin',
+    overviewTitle: 'Pin Photo QC Verification',
+    overviewParagraphs: [
+      'Every before-and-after photograph uploaded to a Field Pin is checked by Vonta AI for completeness, surface readiness cues, and alignment against the Pin checklist. Missing proof angles or incomplete prep steps are flagged right before submission.',
+      'Foremen and contractors spend less time chasing blurred photos across chat threads and focus straight on high-priority sign-offs backed by structured visual evidence.',
+    ],
+    workflowHeading: 'How Vonta AI assists',
+    workflowSteps: [
+      'Capture site progress photos directly inside any active Field Pin from mobile or tablet.',
+      'Vonta AI validates image clarity, before/after pairing, and checklist step coverage.',
+      'Review auto-summarized workmanship notes alongside room coordinates on the Pin board.',
+      'Approve compliant Pins for handover or route rework flags straight back to the crew.',
+    ],
+    expectSummary:
+      'Cleaner inspection packages with verified photo coverage before Foreman QC sign-off.',
+    expectPoints: [
+      'Automatic detection of missing after-work evidence or unaddressed prep steps.',
+      'Consistent QC summaries attached permanently to every room Pin record.',
+      'Faster daily inspection throughput across active finishing zones.',
+    ],
+    actionLabel: 'Inspect QC Pin board',
+    path: `${SAMPLE_BASE}/pin`,
+  },
+  {
+    id: 'ai-cost-forecast',
+    tabLabel: 'Cost forecast',
+    iconKey: 'layers',
+    overviewTitle: 'Material & Variance Forecasting',
+    overviewParagraphs: [
+      'Vonta AI monitors Store Requests, Market Lists, Goods Receipts, and posted ledger charges to spot unit-price drift and abnormal material drawdowns early. If cement, skim coat, or steel requests outpace scheduled Pin quantities, Accounting sees it immediately.',
+      'Project owners and estimators receive clear variance projections by department—Structural, Finishing, and MEP—long before cost overruns lock into monthly statements.',
+    ],
+    workflowHeading: 'How Vonta AI assists',
+    workflowSteps: [
+      'Compare requested warehouse quantities against baseline estimates attached to active Pins.',
+      'Spot flagged unit-price jumps or repeated restock surges across Market Lists and Receipts.',
+      'Inspect projected department spend curves inside the live Accounting Ledger.',
+      'Hold unbudgeted purchase escalations for contractor review before PO release.',
+    ],
+    expectSummary:
+      'Early detection of material wastage, duplicate requests, and department budget variance.',
+    expectPoints: [
+      'Per-department spend trajectory alerts tied directly to site consumption.',
+      'Automated cross-checks against Goods Receipts to block unverified charges.',
+      'Clear audit trail showing which Field Pins drove each material drawdown.',
+    ],
+    actionLabel: 'View Accounting Forecast',
+    path: `${SAMPLE_BASE}/accounting`,
+  },
+  {
+    id: 'ai-site-digest',
+    tabLabel: 'Site digest',
+    iconKey: 'users',
+    overviewTitle: 'Automated Daily Site Briefs',
+    overviewParagraphs: [
+      'At shift close, Vonta AI synthesizes daily attendance logs, completed Field Pins, warehouse receipts, and pending approvals into one clear operational digest tailored for Foremen, Contractors, and Business Owners.',
+      'Instead of compiling manual spreadsheets every evening, leadership opens a structured morning brief showing exact room progress, active crew counts, and bottlenecks needing immediate decisions.',
+    ],
+    workflowHeading: 'How Vonta AI assists',
+    workflowSteps: [
+      'Daily attendance check-ins, Pin updates, and Goods Receipts stream in passively during shifts.',
+      'Vonta AI compiles room-level completion progress alongside open rework items.',
+      'Foremen and Accounting verify highlighted exceptions directly in their role workspaces.',
+      'Business Owners review verified milestone readiness and cashflow status at a glance.',
+    ],
+    expectSummary:
+      'Zero manual end-of-day reporting overhead with synchronized operational briefs for every role.',
+    expectPoints: [
+      'Instant morning summaries covering crew headcount, inspected rooms, and spend.',
+      'Actionable exception list prioritizing stalled approvals or delayed materials.',
+      'Consistent alignment across site crews, studio architects, and owners.',
+    ],
+    actionLabel: 'Open Site Attendance & Briefs',
+    path: `${SAMPLE_BASE}/attendance`,
+  },
+];
+
 export function getAdjacentHowItWorksIndex(
   currentIndex: number,
   direction: 'prev' | 'next',
@@ -164,7 +297,10 @@ export function getAdjacentHowItWorksIndex(
   return direction === 'next' ? (safeCurrent + 1) % total : (safeCurrent - 1 + total) % total;
 }
 
-export function resolveHowItWorksStep(index: number): HowItWorksStep {
-  const safe = Math.max(0, Math.min(HOW_IT_WORKS_STEPS.length - 1, Math.trunc(index)));
-  return HOW_IT_WORKS_STEPS[safe];
+export function resolveHowItWorksStep(
+  index: number,
+  steps: HowItWorksStep[] = HOW_IT_WORKS_STEPS
+): HowItWorksStep {
+  const safe = Math.max(0, Math.min(steps.length - 1, Math.trunc(index)));
+  return steps[safe];
 }

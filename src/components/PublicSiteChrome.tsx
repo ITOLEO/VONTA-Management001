@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Blocks,
   Box,
@@ -24,10 +24,16 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { VontaWordmark } from './VontaWordmark';
+import {
+  computeHeroVideoUnlockScrollY,
+  stepNavbarScrollOffset,
+} from '../utils/navScrollVisibility';
+import { VONTA_CONTACT_CHANNELS } from '../utils/contactChannels';
 import { getToggledTheme, useThemePreference } from '../utils/themePreference';
 import '../pages/public-site.css';
 
 export const PUBLIC_SAMPLE_PROJECT = '/demo/projects/paviliun-kerja';
+const FOOTER_PANORAMA_SRC = '/assets/aistudio/image_02353136.png';
 
 interface NavMenuItem {
   label: string;
@@ -163,20 +169,62 @@ export function PublicHeader({
     setTheme(getToggledTheme(resolvedTheme));
   }, [resolvedTheme, setTheme]);
 
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const location = useLocation();
   const [menu, setMenu] = useState<keyof typeof NAV_GROUPS | null>(null);
   const [mobile, setMobile] = useState(false);
+  const [navHidden, setNavHidden] = useState(false);
   const nav = useRef<HTMLElement>(null);
   const closeMenuTimerRef = useRef<number | null>(null);
+  const navScrollRef = useRef<{ offsetPx: number; prevScrollY: number; fullyHidden: boolean }>({
+    offsetPx: 0,
+    prevScrollY: typeof window !== 'undefined' ? window.scrollY : 0,
+    fullyHidden: false,
+  });
+  const menuOpen = menu !== null || mobile;
+  const menuOpenRef = useRef(menuOpen);
+  menuOpenRef.current = menuOpen;
+
   const access = user ? '/projects' : '/auth/sign-in';
   const isTransparentOverlay = overlayHero && !solidOverHero && menu === null && !mobile;
+  const isNavHidden = navHidden && !menuOpen;
   const headerClassName = [
     'vt-nav',
     overlayHero ? 'vt-nav-fixed' : '',
     isTransparentOverlay ? 'vt-nav-transparent' : '',
+    isNavHidden ? 'vt-nav-hidden' : '',
   ]
     .filter(Boolean)
     .join(' ');
+
+  const applyNavOffset = useCallback((offsetPx: number, fullyHidden: boolean) => {
+    const el = nav.current;
+    if (el) {
+      el.style.transform =
+        offsetPx === 0 ? 'translate3d(0, 0, 0)' : `translate3d(0, ${offsetPx}px, 0)`;
+      el.dataset.navOffset = String(offsetPx);
+    }
+    setNavHidden((prev) => (prev === fullyHidden ? prev : fullyHidden));
+  }, []);
+
+  const computeUnlockScrollY = useCallback(
+    (scrollY: number, navHeightPx: number) => {
+      if (!overlayHero) return 0;
+      const heroStage = document.querySelector<HTMLElement>('[data-testid="hero-video-stage"]');
+      if (!heroStage) return solidOverHero ? 0 : Number.MAX_SAFE_INTEGER;
+      const rect = heroStage.getBoundingClientRect();
+      return computeHeroVideoUnlockScrollY({
+        scrollY,
+        stageTop: rect.top,
+        stageHeight: heroStage.offsetHeight,
+        viewportWidth: window.innerWidth || 1440,
+        viewportHeight: window.innerHeight || 900,
+        navHeightPx,
+        reducedMotion: prefersReducedMotion,
+      });
+    },
+    [overlayHero, solidOverHero, prefersReducedMotion],
+  );
 
   const cancelPendingClose = useCallback(() => {
     if (closeMenuTimerRef.current !== null) {
@@ -215,7 +263,50 @@ export function PublicHeader({
     cancelPendingClose();
     setMenu(null);
     setMobile(false);
-  }, [location.key, location.hash, cancelPendingClose]);
+    navScrollRef.current = {
+      offsetPx: 0,
+      prevScrollY: window.scrollY,
+      fullyHidden: false,
+    };
+    applyNavOffset(0, false);
+  }, [location.key, location.hash, cancelPendingClose, applyNavOffset]);
+
+  useEffect(() => {
+    if (menuOpen) {
+      navScrollRef.current = {
+        offsetPx: 0,
+        prevScrollY: window.scrollY,
+        fullyHidden: false,
+      };
+      applyNavOffset(0, false);
+    }
+  }, [menuOpen, applyNavOffset]);
+
+  useEffect(() => {
+    const syncNavbarOffset = () => {
+      const scrollY = window.scrollY;
+      const navHeightPx = nav.current?.offsetHeight || 56;
+      const unlockScrollY = computeUnlockScrollY(scrollY, navHeightPx);
+      const nextState = stepNavbarScrollOffset({
+        scrollY,
+        prevScrollY: navScrollRef.current.prevScrollY,
+        prevOffsetPx: navScrollRef.current.offsetPx,
+        navHeightPx,
+        unlockScrollY,
+        menuOpen: menuOpenRef.current,
+      });
+      navScrollRef.current = nextState;
+      applyNavOffset(nextState.offsetPx, nextState.fullyHidden);
+    };
+
+    syncNavbarOffset();
+    window.addEventListener('scroll', syncNavbarOffset, { passive: true });
+    window.addEventListener('resize', syncNavbarOffset, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', syncNavbarOffset);
+      window.removeEventListener('resize', syncNavbarOffset);
+    };
+  }, [computeUnlockScrollY, applyNavOffset]);
 
   useEffect(() => {
     function close(event: PointerEvent) {
@@ -234,6 +325,17 @@ export function PublicHeader({
       ref={nav}
       className={headerClassName}
       data-nav-mode={isTransparentOverlay ? 'transparent' : 'solid'}
+      data-nav-hidden={isNavHidden ? 'true' : 'false'}
+      onFocusCapture={() => {
+        if (navScrollRef.current.offsetPx < 0 || navScrollRef.current.fullyHidden) {
+          navScrollRef.current = {
+            offsetPx: 0,
+            prevScrollY: window.scrollY,
+            fullyHidden: false,
+          };
+          applyNavOffset(0, false);
+        }
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           nav.current?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus();
@@ -368,10 +470,46 @@ export function PublicFooter({ compact = false }: { compact?: boolean }) {
     user?.app_metadata?.vonta_platform_role === 'developer' && !user.app_metadata.vonta_demo;
 
   return (
-    <footer className="vt-footer" style={compact ? { paddingTop: '28px', paddingBottom: '28px' } : undefined}>
-      <div className="vt-inner">
+    <footer className={`vt-footer${compact ? ' vt-footer-compact' : ''}`}>
+      {!compact && (
+        <div className="vt-footer-canopy" data-testid="footer-architecture-canopy">
+          <div className="vt-footer-canopy-apron">
+            <figure className="vt-footer-panorama">
+              <img
+                src={FOOTER_PANORAMA_SRC}
+                alt="Architectural illustration transitioning from a concrete pavilion site to structural blueprint wireframe"
+                className="vt-footer-panorama-img"
+                decoding="async"
+                referrerPolicy="no-referrer"
+              />
+              <div className="vt-footer-panorama-scrim" aria-hidden="true" />
+            </figure>
+          </div>
+          <div className="vt-footer-canopy-seam" aria-hidden="true" />
+        </div>
+      )}
+
+      <div className="vt-inner vt-footer-main">
         {!compact && (
           <div className="vt-footgrid">
+            <div className="vt-foot-identity">
+              <Link to="/" className="vt-brand vt-foot-brandmark" aria-label="VONTA home">
+                <VontaWordmark className="vt-foot-brand-img" alt="" />
+              </Link>
+              <p className="vt-foot-tagline">
+                From drawing set to job site. Calibrated 3D rooms, Field Pins, materials, and live
+                cost control in one workspace.
+              </p>
+              <button
+                type="button"
+                className="vt-backtop-btn"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              >
+                <ChevronUp size={15} strokeWidth={2.2} aria-hidden="true" />
+                <span>Back to top</span>
+              </button>
+            </div>
+
             <div className="vt-footcol">
               <strong>Site &amp; field workspace</strong>
               <Link to={PUBLIC_SAMPLE_PROJECT}>Project overview</Link>
@@ -382,6 +520,7 @@ export function PublicFooter({ compact = false }: { compact?: boolean }) {
               <Link to={`${PUBLIC_SAMPLE_PROJECT}/attendance`}>Daily attendance</Link>
               <Link to={`${PUBLIC_SAMPLE_PROJECT}/team`}>Team &amp; role access</Link>
             </div>
+
             <div className="vt-footcol">
               <strong>Project controls</strong>
               <Link to="/features/accounting">Materials &amp; budgets</Link>
@@ -392,35 +531,46 @@ export function PublicFooter({ compact = false }: { compact?: boolean }) {
               <Link to={`${PUBLIC_SAMPLE_PROJECT}/market-list`}>Market list</Link>
               <Link to={`${PUBLIC_SAMPLE_PROJECT}/goods-receipts`}>Goods receipts</Link>
             </div>
+
             <div className="vt-footcol">
-              <strong>Roles &amp; integrations</strong>
+              <strong>Roles &amp; contact</strong>
               <Link to="/demo/access">Worker workspace</Link>
               <Link to="/demo/access">Accounting control</Link>
               <Link to="/demo/access">Architect workspace</Link>
               <Link to="/demo/access">Owner view</Link>
               <Link to="/integrations">CAD &amp; Google tools</Link>
-            </div>
-            <div className="vt-foot-topwrap">
-              <button
-                type="button"
-                className="vt-backtop-btn"
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              >
-                <ChevronUp size={15} strokeWidth={2.2} aria-hidden="true" />
-                <span>Back to top</span>
-              </button>
+              <div className="vt-foot-contact-links">
+                {VONTA_CONTACT_CHANNELS.map((channel) => (
+                  <a
+                    key={channel.id}
+                    href={channel.href}
+                    target={channel.external ? '_blank' : undefined}
+                    rel={channel.external ? 'noopener noreferrer' : undefined}
+                    className="vt-foot-direct-link"
+                  >
+                    {channel.displayValue}
+                  </a>
+                ))}
+              </div>
             </div>
           </div>
         )}
+
         <div
           className="vt-footbase"
           style={compact ? { marginTop: 0, paddingTop: 0, borderTop: 'none' } : undefined}
         >
           <div className="vt-footbrand">
-            <Link to="/" className="vt-brand vt-brand-mini" aria-label="VONTA home">
-              <VontaWordmark className="vt-brand-mini-img" alt="" />
-            </Link>
-            <span>From drawing set to job site.</span>
+            {compact ? (
+              <>
+                <Link to="/" className="vt-brand vt-brand-mini" aria-label="VONTA home">
+                  <VontaWordmark className="vt-brand-mini-img" alt="" />
+                </Link>
+                <span>From drawing set to job site.</span>
+              </>
+            ) : (
+              <span>&copy; 2026 VONTA Management &middot; Precision at every Pin.</span>
+            )}
           </div>
           <div className="vt-footbase-links">
             <Link to={PUBLIC_SAMPLE_PROJECT}>Paviliun Kerja</Link>

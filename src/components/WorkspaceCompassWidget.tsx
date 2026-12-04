@@ -7,6 +7,7 @@ interface WorkspaceCompassWidgetProps {
   northAngleDeg: number | null | undefined;
   showGroundCompass: boolean;
   onToggleGroundCompass: () => void;
+  showGridToggle?: boolean;
 }
 
 const COMPASS_TICKS = Array.from({ length: 24 }, (_, idx) => {
@@ -39,6 +40,7 @@ export const WorkspaceCompassWidget: React.FC<WorkspaceCompassWidgetProps> = ({
   northAngleDeg,
   showGroundCompass,
   onToggleGroundCompass,
+  showGridToggle = true,
 }) => {
   const orientation = useMemo(
     () => computeCompassOrientation(cameraAzimuthDeg, northAngleDeg),
@@ -223,26 +225,28 @@ export const WorkspaceCompassWidget: React.FC<WorkspaceCompassWidgetProps> = ({
         </span>
       )}
 
-      {/* Compact ground-grid toggle (no surrounding rectangular card) */}
-      <button
-        type="button"
-        onClick={onToggleGroundCompass}
-        aria-pressed={showGroundCompass}
-        data-testid="ground-compass-toggle"
-        title={
-          showGroundCompass
-            ? 'Hide 3D ground orientation grid'
-            : 'Show 3D ground orientation grid'
-        }
-        className={`inline-flex min-h-[28px] items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors backdrop-blur-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
-          showGroundCompass
-            ? 'border-[#1B2A4A] bg-[#1B2A4A]/90 text-white'
-            : 'border-[#1B2A4A]/20 bg-white/75 text-[#1B2A4A] hover:bg-white/95'
-        }`}
-      >
-        <Grid3X3 className="h-3 w-3 shrink-0" aria-hidden="true" />
-        <span>Grid</span>
-      </button>
+      {/* Compact ground-grid toggle (hidden when pure compass mode is requested) */}
+      {showGridToggle && (
+        <button
+          type="button"
+          onClick={onToggleGroundCompass}
+          aria-pressed={showGroundCompass}
+          data-testid="ground-compass-toggle"
+          title={
+            showGroundCompass
+              ? 'Hide 3D ground orientation grid'
+              : 'Show 3D ground orientation grid'
+          }
+          className={`inline-flex min-h-[28px] items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors backdrop-blur-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
+            showGroundCompass
+              ? 'border-[#1B2A4A] bg-[#1B2A4A]/90 text-white'
+              : 'border-[#1B2A4A]/20 bg-white/75 text-[#1B2A4A] hover:bg-white/95'
+          }`}
+        >
+          <Grid3X3 className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span>Grid</span>
+        </button>
+      )}
     </div>
   );
 };

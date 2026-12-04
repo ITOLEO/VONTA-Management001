@@ -90,3 +90,45 @@ test('computeChaseCardEntry creates one-by-one sequential chasing delays from ri
   assert.equal(cards[0].delaySec, 0);
   assert.equal(cards[4].delaySec, 0.44);
 });
+
+test('evaluateDownwardReveal suppresses entrance animation when scrolling up from bottom to head', () => {
+  const vh = 900;
+
+  // Even if element was not yet revealed, upward scroll snaps visible without animation
+  const upState = evaluateDownwardReveal(INITIAL_REVEAL_SNAPSHOT, {
+    top: 400,
+    bottom: 520,
+    viewportHeight: vh,
+    scrollDirection: 'up',
+  });
+  assert.deepEqual(upState, { visible: true, runId: 0, animate: false });
+
+  // Once user returns to head (element exits below viewport), it re-arms cleanly
+  const rearmed = evaluateDownwardReveal(upState, {
+    top: 940,
+    bottom: 1060,
+    viewportHeight: vh,
+    scrollDirection: 'up',
+  });
+  assert.deepEqual(rearmed, { visible: false, runId: 0, animate: false });
+
+  // Next downward scroll from head to bottom triggers animation cleanly
+  const downState = evaluateDownwardReveal(rearmed, {
+    top: 660,
+    bottom: 780,
+    viewportHeight: vh,
+    scrollDirection: 'down',
+  });
+  assert.deepEqual(downState, { visible: true, runId: 1, animate: true });
+});
+
+test('evaluateDownwardReveal snaps visible without animation on initial mid-page mount', () => {
+  const deepLinked = evaluateDownwardReveal(INITIAL_REVEAL_SNAPSHOT, {
+    top: 320,
+    bottom: 420,
+    viewportHeight: 900,
+    scrollDirection: 'init',
+    initialScrollY: 1200,
+  });
+  assert.deepEqual(deepLinked, { visible: true, runId: 0, animate: false });
+});

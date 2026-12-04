@@ -41,6 +41,12 @@ import {
   type AnnotationPickPieceKind,
   type DrawingLineStyle,
 } from '../domain/workspaceMath';
+import {
+  isPointerInShowcase3DArea,
+  SHOWCASE_3D_INTERACTION_PADDING_PX,
+  SHOWCASE_GRID_CONFIG,
+  type ShowcaseScreenRect,
+} from '../utils/experience3dShowcase';
 
 export type ViewportModelSpec = A03ModelBuild | BuiltAreaModelSpec;
 
@@ -101,12 +107,91 @@ interface SpatialViewport3DProps {
   showGroundCompass?: boolean;
   onCameraAzimuthChange?: (azimuthDeg: number) => void;
   readOnlyViewer?: boolean;
+  /** Pure interactive showcase mode: enables orbit & zoom only, disables pan and click selection. */
+  showcaseMode?: boolean;
 }
 
 const OVERALL_CAM_POS = new THREE.Vector3(6.8, 9.2, -10.4);
 const OVERALL_CAM_TARGET = new THREE.Vector3(0.0, 0.75, 0.15);
 const FIT_CAM_POS = new THREE.Vector3(6.0, 8.2, -9.4);
 const FIT_CAM_TARGET = new THREE.Vector3(0.0, 0.85, 0.1);
+
+function createFadingShowcaseGrid(): THREE.LineSegments {
+  const { size, divisions, fadeStartX, fadeEndX, fadeStartZ, fadeEndZ } = SHOWCASE_GRID_CONFIG;
+  const half = size / 2;
+  const step = size / divisions;
+  const positions: number[] = [];
+  const alphas: number[] = [];
+  const colors: number[] = [];
+
+  const majorColor = new THREE.Color(0xc2ccd8);
+  const minorColor = new THREE.Color(0xd5dde7);
+
+  const pushGridLine = (x1: number, z1: number, x2: number, z2: number, isMajor: boolean) => {
+    const col = isMajor ? majorColor : minorColor;
+    const baseAlpha = isMajor ? 0.68 : 0.48;
+    positions.push(x1, 0, z1, x2, 0, z2);
+    alphas.push(baseAlpha, baseAlpha);
+    colors.push(col.r, col.g, col.b, col.r, col.g, col.b);
+  };
+
+  for (let i = 0; i <= divisions; i += 1) {
+    const offset = -half + i * step;
+    const isMajor = Math.abs(offset) < 1e-4;
+    pushGridLine(-half, offset, half, offset, isMajor);
+    pushGridLine(offset, -half, offset, half, isMajor);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('aColor', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setAttribute('aBaseAlpha', new THREE.Float32BufferAttribute(alphas, 1));
+
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uFadeStartX: { value: fadeStartX },
+      uFadeEndX: { value: fadeEndX },
+      uFadeStartZ: { value: fadeStartZ },
+      uFadeEndZ: { value: fadeEndZ },
+    },
+    vertexShader: `
+      attribute vec3 aColor;
+      attribute float aBaseAlpha;
+      varying vec3 vColor;
+      varying float vBaseAlpha;
+      varying vec2 vXZ;
+      void main() {
+        vColor = aColor;
+        vBaseAlpha = aBaseAlpha;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vXZ = worldPos.xz;
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: `
+      uniform float uFadeStartX;
+      uniform float uFadeEndX;
+      uniform float uFadeStartZ;
+      uniform float uFadeEndZ;
+      varying vec3 vColor;
+      varying float vBaseAlpha;
+      varying vec2 vXZ;
+      void main() {
+        float fadeX = 1.0 - smoothstep(uFadeStartX, uFadeEndX, abs(vXZ.x));
+        float fadeZ = 1.0 - smoothstep(uFadeStartZ, uFadeEndZ, abs(vXZ.y));
+        float alpha = fadeX * fadeZ * vBaseAlpha;
+        if (alpha <= 0.005) discard;
+        gl_FragColor = vec4(vColor, alpha);
+      }
+    `,
+  });
+
+  const lines = new THREE.LineSegments(geo, mat);
+  lines.renderOrder = -1;
+  return lines;
+}
 
 function detectSoftwareGl(): boolean {
   try {
@@ -1098,6 +1183,7 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
       showGroundCompass = false,
       onCameraAzimuthChange,
       readOnlyViewer = false,
+      showcaseMode = false,
     },
     ref
   ) {
@@ -1135,8 +1221,9 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
     onCameraAzimuthChange,
   };
 
-  const effectiveCanDraw = !readOnlyViewer && canDraw;
-  const effectiveCreateMode = !readOnlyViewer && createMode;
+  const effectiveReadOnly = readOnlyViewer || showcaseMode;
+  const effectiveCanDraw = !effectiveReadOnly && canDraw;
+  const effectiveCreateMode = !effectiveReadOnly && createMode;
   const effectiveStrokeWidthPx = drawingStrokeWidthPx ?? strokeWidthKeyToPx(drawingStrokeWidth);
 
   const stateRef = useRef({
@@ -1155,12 +1242,13 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
     drawingStrokeWidthPx: effectiveStrokeWidthPx,
     drawingLineStyle,
     drawingDeleteMode: drawingDeleteMode || activeDrawingTool === 'eraser',
-    hideLocalDrawings: readOnlyViewer ? true : hideLocalDrawings,
+    hideLocalDrawings: effectiveReadOnly ? true : hideLocalDrawings,
     canDraw: effectiveCanDraw,
     isModelCalibrated,
     northAngleDeg,
     showGroundCompass,
-    readOnlyViewer,
+    readOnlyViewer: effectiveReadOnly,
+    showcaseMode,
   });
   stateRef.current = {
     createMode: effectiveCreateMode,
@@ -1178,12 +1266,13 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
     drawingStrokeWidthPx: effectiveStrokeWidthPx,
     drawingLineStyle,
     drawingDeleteMode: drawingDeleteMode || activeDrawingTool === 'eraser',
-    hideLocalDrawings: readOnlyViewer ? true : hideLocalDrawings,
+    hideLocalDrawings: effectiveReadOnly ? true : hideLocalDrawings,
     canDraw: effectiveCanDraw,
     isModelCalibrated,
     northAngleDeg,
     showGroundCompass,
-    readOnlyViewer,
+    readOnlyViewer: effectiveReadOnly,
+    showcaseMode,
   };
 
   // Three.js scene references updated without tearing down WebGLRenderer
@@ -1575,17 +1664,22 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
     setWebglError(null);
     const isSoftwareGl = detectSoftwareGl();
 
+    const isShowcase = Boolean(stateRef.current.showcaseMode);
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: !isSoftwareGl,
         powerPreference: 'high-performance',
+        alpha: isShowcase,
       });
     } catch {
       setWebglError('WebGL could not be initialized on this browser or graphics context.');
       return;
     }
 
+    if (isShowcase) {
+      renderer.setClearColor(0x000000, 0);
+    }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -1613,8 +1707,13 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
     }
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xedece7);
-    scene.fog = new THREE.Fog(0xedece7, 26, 56);
+    if (isShowcase) {
+      scene.background = null;
+      scene.fog = null;
+    } else {
+      scene.background = new THREE.Color(0xedece7);
+      scene.fog = new THREE.Fog(0xedece7, 26, 56);
+    }
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -1628,9 +1727,15 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
     controls.target.copy(OVERALL_CAM_TARGET);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
-    controls.minDistance = 1.4;
-    controls.maxDistance = 24;
+    controls.enableRotate = true;
+    controls.enableZoom = !isShowcase;
+    controls.enablePan = !stateRef.current.showcaseMode;
+    controls.minDistance = stateRef.current.showcaseMode ? 3.0 : 1.4;
+    controls.maxDistance = stateRef.current.showcaseMode ? 22 : 24;
     controls.maxPolarAngle = Math.PI / 2 - 0.03;
+    if (isShowcase) {
+      renderer.domElement.style.touchAction = 'pan-y';
+    }
     controls.update();
 
     // Warm key + cool hemisphere fill + rim light
@@ -1655,8 +1760,10 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
     rimLight.position.set(-9, 7, 8);
     scene.add(rimLight);
 
-    // Subtle ground site grid below slab
-    const gridHelper = new THREE.GridHelper(20, 20, 0xc2c8d0, 0xd8dce1);
+    // Subtle ground site grid below slab (wide non-circular fade into white landing page in showcase mode)
+    const gridHelper = isShowcase
+      ? createFadingShowcaseGrid()
+      : new THREE.GridHelper(20, 20, 0xc2c8d0, 0xd8dce1);
     gridHelper.position.y = -0.185;
     scene.add(gridHelper);
 
@@ -1786,6 +1893,9 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
 
     // Compute dynamic camera framing for custom models (preserving exact A-03 presets for demo fixture)
     buildingGroup.updateMatrixWorld(true);
+    const showcaseBuildingBox = new THREE.Box3().setFromObject(buildingGroup);
+    let showcaseModelScreenBounds: ShowcaseScreenRect | null = null;
+    const cornerVec = new THREE.Vector3();
     let overallPos = OVERALL_CAM_POS.clone();
     let overallTarget = OVERALL_CAM_TARGET.clone();
     let fitPos = FIT_CAM_POS.clone();
@@ -1815,6 +1925,23 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
       controls.maxDistance = Math.max(24, radius * 4.5);
       controls.update();
     }
+
+    let showcaseUserMoved = false;
+    const baseShowcasePos = overallPos.clone();
+    const applyShowcaseResponsiveFraming = (w: number, h: number) => {
+      if (!isShowcase || showcaseUserMoved) return;
+      const aspect = w / Math.max(1, h);
+      const portraitScale =
+        aspect < 1.05 ? Math.min(1.72, 1.12 / Math.max(0.55, aspect)) : 1;
+      overallPos = overallTarget
+        .clone()
+        .add(baseShowcasePos.clone().sub(overallTarget).multiplyScalar(portraitScale));
+      camera.position.copy(overallPos);
+      controls.maxDistance = Math.max(controls.maxDistance, 28);
+      controls.update();
+    };
+
+    applyShowcaseResponsiveFraming(initialW, initialH);
 
     // Measure Ruang Rapat clear N–S directly from rendered Three.js Box3 bounds (A-03) or report built crossCheck
     if (northWallRapMeshes.length > 0 && sharedPartitionMeshes.length > 0) {
@@ -1894,6 +2021,7 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
       if (!el) return;
       el.dataset.cameraPos = `${posVec.x.toFixed(2)},${posVec.y.toFixed(2)},${posVec.z.toFixed(2)}`;
       el.dataset.cameraTarget = `${targetVec.x.toFixed(2)},${targetVec.y.toFixed(2)},${targetVec.z.toFixed(2)}`;
+      el.dataset.cameraDistance = posVec.distanceTo(targetVec).toFixed(2);
 
       // Compute camera azimuth around Y (0 deg = camera on +Z looking toward -Z)
       const azRad = Math.atan2(posVec.x - targetVec.x, posVec.z - targetVec.z);
@@ -1907,6 +2035,35 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
       const rect = renderer.domElement.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
         camera.updateMatrixWorld();
+        if (isShowcase && !showcaseBuildingBox.isEmpty()) {
+          const xs = [showcaseBuildingBox.min.x, showcaseBuildingBox.max.x];
+          const ys = [showcaseBuildingBox.min.y, showcaseBuildingBox.max.y];
+          const zs = [showcaseBuildingBox.min.z, showcaseBuildingBox.max.z];
+          let minX = Infinity;
+          let maxX = -Infinity;
+          let minY = Infinity;
+          let maxY = -Infinity;
+          for (const bx of xs) {
+            for (const by of ys) {
+              for (const bz of zs) {
+                cornerVec.set(bx, by, bz).project(camera);
+                const sx = rect.left + ((cornerVec.x + 1) / 2) * rect.width;
+                const sy = rect.top + ((-cornerVec.y + 1) / 2) * rect.height;
+                if (sx < minX) minX = sx;
+                if (sx > maxX) maxX = sx;
+                if (sy < minY) minY = sy;
+                if (sy > maxY) maxY = sy;
+              }
+            }
+          }
+          showcaseModelScreenBounds = {
+            minX: Math.round(minX),
+            maxX: Math.round(maxX),
+            minY: Math.round(minY),
+            maxY: Math.round(maxY),
+          };
+          el.dataset.modelScreenBounds = JSON.stringify(showcaseModelScreenBounds);
+        }
         if (pinGroup.children.length > 0) {
           const coords: Record<string, { x: number; y: number }> = {};
           const worldPos = new THREE.Vector3();
@@ -2003,6 +2160,7 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
           camera.aspect = pendingSize.w / pendingSize.h;
           camera.updateProjectionMatrix();
           renderer.setSize(pendingSize.w, pendingSize.h, false);
+          applyShowcaseResponsiveFraming(pendingSize.w, pendingSize.h);
           pendingSize = null;
         }
 
@@ -2037,6 +2195,7 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
     controls.addEventListener('start', () => {
       // User manual orbit/pan cancels any scripted camera move
       transition = null;
+      showcaseUserMoved = true;
     });
 
     controls.addEventListener('change', () => {
@@ -2311,6 +2470,7 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
       const dx = e.clientX - pointerDownPos.x;
       const dy = e.clientY - pointerDownPos.y;
       pointerDownPos = null;
+      if (stateRef.current.showcaseMode) return;
       if (Math.hypot(dx, dy) > 6) return;
 
       setRayFromPointer(e);
@@ -2594,6 +2754,109 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
       requestRender();
     };
 
+    const isPointInShowcaseModelArea = (clientX: number, clientY: number): boolean => {
+      if (!isShowcase) return true;
+      // Ensure bounds are fresh even before pointer move after page scroll
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return false;
+      if (
+        clientX < rect.left ||
+        clientX > rect.right ||
+        clientY < rect.top ||
+        clientY > rect.bottom
+      ) {
+        return false;
+      }
+      if (!showcaseBuildingBox.isEmpty()) {
+        camera.updateMatrixWorld();
+        const xs = [showcaseBuildingBox.min.x, showcaseBuildingBox.max.x];
+        const ys = [showcaseBuildingBox.min.y, showcaseBuildingBox.max.y];
+        const zs = [showcaseBuildingBox.min.z, showcaseBuildingBox.max.z];
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minY = Infinity;
+        let maxY = -Infinity;
+        for (const bx of xs) {
+          for (const by of ys) {
+            for (const bz of zs) {
+              cornerVec.set(bx, by, bz).project(camera);
+              const sx = rect.left + ((cornerVec.x + 1) / 2) * rect.width;
+              const sy = rect.top + ((-cornerVec.y + 1) / 2) * rect.height;
+              if (sx < minX) minX = sx;
+              if (sx > maxX) maxX = sx;
+              if (sy < minY) minY = sy;
+              if (sy > maxY) maxY = sy;
+            }
+          }
+        }
+        showcaseModelScreenBounds = { minX, maxX, minY, maxY };
+      }
+      if (
+        isPointerInShowcase3DArea(
+          clientX,
+          clientY,
+          showcaseModelScreenBounds,
+          SHOWCASE_3D_INTERACTION_PADDING_PX
+        )
+      ) {
+        return true;
+      }
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      return raycaster.intersectObjects(selectableMeshes, false).length > 0;
+    };
+
+    const syncShowcaseHoverState = (inArea: boolean) => {
+      if (!isShowcase) return;
+      controls.enableZoom = inArea;
+      if (containerRef.current) {
+        containerRef.current.dataset.cursorIn3d = inArea ? 'true' : 'false';
+      }
+      renderer.domElement.style.cursor = inArea ? 'grab' : 'default';
+    };
+
+    const onWheelCapture = (e: WheelEvent) => {
+      if (!isShowcase) return;
+      const inArea = isPointInShowcaseModelArea(e.clientX, e.clientY);
+      syncShowcaseHoverState(inArea);
+    };
+
+    const onPointerDownCapture = (e: PointerEvent) => {
+      if (!isShowcase) return;
+      const inArea = isPointInShowcaseModelArea(e.clientX, e.clientY);
+      syncShowcaseHoverState(inArea);
+      controls.enableRotate = inArea;
+      if (inArea) {
+        renderer.domElement.style.cursor = 'grabbing';
+      }
+    };
+
+    const onShowcasePointerMove = (e: PointerEvent) => {
+      if (!isShowcase) return;
+      if (e.buttons === 0) {
+        const inArea = isPointInShowcaseModelArea(e.clientX, e.clientY);
+        syncShowcaseHoverState(inArea);
+      }
+    };
+
+    const onShowcasePointerUp = (e: PointerEvent) => {
+      if (!isShowcase) return;
+      const inArea = isPointInShowcaseModelArea(e.clientX, e.clientY);
+      controls.enableRotate = inArea;
+      syncShowcaseHoverState(inArea);
+    };
+
+    const onShowcasePointerLeave = () => {
+      if (!isShowcase) return;
+      syncShowcaseHoverState(false);
+    };
+
+    renderer.domElement.addEventListener('wheel', onWheelCapture, { capture: true, passive: true });
+    renderer.domElement.addEventListener('pointerdown', onPointerDownCapture, { capture: true });
+    renderer.domElement.addEventListener('pointermove', onShowcasePointerMove, { passive: true });
+    window.addEventListener('pointerup', onShowcasePointerUp, { passive: true });
+    renderer.domElement.addEventListener('pointerleave', onShowcasePointerLeave);
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointermove', onPointerMove);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
@@ -2655,6 +2918,11 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
       cancelAnimationFrame(frameId);
       window.clearTimeout(frameId);
       resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('wheel', onWheelCapture, { capture: true });
+      renderer.domElement.removeEventListener('pointerdown', onPointerDownCapture, { capture: true });
+      renderer.domElement.removeEventListener('pointermove', onShowcasePointerMove);
+      window.removeEventListener('pointerup', onShowcasePointerUp);
+      renderer.domElement.removeEventListener('pointerleave', onShowcasePointerLeave);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
@@ -2848,11 +3116,17 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
       data-selected-annotation={effectiveCanDraw ? selectedAnnotationId ?? '' : ''}
       data-local-drawings-hidden={hideLocalDrawings ? 'true' : 'false'}
       data-ground-compass={showGroundCompass ? 'true' : 'false'}
-      data-read-only-viewer={readOnlyViewer ? 'true' : 'false'}
-      className={`relative h-full w-full overflow-hidden bg-[#EDECE7] ${
-        effectiveCreateMode || isSurfaceDrawingCursor
-          ? 'cursor-crosshair'
-          : 'cursor-grab active:cursor-grabbing'
+      data-read-only-viewer={effectiveReadOnly ? 'true' : 'false'}
+      data-showcase-mode={showcaseMode ? 'true' : 'false'}
+      data-cursor-in-3d={showcaseMode ? 'false' : undefined}
+      className={`relative h-full w-full overflow-hidden ${
+        showcaseMode ? 'bg-transparent' : 'bg-[#EDECE7]'
+      } ${
+        showcaseMode
+          ? 'cursor-default'
+          : effectiveCreateMode || isSurfaceDrawingCursor
+            ? 'cursor-crosshair'
+            : 'cursor-grab active:cursor-grabbing'
       }`}
     >
       <div ref={mountRef} className="h-full w-full" />

@@ -12,6 +12,8 @@ import {
   computeScrollExpandProgress,
   computeScrollExpandState,
 } from '../utils/scrollExpandMath';
+import { type PixelTransitionConfig } from '../utils/pixelTransition03';
+import PixelTransitionLayer from './PixelTransitionLayer';
 import './ScrollExpand.css';
 
 export interface ScrollExpandProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
@@ -35,6 +37,7 @@ export interface ScrollExpandProps extends Omit<HTMLAttributes<HTMLDivElement>, 
   enabled?: boolean;
   topBand?: ReactNode;
   bottomBand?: ReactNode;
+  pixelExitTransition?: boolean | PixelTransitionConfig;
   children?: ReactNode;
   className?: string;
   style?: CSSProperties;
@@ -61,6 +64,7 @@ export default function ScrollExpand({
   enabled = true,
   topBand,
   bottomBand,
+  pixelExitTransition = false,
   children,
   className = '',
   style,
@@ -444,6 +448,12 @@ export default function ScrollExpand({
               >
                 {children}
               </div>
+            ) : null}
+            {pixelExitTransition ? (
+              <PixelTransitionLayer
+                triggerRef={trackRef}
+                config={typeof pixelExitTransition === 'object' ? pixelExitTransition : undefined}
+              />
             ) : null}
           </div>
 

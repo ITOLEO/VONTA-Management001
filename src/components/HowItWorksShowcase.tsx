@@ -25,6 +25,7 @@ import {
   getAdjacentHowItWorksIndex,
   resolveHowItWorksStep,
   type HowItWorksIconKey,
+  type HowItWorksStep,
 } from '../utils/howItWorksData';
 import { useThemePreference } from '../utils/themePreference';
 import {
@@ -53,7 +54,21 @@ function TypingCaret({ visible }: { visible: boolean }) {
   );
 }
 
-export default function HowItWorksShowcase({ header }: { header?: ReactNode }) {
+interface HowItWorksShowcaseProps {
+  header?: ReactNode;
+  steps?: HowItWorksStep[];
+  idPrefix?: string;
+  tablistLabel?: string;
+  testId?: string;
+}
+
+export default function HowItWorksShowcase({
+  header,
+  steps = HOW_IT_WORKS_STEPS,
+  idPrefix = 'how',
+  tablistLabel = 'VONTA workflow stages',
+  testId = 'how-it-works-showcase',
+}: HowItWorksShowcaseProps) {
   const { resolvedTheme } = useThemePreference();
   const isDark = resolvedTheme === 'dark';
   const prefersReducedMotion = useReducedMotion();
@@ -69,7 +84,7 @@ export default function HowItWorksShowcase({ header }: { header?: ReactNode }) {
     enterOffsetRatio: 0.16,
   });
 
-  const activeItem = resolveHowItWorksStep(activeIndex);
+  const activeItem = resolveHowItWorksStep(activeIndex, steps);
   const ActiveIcon = ICON_MAP[activeItem.iconKey];
 
   const leftSegments = useMemo(
@@ -152,30 +167,30 @@ export default function HowItWorksShowcase({ header }: { header?: ReactNode }) {
     (e: KeyboardEvent<HTMLButtonElement>, currentIdx: number) => {
       if (e.key === 'ArrowRight') {
         e.preventDefault();
-        const nextIdx = getAdjacentHowItWorksIndex(currentIdx, 'next');
+        const nextIdx = getAdjacentHowItWorksIndex(currentIdx, 'next', steps.length);
         switchToTab(nextIdx);
-        document.getElementById(`how-tab-${HOW_IT_WORKS_STEPS[nextIdx].id}`)?.focus();
+        document.getElementById(`${idPrefix}-tab-${steps[nextIdx].id}`)?.focus();
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        const prevIdx = getAdjacentHowItWorksIndex(currentIdx, 'prev');
+        const prevIdx = getAdjacentHowItWorksIndex(currentIdx, 'prev', steps.length);
         switchToTab(prevIdx);
-        document.getElementById(`how-tab-${HOW_IT_WORKS_STEPS[prevIdx].id}`)?.focus();
+        document.getElementById(`${idPrefix}-tab-${steps[prevIdx].id}`)?.focus();
       } else if (e.key === 'Home') {
         e.preventDefault();
         switchToTab(0);
-        document.getElementById(`how-tab-${HOW_IT_WORKS_STEPS[0].id}`)?.focus();
+        document.getElementById(`${idPrefix}-tab-${steps[0].id}`)?.focus();
       } else if (e.key === 'End') {
         e.preventDefault();
-        const last = HOW_IT_WORKS_STEPS.length - 1;
+        const last = steps.length - 1;
         switchToTab(last);
-        document.getElementById(`how-tab-${HOW_IT_WORKS_STEPS[last].id}`)?.focus();
+        document.getElementById(`${idPrefix}-tab-${steps[last].id}`)?.focus();
       }
     },
-    [switchToTab]
+    [switchToTab, steps, idPrefix]
   );
 
   return (
-    <div data-testid="how-it-works-showcase" className="w-full">
+    <div data-testid={testId} className="w-full">
       {header && <div className="vt-how-head">{header}</div>}
 
       {/* Full-page scale macOS-style interactive window frame */}
@@ -207,21 +222,21 @@ export default function HowItWorksShowcase({ header }: { header?: ReactNode }) {
           {/* Horizontal Tab Strip */}
           <div
             role="tablist"
-            aria-label="VONTA workflow stages"
+            aria-label={tablistLabel}
             className="flex flex-1 items-center gap-2 overflow-x-auto pb-1 md:justify-center md:gap-2.5 md:pb-0"
           >
-            {HOW_IT_WORKS_STEPS.map((item, idx) => {
+            {steps.map((item, idx) => {
               const Icon = ICON_MAP[item.iconKey];
               const isActive = idx === activeIndex;
 
               return (
                 <button
                   key={item.id}
-                  id={`how-tab-${item.id}`}
+                  id={`${idPrefix}-tab-${item.id}`}
                   type="button"
                   role="tab"
                   aria-selected={isActive}
-                  aria-controls={`how-panel-${item.id}`}
+                  aria-controls={`${idPrefix}-panel-${item.id}`}
                   tabIndex={isActive ? 0 : -1}
                   onClick={() => switchToTab(idx)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
@@ -250,9 +265,9 @@ export default function HowItWorksShowcase({ header }: { header?: ReactNode }) {
 
         {/* Two-Column Window Body with Inset Vertical Hairline Divider */}
         <div
-          id={`how-panel-${activeItem.id}`}
+          id={`${idPrefix}-panel-${activeItem.id}`}
           role="tabpanel"
-          aria-labelledby={`how-tab-${activeItem.id}`}
+          aria-labelledby={`${idPrefix}-tab-${activeItem.id}`}
           className="px-8 py-9 sm:px-14 sm:py-12 lg:px-16 lg:py-14"
         >
           <div
@@ -371,9 +386,9 @@ export default function HowItWorksShowcase({ header }: { header?: ReactNode }) {
               >
                 <button
                   type="button"
-                  data-testid="how-expect-toggle"
+                  data-testid={`${idPrefix}-expect-toggle`}
                   aria-expanded={expectOpen}
-                  aria-controls={`how-expect-panel-${activeItem.id}`}
+                  aria-controls={`${idPrefix}-expect-panel-${activeItem.id}`}
                   onClick={() => setExpectOpen((prev) => !prev)}
                   className="flex w-full cursor-pointer items-center justify-between gap-4 py-1 text-left transition-colors hover:opacity-80"
                 >
@@ -391,8 +406,8 @@ export default function HowItWorksShowcase({ header }: { header?: ReactNode }) {
                 <AnimatePresence initial={false}>
                   {expectOpen && (
                     <motion.div
-                      id={`how-expect-panel-${activeItem.id}`}
-                      data-testid="how-expect-content"
+                      id={`${idPrefix}-expect-panel-${activeItem.id}`}
+                      data-testid={`${idPrefix}-expect-content`}
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: 'auto' }}
                       exit={{ opacity: 0, height: 0 }}
@@ -422,7 +437,7 @@ export default function HowItWorksShowcase({ header }: { header?: ReactNode }) {
                 <div className="mt-5">
                   <Link
                     to={activeItem.path}
-                    data-testid="how-explore-link"
+                    data-testid={`${idPrefix}-explore-link`}
                     className="inline-flex items-center gap-2 text-[16.5px] font-semibold text-[#A64011] underline decoration-[1.5px] underline-offset-[5px] transition-colors hover:text-[#1B2A4A] dark:text-[#F0824B] dark:hover:text-white"
                   >
                     <ListChecks size={18} strokeWidth={2} aria-hidden="true" />

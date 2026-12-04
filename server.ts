@@ -15,6 +15,11 @@ import {
 import type { AuditObjectType } from './src/domain/accountTypes.ts';
 import type { Department } from './src/domain/types.ts';
 import { VontaAddendumService } from './src/server/addendumService.ts';
+import {
+  GeminiVontaAiService,
+  VontaAiServiceError,
+  type VontaAiChatProvider,
+} from './src/server/vontaAiService.ts';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -62,10 +67,13 @@ function handleRouteError(res: Response, err: unknown) {
   res.status(500).json({ code: 'INTERNAL_ERROR', message });
 }
 
+export const defaultVontaAiService = new GeminiVontaAiService();
+
 export interface CreateVontaAppOptions {
   demoSigningKey?: Buffer;
   service?: VontaDomainService;
   addendumService?: VontaAddendumService;
+  vontaAiService?: VontaAiChatProvider;
   authVerifier?: (token: string) => Promise<AuthenticatedActor | null>;
 }
 
@@ -75,6 +83,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
 
   const activeService = options?.service ?? defaultVontaService;
   const activeAddendum = options?.addendumService ?? defaultAddendumService;
+  const activeVontaAi = options?.vontaAiService ?? defaultVontaAiService;
 
   async function requireAuthenticatedActor(
     req: Request,
@@ -249,6 +258,31 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
       supabaseConfigured: Boolean(activeService),
       aiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
     });
+  });
+
+  // Public Vonta AI Assistant Chat (server-side Gemini proxy + guardrails)
+  app.post('/api/vonta-ai/chat', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const result = await activeVontaAi.reply({
+        message: String(req.body?.message ?? ''),
+        style:
+          req.body?.style === 'concise' || req.body?.style === 'detailed'
+            ? req.body.style
+            : 'guide',
+        history: Array.isArray(req.body?.history) ? req.body.history : [],
+      });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof VontaAiServiceError) {
+        res.status(err.status).json({
+          code: err.code,
+          message: err.message,
+        });
+        return;
+      }
+      handleRouteError(res, err);
+    }
   });
 
   // Authorized Projects Directory

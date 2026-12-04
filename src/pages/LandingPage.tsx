@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Compass,
   Layers3,
-  MapPin,
   SlidersHorizontal,
   Users,
   type LucideIcon,
@@ -22,11 +21,16 @@ import HeroVideoStage, {
   HERO_VIDEO_POSTER_SRC,
   HERO_VIDEO_WEB_SRC,
 } from '../components/HeroVideoStage';
+import HeroWorkspaceShowcase from '../components/HeroWorkspaceShowcase';
 import HowItWorksShowcase from '../components/HowItWorksShowcase';
 import ProjectControlsShowcase from '../components/ProjectControlsShowcase';
 import ScrollExpand from '../components/ScrollExpand';
 import ScrollRevealTitle from '../components/ScrollRevealTitle';
 import ScrollStack, { ScrollStackItem } from '../components/ScrollStack';
+import Experience3DWorkspaceSection from '../components/Experience3DWorkspaceSection';
+import ContactChannelsSection from '../components/ContactChannelsSection';
+import MostOftenAskedSection from '../components/MostOftenAskedSection';
+import VontaAiBridgeSection from '../components/VontaAiBridgeSection';
 import VontaLogoMarquee from '../components/VontaLogoMarquee';
 import workerRoleImg from '../assets/images/vonta_role_worker_1796006931410.jpg';
 import mandorRoleImg from '../assets/images/vonta_role_mandor_1796006934399.jpg';
@@ -135,7 +139,7 @@ function SectionLabel({
   const labelRef = useRef<HTMLSpanElement | null>(null);
   const reveal = useDownwardScrollReveal(labelRef, {
     disabled: prefersReducedMotion || immediate,
-    enterOffsetRatio: 0.12,
+    enterOffsetRatio: 0.2,
   });
 
   return (
@@ -143,14 +147,16 @@ function SectionLabel({
       ref={labelRef}
       className="inline-flex"
       data-reveal-state={reveal.visible ? 'visible' : 'hidden'}
+      data-reveal-run={reveal.runId}
+      data-reveal-animate={reveal.animate ? 'true' : 'false'}
     >
       <motion.span
         className="vt-label"
         initial={false}
-        animate={reveal.visible ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+        animate={reveal.visible ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }}
         transition={
           reveal.visible && reveal.animate && !prefersReducedMotion
-            ? { duration: 0.46, ease: [0.22, 1, 0.36, 1] }
+            ? { duration: 0.52, ease: [0.22, 1, 0.36, 1] }
             : { duration: 0 }
         }
       >
@@ -222,6 +228,7 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
                   {user ? 'Open my projects' : 'Sign in to workspace'}
                 </Link>
               </div>
+              <HeroWorkspaceShowcase />
             </section>
             <div className="vt-stack-band">
               <ScrollStack
@@ -245,7 +252,12 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
                     <div className="vt-inner">
                       <div className="vt-roles-head">
                         <SectionLabel text="Who uses VONTA" icon={Users} />
-                        <ScrollRevealTitle delay={0.06} yOffset={20} duration={0.5}>
+                        <ScrollRevealTitle
+                          delay={0.06}
+                          duration={0.64}
+                          stagger={0.06}
+                          testId="roles-heading-reveal"
+                        >
                           <h2>Five roles. One live site.</h2>
                         </ScrollRevealTitle>
                       </div>
@@ -281,7 +293,7 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
                   <section id="how-it-works" className="vt-how">
                     <div className="vt-inner">
                       <div className="vt-how-head">
-                        <ScrollRevealTitle delay={0.05} yOffset={20} duration={0.5}>
+                        <ScrollRevealTitle delay={0.04} duration={0.62} stagger={0.06}>
                           <h2>How it works</h2>
                         </ScrollRevealTitle>
                       </div>
@@ -298,7 +310,7 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
                     <div className="vt-heading">
                       <div>
                         <SectionLabel text="Sample project · A-03" icon={Compass} />
-                        <ScrollRevealTitle delay={0.06} yOffset={20} duration={0.5}>
+                        <ScrollRevealTitle delay={0.06} duration={0.64} stagger={0.06}>
                           <h2>Inside Paviliun Kerja</h2>
                         </ScrollRevealTitle>
                       </div>
@@ -354,29 +366,11 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
                 </ScrollStackItem>
               </ScrollStack>
             </div>
-            <section id="field-pin-qc" className="vt-band">
-              <div className="vt-inner vt-split">
-                <div>
-                  <SectionLabel text="Field operations" icon={MapPin} />
-                  <ScrollRevealTitle delay={0.09} yOffset={24}>
-                    <h2>
-                      What changed
-                      <br />
-                      in this room?
-                    </h2>
-                  </ScrollRevealTitle>
-                </div>
-                <div>
-                  <p>
-                    A Pin keeps the location, department, and work record together. Review
-                    before-and-after evidence and see which Pins still need inspection.
-                  </p>
-                  <Link className="vt-under" to={sample + '/pin'}>
-                    Open the sample Pin board
-                  </Link>
-                </div>
-              </div>
-            </section>
+            <VontaAiBridgeSection />
+            <MostOftenAskedSection />
+            <div className="vt-section-rule-wrap" aria-hidden="true">
+              <div className="vt-section-rule" />
+            </div>
             <section className="vt-inner vt-work" id="role-oversight">
               <ProjectControlsShowcase
                 header={<SectionLabel text="Project controls" icon={SlidersHorizontal} />}
@@ -385,7 +379,11 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
             <section
               id="vonta-showcase"
               aria-label="VONTA Management full-screen showcase"
-              className="w-full"
+              className="relative w-full"
+              data-st-03="20"
+              data-st-mobile-resolution="10"
+              data-st-spread="5"
+              data-st-fill-duration="0.03"
             >
               <ScrollExpand
                 mediaType="video"
@@ -403,6 +401,7 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
                 smoothing={0.1}
                 overlayScrim={0.58}
                 useWindowScroll
+                pixelExitTransition
                 topBand={<VontaLogoMarquee direction="left" />}
                 bottomBand={<VontaLogoMarquee direction="right" />}
               >
@@ -423,6 +422,8 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
                 </div>
               </ScrollExpand>
             </section>
+            <Experience3DWorkspaceSection />
+            <ContactChannelsSection />
           </>
         ) : (
           <>
