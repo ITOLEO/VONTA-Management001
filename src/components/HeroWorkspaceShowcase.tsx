@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useDownwardScrollReveal } from '../utils/downwardScrollReveal';
 import {
   ArrowUpRight,
   ChevronDown,
@@ -58,8 +59,15 @@ const TOOL_ICONS: Record<HeroWorkspaceToolDef['id'], LucideIcon> = {
 
 const STROKE_WEIGHTS = ['2px', '4px', '6px'] as const;
 
+const SHOWCASE_POPUP_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
 export default function HeroWorkspaceShowcase() {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const showcaseRef = useRef<HTMLDivElement | null>(null);
+  const reveal = useDownwardScrollReveal(showcaseRef, {
+    disabled: prefersReducedMotion,
+    enterOffsetRatio: 0.14,
+  });
   const { model, pins, initialAzimuthDeg } = useMemo(() => buildPaviliunShowcaseData(), []);
 
   const [activeTab, setActiveTab] = useState<HeroWorkspaceTab>('Workspace');
@@ -102,14 +110,32 @@ export default function HeroWorkspaceShowcase() {
   };
 
   return (
-    <motion.div
+    <div
+      ref={showcaseRef}
       data-testid="hero-workspace-showcase"
+      data-reveal-state={reveal.visible ? 'visible' : 'hidden'}
+      data-reveal-run={reveal.runId}
+      data-reveal-animate={reveal.animate ? 'true' : 'false'}
       className="vt-hero-showcase"
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: prefersReducedMotion ? 0 : 0.65, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className="vt-hero-showcase-frame">
+      <motion.div
+        className="vt-hero-showcase-frame will-change-transform"
+        initial={false}
+        animate={
+          reveal.visible
+            ? { opacity: 1, y: 0, scale: 1 }
+            : { opacity: 0, y: 84, scale: 0.96 }
+        }
+        transition={
+          reveal.visible && reveal.animate
+            ? {
+                duration: 0.85,
+                delay: 0.06,
+                ease: SHOWCASE_POPUP_EASE,
+              }
+            : { duration: 0 }
+        }
+      >
         {/* Browser window chrome matching showcase framing */}
         <div className="vt-hero-showcase-chrome">
           <div className="vt-hero-showcase-dots" aria-hidden="true">
@@ -502,7 +528,7 @@ export default function HeroWorkspaceShowcase() {
 
         {/* Bottom gradient fade blending the frame cleanly into the landing page background */}
         <div className="vt-hero-showcase-fade" aria-hidden="true" />
-      </div>
-    </motion.div>
+      </motion.div>
+    </div>
   );
 }

@@ -76,6 +76,17 @@ export default function Experience3DWorkspaceSection() {
             onToggleGroundCompass={NOOP}
           />
         </div>
+
+        <div
+          data-testid="landing-3d-bottom-blur"
+          className="vt-experience-3d-bottom-blur"
+          aria-hidden="true"
+        />
+        <div
+          data-testid="landing-3d-bottom-fade"
+          className="vt-experience-3d-bottom-fade"
+          aria-hidden="true"
+        />
       </div>
     </section>
   );

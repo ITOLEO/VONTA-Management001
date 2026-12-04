@@ -1395,7 +1395,7 @@ html[data-theme='dark'] .vt-section-rule {
 .vt-experience-3d {
   position: relative;
   background: var(--bg);
-  padding-block: clamp(92px, 10vw, 152px) clamp(64px, 6vw, 96px);
+  padding-block: clamp(92px, 10vw, 152px) clamp(20px, 2.8vw, 40px);
   scroll-margin-top: 76px;
   overflow-x: clip;
 }
@@ -1463,6 +1463,49 @@ html[data-theme='dark'] .vt-experience-3d-top-grid {
   right: clamp(20px, 3vw, 48px);
   z-index: 10;
   pointer-events: none;
+}
+.vt-experience-3d-bottom-blur {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: clamp(118px, 17vh, 184px);
+  z-index: 6;
+  pointer-events: none;
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.34) 34%,
+    rgba(0, 0, 0, 0.86) 72%,
+    #000 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.34) 34%,
+    rgba(0, 0, 0, 0.86) 72%,
+    #000 100%
+  );
+}
+.vt-experience-3d-bottom-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: clamp(128px, 19vh, 200px);
+  z-index: 7;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--bg) 16%, transparent) 24%,
+    color-mix(in srgb, var(--bg) 50%, transparent) 54%,
+    color-mix(in srgb, var(--bg) 86%, transparent) 78%,
+    var(--bg) 96%,
+    var(--bg) 100%
+  );
 }
 .vt-contact-section {
   background: var(--bg);
@@ -1619,27 +1662,27 @@ html[data-theme='dark'] .vt-footer {
   position: relative;
   width: 100%;
   background: #0b162c;
+  overflow: hidden;
 }
 html[data-theme='dark'] .vt-footer-canopy {
   background: #070e1d;
-}
-.vt-footer-canopy-apron {
-  width: 100%;
-  background: var(--bg);
-  padding: clamp(6px, 0.9vw, 14px) clamp(14px, 1.5vw, 22px) 0;
-  border-radius: 0 0 clamp(36px, 4.8vw, 68px) clamp(36px, 4.8vw, 68px);
-  overflow: hidden;
-  box-sizing: border-box;
 }
 .vt-footer-panorama {
   position: relative;
   margin: 0;
   width: 100%;
-  height: clamp(200px, 21.5vw, 316px);
+  height: clamp(235px, 25vw, 355px);
   overflow: hidden;
-  border-radius: 26px 26px clamp(26px, 3.6vw, 48px) clamp(26px, 3.6vw, 48px);
+  border-radius: 0 0 clamp(40px, 5vw, 72px) clamp(40px, 5vw, 72px);
   background: #14223a;
-  box-shadow: inset 0 0 0 1px rgba(27, 42, 74, 0.14);
+  box-shadow: inset 0 1px 0 rgba(27, 42, 74, 0.08);
+}
+.vt-footer-panorama-parallax {
+  position: absolute;
+  inset: -16% -3%;
+  will-change: transform;
+  transform: translate3d(0, 0, 0) scale(1.045);
+  transform-origin: center center;
 }
 .vt-footer-panorama-img {
   position: absolute;
@@ -1650,10 +1693,25 @@ html[data-theme='dark'] .vt-footer-canopy {
   display: block;
   object-fit: cover;
   object-position: center top;
+  user-select: none;
+  pointer-events: none;
   transition: filter 200ms ease;
 }
 html[data-theme='dark'] .vt-footer-panorama-img {
   filter: brightness(0.86) contrast(1.06);
+}
+.vt-footer-panorama-sheen {
+  position: absolute;
+  inset: 0 -25%;
+  pointer-events: none;
+  will-change: transform;
+  background: linear-gradient(
+    108deg,
+    rgba(255, 248, 232, 0) 28%,
+    rgba(255, 246, 224, 0.14) 48%,
+    rgba(255, 248, 232, 0) 68%
+  );
+  mix-blend-mode: soft-light;
 }
 .vt-footer-panorama-scrim {
   position: absolute;
@@ -1661,9 +1719,9 @@ html[data-theme='dark'] .vt-footer-panorama-img {
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    rgba(11, 22, 44, 0.04) 0%,
-    rgba(11, 22, 44, 0) 68%,
-    rgba(11, 22, 44, 0.28) 100%
+    rgba(11, 22, 44, 0.06) 0%,
+    rgba(11, 22, 44, 0) 58%,
+    rgba(11, 22, 44, 0.26) 100%
   );
 }
 .vt-footer-canopy-seam {
@@ -1931,13 +1989,9 @@ html[data-theme='dark'] .vt-footer-panorama-img {
     grid-template-columns: 1fr;
     gap: 2.1rem;
   }
-  .vt-footer-canopy-apron {
-    padding: 4px 12px 0;
-    border-radius: 0 0 32px 32px;
-  }
   .vt-footer-panorama {
-    height: 190px;
-    border-radius: 18px 18px 22px 22px;
+    height: 215px;
+    border-radius: 0 0 34px 34px;
   }
   .vt-heading {
     align-items: center;
@@ -1952,7 +2006,7 @@ html[data-theme='dark'] .vt-footer-panorama-img {
     white-space: nowrap;
   }
   .vt-experience-3d {
-    padding-block: clamp(64px, 12vw, 96px) clamp(52px, 8vw, 76px);
+    padding-block: clamp(64px, 12vw, 96px) clamp(16px, 4vw, 32px);
   }
   .vt-experience-3d-head {
     margin-bottom: clamp(2.25rem, 6.5vw, 3.25rem);
@@ -1961,6 +2015,12 @@ html[data-theme='dark'] .vt-footer-panorama-img {
     width: 100%;
     height: clamp(340px, 48dvh, 430px);
     border-radius: 0;
+  }
+  .vt-experience-3d-bottom-blur {
+    height: 92px;
+  }
+  .vt-experience-3d-bottom-fade {
+    height: 104px;
   }
   .vt-experience-3d-compass {
     top: 8px;

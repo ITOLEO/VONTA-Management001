@@ -29,6 +29,7 @@ import {
   stepNavbarScrollOffset,
 } from '../utils/navScrollVisibility';
 import { VONTA_CONTACT_CHANNELS } from '../utils/contactChannels';
+import { computeFooterPanoramaParallax } from '../utils/footerPanoramaParallax';
 import { getToggledTheme, useThemePreference } from '../utils/themePreference';
 import '../pages/public-site.css';
 
@@ -465,16 +466,65 @@ export function PublicHeader({
 
 export function PublicFooter({ compact = false }: { compact?: boolean }) {
   const { user } = useAuth();
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const panoramaRef = useRef<HTMLElement | null>(null);
+  const parallaxLayerRef = useRef<HTMLDivElement | null>(null);
+  const sheenRef = useRef<HTMLDivElement | null>(null);
   const access = user ? '/projects' : '/auth/sign-in';
   const developer =
     user?.app_metadata?.vonta_platform_role === 'developer' && !user.app_metadata.vonta_demo;
+
+  useEffect(() => {
+    if (compact || typeof window === 'undefined') return;
+    let rafId = 0;
+
+    const updateParallax = () => {
+      rafId = 0;
+      const stage = panoramaRef.current;
+      const layer = parallaxLayerRef.current;
+      if (!stage || !layer) return;
+
+      const rect = stage.getBoundingClientRect();
+      const state = computeFooterPanoramaParallax({
+        rectTop: rect.top,
+        rectHeight: rect.height,
+        viewportHeight: window.innerHeight || 900,
+        reducedMotion: prefersReducedMotion,
+      });
+
+      layer.style.transform = `translate3d(${state.translateXPercent}%, ${state.translateYPercent}%, 0) scale(${state.scale})`;
+      stage.dataset.parallaxProgress = String(state.progress);
+      stage.dataset.parallaxY = String(state.translateYPercent);
+
+      if (sheenRef.current) {
+        sheenRef.current.style.transform = `translate3d(${state.sheenXPercent}%, 0, 0)`;
+      }
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(updateParallax);
+    };
+
+    updateParallax();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+
+    return () => {
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [compact, prefersReducedMotion]);
 
   return (
     <footer className={`vt-footer${compact ? ' vt-footer-compact' : ''}`}>
       {!compact && (
         <div className="vt-footer-canopy" data-testid="footer-architecture-canopy">
-          <div className="vt-footer-canopy-apron">
-            <figure className="vt-footer-panorama">
+          <figure ref={panoramaRef} className="vt-footer-panorama">
+            <div ref={parallaxLayerRef} className="vt-footer-panorama-parallax">
               <img
                 src={FOOTER_PANORAMA_SRC}
                 alt="Architectural illustration transitioning from a concrete pavilion site to structural blueprint wireframe"
@@ -482,9 +532,10 @@ export function PublicFooter({ compact = false }: { compact?: boolean }) {
                 decoding="async"
                 referrerPolicy="no-referrer"
               />
-              <div className="vt-footer-panorama-scrim" aria-hidden="true" />
-            </figure>
-          </div>
+            </div>
+            <div ref={sheenRef} className="vt-footer-panorama-sheen" aria-hidden="true" />
+            <div className="vt-footer-panorama-scrim" aria-hidden="true" />
+          </figure>
           <div className="vt-footer-canopy-seam" aria-hidden="true" />
         </div>
       )}
