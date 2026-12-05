@@ -17,6 +17,7 @@ import {
   type AuthorizedProject,
   type ProjectDetailsValidationErrors,
 } from '../domain/accountTypes';
+import { Button } from '../components/Button';
 import { PrivateNavbar } from '../components/PrivateNavbar';
 import { BlueprintReviewStudio } from '../components/BlueprintReviewStudio';
 
@@ -444,28 +445,28 @@ export function NewProjectWizardPage() {
               )}
 
               <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#D9DEE2] pt-4">
-                <button
+                <Button
                   type="submit"
-                  disabled={savingStep1}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#A64011] px-5 py-2 text-[14px] leading-[20px] font-semibold text-white hover:bg-[#8C350E] disabled:opacity-60"
+                  variant="primary"
+                  size="lg"
+                  loading={savingStep1}
                 >
                   {savingStep1 ? 'Saving draft…' : 'Save draft & continue to Blueprint'}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             </form>
           </section>
         ) : draftProject && accessToken ? (
           <section className="mt-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => setStep(1)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-3.5 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Edit project details
-              </button>
+              </Button>
               <Link
                 to={`/projects/${draftProject.id}`}
                 className="inline-flex min-h-[40px] items-center rounded-lg border border-[#D9DEE2] bg-white px-3.5 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"

@@ -38,6 +38,7 @@ import { BlueprintPreview, type BlueprintSourceItem } from '../components/Bluepr
 import { DeleteProjectModal } from '../components/DeleteProjectModal';
 import { BlueprintReviewStudio } from '../components/BlueprintReviewStudio';
 import { ColorPickerControl } from '../components/ColorPickerControl';
+import { Button } from '../components/Button';
 import {
   seedDefaultDepartments,
   updateDepartmentPinColor,
@@ -462,14 +463,14 @@ export function PrivateProjectSettingsPage() {
                 Back to Projects
               </Link>
               {!isForbidden && (
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() => void loadActiveProject(projectId)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                 >
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   Retry
-                </button>
+                </Button>
               )}
             </div>
           </section>
@@ -626,13 +627,14 @@ export function PrivateProjectSettingsPage() {
                       .
                     </div>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => setSearchParams({})}
-                    className="rounded-lg border border-[#D9DEE2] bg-white px-2.5 py-1 text-[12px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                   >
                     Dismiss
-                  </button>
+                  </Button>
                 </div>
               )}
 
@@ -766,13 +768,14 @@ export function PrivateProjectSettingsPage() {
                     <span>{generalError}</span>
                   </div>
                   {generalStale && (
-                    <button
+                    <Button
                       type="button"
+                      variant="danger"
+                      size="sm"
                       onClick={() => void loadActiveProject(project.id)}
-                      className="rounded-lg border border-[#B42318]/30 bg-white px-3 py-1.5 font-semibold text-[#B42318] hover:bg-[#FEF3F2]"
                     >
                       Reload latest
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
@@ -794,8 +797,9 @@ export function PrivateProjectSettingsPage() {
                       Unsaved changes
                     </span>
                   )}
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
                     disabled={generalSaving || !hasGeneralUnsavedChanges}
                     onClick={() => {
                       setName(project.name);
@@ -805,18 +809,18 @@ export function PrivateProjectSettingsPage() {
                       setGeneralError(null);
                       setGeneralSavedMsg(null);
                     }}
-                    className="inline-flex min-h-[42px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF] disabled:opacity-50"
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
+                    variant="primary"
+                    loading={generalSaving}
                     disabled={generalSaving || !hasGeneralUnsavedChanges}
                     data-testid="save-general-btn"
-                    className="inline-flex min-h-[42px] items-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E] disabled:opacity-50"
                   >
                     {generalSaving ? 'Saving…' : 'Save'}
-                  </button>
+                  </Button>
                 </div>
               )}
             </form>
@@ -1057,8 +1061,9 @@ export function PrivateProjectSettingsPage() {
               )}
               {canManagePass && (
                 <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#D9DEE2] pt-4">
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
                     disabled={pwSaving || (!currentPassword && !newPassword && !confirmNewPassword)}
                     onClick={() => {
                       setCurrentPassword('');
@@ -1067,18 +1072,18 @@ export function PrivateProjectSettingsPage() {
                       setPwFieldErrors({});
                       setPwError(null);
                     }}
-                    className="inline-flex min-h-[42px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF] disabled:opacity-50"
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
+                    variant="primary"
+                    loading={pwSaving}
                     disabled={pwSaving}
                     data-testid="save-project-password-btn"
-                    className="inline-flex min-h-[42px] items-center rounded-lg bg-[#1B2A4A] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#1B2A4A]/90 disabled:opacity-50"
                   >
                     {pwSaving ? 'Updating…' : 'Save project password'}
-                  </button>
+                  </Button>
                 </div>
               )}
             </form>
@@ -1107,14 +1112,14 @@ export function PrivateProjectSettingsPage() {
                 </p>
               </div>
               {isContractor && (
-                <button
+                <Button
                   type="button"
+                  variant="primary"
                   onClick={() => setAddAreaModalOpen(true)}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Add area & blueprint
-                </button>
+                </Button>
               )}
             </div>
 
@@ -1155,20 +1160,22 @@ export function PrivateProjectSettingsPage() {
                         </span>
                         {isContractor && matchedBp && matchedBp.status !== 'retired' && (
                           <div className="flex flex-wrap items-center gap-2">
-                            <button
+                            <Button
                               type="button"
+                              variant="secondary"
+                              size="sm"
                               onClick={() => openReplaceModalForBlueprint(matchedBp)}
-                              className="inline-flex min-h-[34px] items-center rounded-lg border border-[#D9DEE2] bg-white px-3 text-[12px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                             >
                               Replace blueprint
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
+                              variant="danger"
+                              size="sm"
                               onClick={() => void openRemoveRetireModalForBlueprint(matchedBp)}
-                              className="inline-flex min-h-[34px] items-center rounded-lg border border-[#B42318]/35 bg-white px-3 text-[12px] font-medium text-[#B42318] hover:bg-[#FEF3F2]"
                             >
                               Remove or retire
-                            </button>
+                            </Button>
                           </div>
                         )}
                       </div>
@@ -1225,20 +1232,20 @@ export function PrivateProjectSettingsPage() {
                     </select>
 
                     <div className="mt-3 flex flex-wrap gap-2.5">
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
                         onClick={() => openReplaceModalForBlueprint(selectedDangerBlueprint)}
-                        className="inline-flex min-h-[44px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                       >
                         Replace blueprint
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="danger"
                         onClick={() => void openRemoveRetireModalForBlueprint(selectedDangerBlueprint)}
-                        className="inline-flex min-h-[44px] items-center rounded-lg border border-[#B42318]/40 bg-white px-4 py-2 text-[14px] font-medium text-[#B42318] hover:bg-[#FEF3F2]"
                       >
                         Remove or retire blueprint
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -1251,18 +1258,18 @@ export function PrivateProjectSettingsPage() {
                       and private file access while keeping restricted deletion audit records.
                     </p>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="danger"
                     onClick={() => {
                       setDeleteError(null);
                       setDeleteModalOpen(true);
                     }}
                     data-testid="danger-delete-project-btn"
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#B42318] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#912018]"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                     Delete project
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -1456,32 +1463,34 @@ export function PrivateProjectSettingsPage() {
             )}
 
             <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#D9DEE2] pt-4">
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 disabled={removeBusy}
                 onClick={() => setRemoveTargetBp(null)}
-                className="inline-flex min-h-[42px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
               >
                 Cancel
-              </button>
+              </Button>
               {removeImpact?.canHardRemoveDraft ? (
-                <button
+                <Button
                   type="button"
+                  variant="danger"
+                  loading={removeBusy}
                   disabled={removeBusy}
                   onClick={() => void handleConfirmRemoveOrRetire('remove')}
-                  className="inline-flex min-h-[42px] items-center rounded-lg bg-[#B42318] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#912018] disabled:opacity-50"
                 >
                   {removeBusy ? 'Removing…' : 'Remove unused draft'}
-                </button>
+                </Button>
               ) : (
-                <button
+                <Button
                   type="button"
+                  variant="danger"
+                  loading={removeBusy}
                   disabled={removeBusy || removeLoadingImpact || !removeImpact}
                   onClick={() => void handleConfirmRemoveOrRetire('retire')}
-                  className="inline-flex min-h-[42px] items-center rounded-lg bg-[#B42318] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#912018] disabled:opacity-50"
                 >
                   {removeBusy ? 'Retiring…' : 'Retire blueprint (preserve History)'}
-                </button>
+                </Button>
               )}
             </div>
           </div>

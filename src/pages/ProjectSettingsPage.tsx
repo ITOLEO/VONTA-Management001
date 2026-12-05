@@ -17,6 +17,7 @@ import { ProjectNavbar } from '../components/ProjectNavbar';
 import { ContextualRail } from '../components/ContextualRail';
 import { BlueprintPreview, type BlueprintSourceItem } from '../components/BlueprintPreview';
 import { ColorPickerControl } from '../components/ColorPickerControl';
+import { Button } from '../components/Button';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import { buildOverviewRailGroups } from '../utils/moduleNavConfig';
 import { useSectionScrollSpy } from '../utils/scrollSpy';
@@ -239,13 +240,14 @@ export function ProjectSettingsPage() {
                       .
                     </div>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => setSearchParams({})}
-                    className="rounded-lg border border-[#D9DEE2] bg-white px-2.5 py-1 text-[12px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                   >
                     Dismiss
-                  </button>
+                  </Button>
                 </div>
               )}
 
@@ -349,14 +351,15 @@ export function ProjectSettingsPage() {
                                   </div>
                                 </div>
                               </div>
-                              <button
+                              <Button
                                 type="button"
+                                variant="secondary"
+                                size="sm"
                                 data-testid={`dept-color-edit-${dept.slug}`}
                                 onClick={() => setEditingDeptId(isOpen ? null : dept.id)}
-                                className="inline-flex min-h-[36px] items-center rounded-lg border border-[#D9DEE2] bg-white px-3 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                               >
                                 {isOpen ? 'Done' : 'Change color'}
-                              </button>
+                              </Button>
                             </div>
                             {isOpen && (
                               <div className="mt-3 border-t border-[#D9DEE2] pt-3">
@@ -448,14 +451,15 @@ export function ProjectSettingsPage() {
                               </a>
                             )}
                             {activeSource?.id === 'uploaded-local-source' && (
-                              <button
+                              <Button
                                 type="button"
+                                variant="danger"
+                                size="sm"
                                 onClick={clearCustomBlueprint}
-                                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#B42318]/35 bg-white px-3 text-[12px] font-medium text-[#B42318] hover:bg-[#FEF3F2]"
                               >
                                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                                 Remove copy
-                              </button>
+                              </Button>
                             )}
                           </div>
                         </div>
@@ -485,14 +489,15 @@ export function ProjectSettingsPage() {
                       <span className="font-medium text-[#1B2A4A]">
                         Local custom drawing: {state.customBlueprintFileName}
                       </span>
-                      <button
+                      <Button
                         type="button"
+                        variant="danger"
+                        size="sm"
                         onClick={clearCustomBlueprint}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#B42318]/35 bg-white px-3 text-[13px] font-medium text-[#B42318] hover:bg-[#FEF3F2]"
                       >
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                         Remove blueprint
-                      </button>
+                      </Button>
                     </div>
                   ) : (
                     <p className="mt-3 text-[13px] leading-[18px] text-[#4F5C67]">

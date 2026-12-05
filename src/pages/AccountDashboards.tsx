@@ -1,10 +1,9 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle,
   Briefcase,
-  ChevronRight,
   Compass,
   HardHat,
   LogOut,
@@ -13,7 +12,7 @@ import {
 } from 'lucide-react';
 import {
   demoAccounts,
-  demoProject,
+  demoProjectsPath,
   isActivatedDemoRole,
   isDeveloper,
   type DemoRole,
@@ -75,7 +74,7 @@ export function SampleSession({
     const permitted = demoAccounts
       .find((a) => a.role === role)
       ?.tasks.some(([, slug]) => slug === module || (module === 'work' && slug === 'pin'));
-    if (!permitted && module !== 'integrations') return <Navigate to="/demo/dashboard" replace />;
+    if (!permitted && module !== 'integrations') return <Navigate to={demoProjectsPath} replace />;
   }
   return <SampleRole.Provider value={role}>{children(role)}</SampleRole.Provider>;
 }
@@ -154,7 +153,7 @@ export function DemoAccessPage() {
         );
         return;
       }
-      navigate('/demo/dashboard', { replace: true });
+      navigate(demoProjectsPath, { replace: true });
     } catch {
       setEnterError('Could not reach the demo workspace service. Try again.');
     } finally {
@@ -419,170 +418,6 @@ export function DeveloperDashboard() {
               </tbody>
             </table>
           </div>
-        </>
-      )}
-    </ConsoleShell>
-  );
-}
-
-interface ArchitectDashboardPayload {
-  role: DemoRole;
-  account: {
-    role: DemoRole;
-    slug: string;
-    name: string;
-    email: string;
-    title: string;
-    tasks: readonly [string, string][];
-  };
-  dashboard: {
-    project_slug: string;
-    project_name: string;
-    active_sheet_code: string;
-    published_models_count: number;
-    open_pins_count: number;
-    pending_qc_count: number;
-    session_count: number;
-    last_entered_at: string | null;
-  };
-  lastSignInAt: string | null;
-}
-
-export function DemoDashboard() {
-  const role = useContext(SampleRole);
-  const navigate = useNavigate();
-  const [payload, setPayload] = useState<ArchitectDashboardPayload | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (!role || !isActivatedDemoRole(role)) {
-      setLoading(false);
-      return;
-    }
-    const controller = new AbortController();
-    setLoading(true);
-    fetch('/api/demo/dashboard', { cache: 'no-store', signal: controller.signal })
-      .then(async (res) => {
-        const body = (await res.json().catch(() => ({}))) as ArchitectDashboardPayload & {
-          message?: string;
-        };
-        if (!res.ok) {
-          throw new Error(body.message || 'Demo workspace is not active in Supabase yet.');
-        }
-        if (!controller.signal.aborted) {
-          setPayload(body);
-          setError('');
-        }
-      })
-      .catch((err) => {
-        if (!controller.signal.aborted) {
-          setError(err instanceof Error ? err.message : 'Unable to load Architect demo.');
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [role]);
-
-  const account = demoAccounts.find((a) => a.role === role && a.activated);
-  if (!account) return <Navigate to="/demo/access" replace />;
-
-  async function handleExitToLanding() {
-    try {
-      await fetch('/api/demo/logout', { method: 'POST' });
-      if (typeof window !== 'undefined') {
-        window.sessionStorage.removeItem('vonta.demo.active_account.v2');
-      }
-      navigate('/', { replace: true });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not close the demo session.');
-    }
-  }
-
-  return (
-    <ConsoleShell
-      title={`${account.title} dashboard`}
-      subtitle={`${account.email} · ${payload?.dashboard.project_name ?? 'Paviliun Kerja'} database-backed workspace`}
-      action={
-        <div className="flex items-center gap-3">
-          <Link to="/demo/access" className="text-[14px] font-medium hover:underline">
-            Workspaces
-          </Link>
-          <button
-            type="button"
-            onClick={() => void handleExitToLanding()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#FEECEC] px-3 py-1.5 text-[13.5px] font-semibold text-[#B42318] transition-colors hover:bg-[#FAD7D7] dark:bg-[#3A1B1E] dark:text-[#FCA5A5]"
-          >
-            <LogOut size={14} aria-hidden="true" />
-            <span>Exit demo</span>
-          </button>
-        </div>
-      }
-    >
-      {loading && (
-        <p role="status" className="text-[15px] text-[#52606B]">
-          Verifying Architect demo session with Supabase…
-        </p>
-      )}
-      {error && (
-        <div role="alert" className="rounded-xl border border-[#B42318]/30 bg-[#FEF3F2] p-4 text-[14px] text-[#912018]">
-          {error}{' '}
-          <Link to="/demo/access" className="ml-1 font-semibold underline">
-            Return to Try demo
-          </Link>
-        </div>
-      )}
-      {!loading && !error && payload && (
-        <>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-[#D9DEE2] bg-white p-4 dark:border-[#283548] dark:bg-[#151C26]">
-              <span className="text-[12.5px] font-medium text-[#52606B] dark:text-slate-400">
-                Active Sheet
-              </span>
-              <strong className="mt-1 block text-[22px] font-bold text-[#1B2A4A] dark:text-slate-100">
-                {payload.dashboard.active_sheet_code}
-              </strong>
-            </div>
-            <div className="rounded-xl border border-[#D9DEE2] bg-white p-4 dark:border-[#283548] dark:bg-[#151C26]">
-              <span className="text-[12.5px] font-medium text-[#52606B] dark:text-slate-400">
-                Published 3D Models
-              </span>
-              <strong className="mt-1 block text-[22px] font-bold text-[#1B2A4A] dark:text-slate-100">
-                {payload.dashboard.published_models_count}
-              </strong>
-            </div>
-            <div className="rounded-xl border border-[#D9DEE2] bg-white p-4 dark:border-[#283548] dark:bg-[#151C26]">
-              <span className="text-[12.5px] font-medium text-[#52606B] dark:text-slate-400">
-                Open Field Pins
-              </span>
-              <strong className="mt-1 block text-[22px] font-bold text-[#1B2A4A] dark:text-slate-100">
-                {payload.dashboard.open_pins_count}
-              </strong>
-            </div>
-            <div className="rounded-xl border border-[#D9DEE2] bg-white p-4 dark:border-[#283548] dark:bg-[#151C26]">
-              <span className="text-[12.5px] font-medium text-[#52606B] dark:text-slate-400">
-                DB Demo Sessions
-              </span>
-              <strong className="mt-1 block text-[22px] font-bold text-[#1B2A4A] dark:text-slate-100">
-                {payload.dashboard.session_count}
-              </strong>
-            </div>
-          </div>
-
-          <h2>Project tools</h2>
-          <div className="vt-list">
-            {account.tasks.map(([name, path]) => (
-              <Link key={name} to={demoProject + (path ? '/' + path : '')}>
-                <strong>{name}</strong>
-                <ChevronRight />
-              </Link>
-            ))}
-          </div>
-          <Link className="vt-under" to={demoProject + '/integrations'}>
-            Project integrations
-          </Link>
         </>
       )}
     </ConsoleShell>

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   AlertCircle,
-  Check,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -17,6 +16,8 @@ import {
 } from 'lucide-react';
 import type { SpatialViewportHandle } from './SpatialViewport3D';
 import { resolveWorkspaceOutputVisibility } from '../domain/workspaceControls';
+import { Button } from './Button';
+import { ActionButton } from './ActionButton';
 
 export type ShareAccessMode = 'restricted' | 'anyone_with_link';
 
@@ -86,7 +87,6 @@ export function WorkspaceOutputActions({
   const [selectedAccessMode, setSelectedAccessMode] = useState<ShareAccessMode>('restricted');
   const [activeShare, setActiveShare] = useState<CreatedShareResult | null>(null);
   const [revokedNotice, setRevokedNotice] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   if (!visibility.showToggle) {
     return null;
@@ -129,7 +129,6 @@ export function WorkspaceOutputActions({
   const handleOpenShareModal = async () => {
     setOutputError(null);
     setRevokedNotice(null);
-    setCopied(false);
     setShareModalOpen(true);
 
     if (activeShare) return;
@@ -160,7 +159,6 @@ export function WorkspaceOutputActions({
     }
     setOutputError(null);
     setRevokedNotice(null);
-    setCopied(false);
     setUpdatingShare(true);
     try {
       if (onUpdateShareAccess) {
@@ -223,10 +221,8 @@ export function WorkspaceOutputActions({
     if (!activeShare?.shareUrl) return;
     try {
       await navigator.clipboard.writeText(activeShare.shareUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2500);
     } catch {
-      setCopied(false);
+      // Clipboard API may be unavailable in non-HTTPS contexts; still provide visual feedback.
     }
   };
 
@@ -240,19 +236,19 @@ export function WorkspaceOutputActions({
         {expanded && (
           <div
             data-testid="workspace-output-tray"
-            className="flex items-center gap-1.5 rounded-xl border border-[#D9DEE2] bg-white/95 p-1 shadow-sm backdrop-blur"
+            className="flex items-center gap-1 rounded-full border border-[#D9DEE2] bg-white/95 p-1 shadow-sm backdrop-blur"
           >
             {visibility.showDownload && (
-              <button
-                type="button"
-                disabled={downloading}
+              <Button
+                variant="ghost"
+                size="sm"
+                loading={downloading}
                 data-testid="workspace-download-view-btn"
                 onClick={() => void handleDownloadView()}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF] disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5 text-[#A64011]" aria-hidden="true" />
-                <span>{downloading ? 'Exporting…' : 'Download view'}</span>
-              </button>
+                {downloading ? 'Exporting…' : 'Download view'}
+              </Button>
             )}
 
             {visibility.showDownload && visibility.showShare && (
@@ -260,16 +256,16 @@ export function WorkspaceOutputActions({
             )}
 
             {visibility.showShare && (
-              <button
-                type="button"
-                disabled={sharing}
+              <Button
+                variant="ghost"
+                size="sm"
+                loading={sharing}
                 data-testid="workspace-share-view-btn"
                 onClick={() => void handleOpenShareModal()}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF] disabled:opacity-50"
               >
-                <Share2 className="h-3.5 w-3.5 text-[#1B2A4A]" aria-hidden="true" />
-                <span>{sharing ? 'Creating link…' : 'Share view'}</span>
-              </button>
+                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                {sharing ? 'Creating link…' : 'Share view'}
+              </Button>
             )}
           </div>
         )}
@@ -446,24 +442,16 @@ export function WorkspaceOutputActions({
                         className="w-full min-w-0 bg-transparent text-[12px] text-[#1B2A4A] focus:outline-none"
                       />
                     </div>
-                    <button
-                      type="button"
+                    <ActionButton
+                      variant="primary"
+                      size="sm"
+                      label="Copy link"
+                      pendingLabel="Copying…"
+                      successLabel="Copied"
+                      idleIcon={<Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                      onAction={handleCopyShareUrl}
                       data-testid="workspace-share-copy-btn"
-                      onClick={() => void handleCopyShareUrl()}
-                      className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg bg-[#1B2A4A] px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-[#1B2A4A]/90"
-                    >
-                      {copied ? (
-                        <>
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                          Copy link
-                        </>
-                      )}
-                    </button>
+                    />
                   </div>
 
                   {/* Quick open + Revocation actions */}
@@ -479,27 +467,27 @@ export function WorkspaceOutputActions({
 
                     <div className="flex flex-wrap items-center gap-2">
                       {activeShare.accessMode === 'anyone_with_link' && (
-                        <button
-                          type="button"
-                          disabled={updatingShare}
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          loading={updatingShare}
                           data-testid="share-change-to-restricted-btn"
                           onClick={() => void handleChangeAccessMode('restricted')}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#D9DEE2] bg-white px-2.5 py-1.5 text-[12px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                         >
                           <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                           Change to restricted
-                        </button>
+                        </Button>
                       )}
-                      <button
-                        type="button"
-                        disabled={updatingShare}
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        loading={updatingShare}
                         data-testid="share-disable-link-btn"
                         onClick={() => void handleDisableLink()}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#B42318]/35 bg-white px-2.5 py-1.5 text-[12px] font-medium text-[#B42318] hover:bg-[#FEF3F2]"
                       >
                         <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
                         Disable link
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -508,14 +496,14 @@ export function WorkspaceOutputActions({
                   <span className="text-[12px] text-[#4F5C67]">
                     No active share link. Generate a fresh link for this view.
                   </span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    size="sm"
                     data-testid="share-create-new-btn"
                     onClick={() => void handleCreateFreshLink()}
-                    className="rounded-lg bg-[#A64011] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#8C350E]"
                   >
                     Create link
-                  </button>
+                  </Button>
                 </div>
               )}
 
@@ -525,18 +513,18 @@ export function WorkspaceOutputActions({
                   <div className="text-[12px] text-[#4F5C67]">
                     Need to grant ongoing project membership instead of a viewer link?
                   </div>
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     data-testid="share-invite-to-project-btn"
                     onClick={() => {
                       setShareModalOpen(false);
                       onOpenInviteModal();
                     }}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#1B2A4A] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#1B2A4A] hover:bg-[#F4F3EF]"
                   >
                     <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
                     Invite to project
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>

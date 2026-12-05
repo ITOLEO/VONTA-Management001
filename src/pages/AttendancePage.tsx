@@ -18,7 +18,7 @@ import {
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { PrivateNavbar } from '../components/PrivateNavbar';
 import { ContextualRail } from '../components/ContextualRail';
-import FeaturePanoramaBanner from '../components/FeaturePanoramaBanner';
+import { Button } from '../components/Button';
 import { useDemo } from '../context/DemoContext';
 import { DEMO_TODAY, useDemoAddendum } from '../context/DemoAddendumContext';
 import { useAuth } from '../context/AuthContext';
@@ -420,7 +420,6 @@ export const DemoAttendancePage: React.FC = () => {
   return (
     <div className="min-h-dvh bg-[#F4F3EF] flex flex-col text-[#1B2A4A]">
       <ProjectNavbar inProjectContext hasContextualRail />
-      <FeaturePanoramaBanner />
 
       <div className="flex flex-1">
         <ContextualRail
@@ -608,50 +607,54 @@ export const DemoAttendancePage: React.FC = () => {
                   {/* Camera Actions: Start / Capture / Retake / Confirm */}
                   <div className="flex flex-wrap items-center gap-2">
                     {(cameraStatus === 'idle' || cameraStatus === 'error') && (
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         data-testid="camera-start-btn"
                         onClick={() => void startCamera()}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#1B2A4A] px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-[#1B2A4A]/90"
                       >
                         <Camera className="h-4 w-4" aria-hidden="true" />
                         {cameraStatus === 'error' ? 'Retry camera' : 'Start camera'}
-                      </button>
+                      </Button>
                     )}
                     {cameraStatus === 'active' && (
-                      <button
+                      <Button
                         type="button"
+                        variant="primary"
+                        size="sm"
                         data-testid="camera-capture-btn"
                         onClick={captureFrameFromVideo}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#A64011] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#8C350E]"
                       >
                         <Camera className="h-4 w-4" aria-hidden="true" />
                         Capture
-                      </button>
+                      </Button>
                     )}
                     {cameraStatus === 'captured' && (
                       <>
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="sm"
                           data-testid="camera-retake-btn"
                           onClick={() => {
                             setCapturedSelfieUrl(null);
                             void startCamera();
                           }}
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-3.5 py-2 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                         >
                           <RefreshCw className="h-4 w-4" aria-hidden="true" />
                           Retake
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
+                          variant="primary"
+                          size="sm"
                           data-testid="camera-confirm-btn"
                           onClick={handleConfirmManualAttendance}
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-[13px] font-semibold text-white hover:bg-emerald-800"
                         >
                           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                           Confirm check-in
-                        </button>
+                        </Button>
                       </>
                     )}
 
@@ -892,22 +895,25 @@ export const DemoAttendancePage: React.FC = () => {
                           ) : (
                             <div className="flex flex-wrap items-center gap-2">
                               {row.dayIzin && row.dayIzin.evidencePhotoIds.length > 0 && (
-                                <button
+                                <Button
                                   type="button"
+                                  variant="secondary"
+                                  size="sm"
                                   onClick={() =>
                                     setEvidenceViewerId(row.dayIzin!.evidencePhotoIds[0])
                                   }
-                                  className="inline-flex items-center gap-1 rounded border border-[#D9DEE2] bg-white px-2 py-1 text-[12px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                                 >
                                   <FileText className="h-3.5 w-3.5 text-[#A64011]" aria-hidden="true" />
                                   Private evidence
-                                </button>
+                                </Button>
                               )}
 
                               {row.canForemanReview && row.dayIzin && (
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <button
+                                  <Button
                                     type="button"
+                                    variant="primary"
+                                    size="sm"
                                     data-testid={`roster-approve-izin-${row.dayIzin.id}`}
                                     onClick={() => {
                                       const res = addendum.decideDemoIzin({
@@ -919,11 +925,10 @@ export const DemoAttendancePage: React.FC = () => {
                                         text: res.message,
                                       });
                                     }}
-                                    className="inline-flex items-center gap-1 rounded bg-emerald-700 px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-emerald-800"
                                   >
                                     <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                                     Approve
-                                  </button>
+                                  </Button>
                                   <input
                                     type="text"
                                     value={rejectDrafts[row.dayIzin.id] ?? ''}
@@ -937,8 +942,10 @@ export const DemoAttendancePage: React.FC = () => {
                                     aria-label="Leave rejection reason"
                                     className="w-36 rounded border border-[#D9DEE2] px-2 py-1 text-[12px]"
                                   />
-                                  <button
+                                  <Button
                                     type="button"
+                                    variant="danger"
+                                    size="sm"
                                     data-testid={`roster-reject-izin-${row.dayIzin.id}`}
                                     onClick={() => {
                                       const res = addendum.decideDemoIzin({
@@ -951,31 +958,33 @@ export const DemoAttendancePage: React.FC = () => {
                                         text: res.message,
                                       });
                                     }}
-                                    className="inline-flex items-center gap-1 rounded border border-red-300 bg-[#FEF2F2] px-2.5 py-1 text-[12px] font-semibold text-red-800 hover:bg-red-100"
                                   >
                                     <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                                     Reject
-                                  </button>
+                                  </Button>
                                 </div>
                               )}
 
                               {row.dayShift && !row.dayIzin && (
-                                <button
+                                <Button
                                   type="button"
+                                  variant="secondary"
+                                  size="sm"
                                   onClick={() => {
                                     setIzinModalShiftId(row.dayShift!.id);
                                     setUploadError(null);
                                   }}
-                                  className="inline-flex items-center gap-1 rounded border border-[#D9DEE2] bg-white px-2 py-1 text-[12px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                                 >
                                   <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
                                   Request leave
-                                </button>
+                                </Button>
                               )}
 
                               {row.canCorrect && row.dayShift && (
-                                <button
+                                <Button
                                   type="button"
+                                  variant="ghost"
+                                  size="sm"
                                   data-testid={`roster-correct-btn-${row.member.userId}`}
                                   onClick={() =>
                                     setCorrectionTarget({
@@ -984,11 +993,10 @@ export const DemoAttendancePage: React.FC = () => {
                                       workDate: row.dayShift!.workDate,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 rounded border border-[#D9DEE2] bg-[#FAF9F6] px-2 py-1 text-[12px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                                 >
                                   <Wrench className="h-3 w-3" aria-hidden="true" />
                                   Correct
-                                </button>
+                                </Button>
                               )}
                             </div>
                           )}
@@ -1094,19 +1102,21 @@ export const DemoAttendancePage: React.FC = () => {
               )}
             </div>
             <div className="flex justify-end gap-2">
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setIzinModalShiftId(null)}
-                className="rounded-lg border border-[#D9DEE2] px-3.5 py-2 text-[13px] font-medium"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
-                className="rounded-lg bg-[#1B2A4A] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#1B2A4A]/90"
+                variant="primary"
+                size="sm"
               >
                 Submit leave request
-              </button>
+              </Button>
             </div>
           </form>
         </div>
@@ -1184,19 +1194,21 @@ export const DemoAttendancePage: React.FC = () => {
               />
             </div>
             <div className="flex justify-end gap-2">
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setCorrectionTarget(null)}
-                className="rounded-lg border border-[#D9DEE2] px-3.5 py-2 text-[13px] font-medium"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
-                className="rounded-lg bg-[#A64011] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#8C350E]"
+                variant="primary"
+                size="sm"
               >
                 Save correction
-              </button>
+              </Button>
             </div>
           </form>
         </div>

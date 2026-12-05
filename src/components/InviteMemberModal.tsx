@@ -14,6 +14,7 @@ import {
   type ExactEmailLookupResult,
   type ScopedInvitationRecord,
 } from '../domain/teamInvitations';
+import { Button } from './Button';
 
 interface InviteMemberModalProps {
   open: boolean;
@@ -155,14 +156,15 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                   className="w-full rounded-lg border border-[#D9DEE2] py-2 pl-9 pr-3 text-[13px] text-[#1B2A4A] focus:border-[#A64011] focus:outline-none"
                 />
               </div>
-              <button
+              <Button
                 type="submit"
+                variant="secondary"
                 data-testid="invite-check-email-btn"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1B2A4A] px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-[#1B2A4A]/90"
+                className="shrink-0"
               >
                 <Search className="h-3.5 w-3.5" aria-hidden="true" />
                 Check email
-              </button>
+              </Button>
             </div>
             {isDemo && (
               <p className="text-[11px] text-[#4F5C67]">
@@ -274,15 +276,15 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
 
               {(!lookupResult.existingMembership ||
                 lookupResult.existingMembership.status !== 'active') && (
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
                   data-testid="invite-confirm-send-btn"
                   onClick={handleConfirmInvite}
-                  className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg bg-[#A64011] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#8C350E]"
+                  className="w-full"
                 >
                   <Send className="h-4 w-4" aria-hidden="true" />
                   Send project invitation
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -331,27 +333,27 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                     </div>
                     <div className="flex items-center gap-1.5">
                       {isDemo && onAcceptDemoInvitation && inv.status === 'pending' && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           data-testid={`accept-demo-invite-${inv.id}`}
                           onClick={() => {
                             const r = onAcceptDemoInvitation(inv.id);
                             if (r.ok) setSubmitSuccess(r.message);
                             else setSubmitError(r.message);
                           }}
-                          className="rounded-md bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800"
                         >
                           Simulate accept
-                        </button>
+                        </Button>
                       )}
                       {onRevokeInvitation && inv.status === 'pending' && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="danger"
+                          size="sm"
                           onClick={() => onRevokeInvitation(inv.id)}
-                          className="rounded-md border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
                         >
                           Revoke
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </li>

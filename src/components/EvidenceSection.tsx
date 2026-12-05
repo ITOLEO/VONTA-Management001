@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Camera, Trash2, Upload } from 'lucide-react';
 import type { EvidencePhoto, SpatialPin } from '../domain/types';
 import { readFileAsDataUrl } from '../data/demoRepository';
+import { Button } from './Button';
 
 interface EvidenceSectionProps {
   pin: SpatialPin;
@@ -85,22 +86,26 @@ function EvidenceSlotCard({
             </span>
           </div>
           <div className="mt-2.5 flex items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => inputRef.current?.click()}
-              className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-3 py-1.5 text-[13px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF]"
+              className="flex-1"
             >
-              <Upload className="h-3.5 w-3.5 text-[#4F5C67]" aria-hidden="true" />
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               Replace {labelText}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="danger"
+              size="sm"
+              iconOnly
               onClick={() => onRemove(slot)}
               aria-label={`Remove ${labelText} photo for ${pinId}`}
-              className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-[#D9DEE2] bg-white px-2.5 text-[#4F5C67] transition-colors hover:bg-[#F4F3EF] hover:text-[#B42318]"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
@@ -109,14 +114,16 @@ function EvidenceSlotCard({
           <p className="mt-2 text-[13px] leading-[18px] text-[#4F5C67]">
             No {labelText.toLowerCase()} photo uploaded for Cycle {cycleNumber}.
           </p>
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => inputRef.current?.click()}
-            className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-3.5 py-2 text-[14px] leading-[20px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF]"
+            className="mt-3"
           >
-            <Upload className="h-4 w-4 text-[#A64011]" aria-hidden="true" />
+            <Upload className="h-4 w-4" aria-hidden="true" />
             {ctaText}
-          </button>
+          </Button>
         </div>
       )}
     </div>

@@ -32,6 +32,7 @@ import {
   validateCalibration,
 } from '../domain/blueprintGeometry';
 import { SpatialViewport3D } from './SpatialViewport3D';
+import { Button } from './Button';
 
 interface BlueprintReviewStudioProps {
   accessToken: string;
@@ -740,23 +741,19 @@ export function BlueprintReviewStudio({
 
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#D9DEE2] pt-4">
             {onCancel && (
-              <button
-                type="button"
-                onClick={onCancel}
-                className="inline-flex min-h-[44px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
-              >
+              <Button type="button" variant="secondary" onClick={onCancel}>
                 Cancel
-              </button>
+              </Button>
             )}
-            <button
+            <Button
               type="submit"
-              disabled={uploading}
+              variant="primary"
+              loading={uploading}
               data-testid="upload-process-blueprint-btn"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#A64011] px-5 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E] disabled:opacity-55"
             >
               <FileUp className="h-4 w-4" aria-hidden="true" />
               {uploading ? 'Processing…' : 'Upload & generate 3D proposal'}
-            </button>
+            </Button>
           </div>
         </form>
       ) : (
@@ -795,16 +792,17 @@ export function BlueprintReviewStudio({
 
               <div className="flex flex-wrap items-center gap-2">
                 {activeJob.status !== 'published' && (
-                  <button
+                  <Button
                     type="button"
-                    disabled={retrying}
+                    variant="secondary"
+                    size="sm"
+                    loading={retrying}
                     onClick={() => void handleRetryAi()}
                     data-testid="retry-ai-job-btn"
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-3.5 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF] disabled:opacity-50"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     {retrying ? 'Retrying…' : 'Retry AI extraction'}
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -862,14 +860,16 @@ export function BlueprintReviewStudio({
                   />
                 </div>
                 <div className="flex items-end">
-                  <button
+                  <Button
                     type="button"
-                    disabled={savingProposal}
+                    variant="primary"
+                    size="sm"
+                    loading={savingProposal}
                     onClick={() => void handleStartManualDraft()}
-                    className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#A64011] px-4 text-[13px] font-semibold text-white hover:bg-[#8C350E] disabled:opacity-50"
+                    className="w-full"
                   >
                     Build 3D preview
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -945,22 +945,24 @@ export function BlueprintReviewStudio({
                   </h3>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={handleAddPartitionWall}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                   >
-                    <Plus className="h-3.5 w-3.5 text-[#A64011]" aria-hidden="true" />
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     Add partition
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    disabled={savingProposal}
+                    variant="secondary"
+                    size="sm"
+                    loading={savingProposal}
                     onClick={() => void handleSaveProposal()}
-                    className="inline-flex min-h-[36px] items-center rounded-lg bg-[#1B2A4A] px-3.5 text-[13px] font-semibold text-white hover:bg-[#1B2A4A]/90 disabled:opacity-50"
                   >
                     {savingProposal ? 'Rebuilding…' : 'Apply edits & rebuild 3D'}
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -1063,8 +1065,11 @@ export function BlueprintReviewStudio({
                           </div>
                         </td>
                         <td className="py-2 text-right">
-                          <button
+                          <Button
                             type="button"
+                            variant="danger"
+                            size="sm"
+                            iconOnly
                             disabled={editingProposal.walls.length <= 3}
                             onClick={() =>
                               setEditingProposal({
@@ -1073,10 +1078,9 @@ export function BlueprintReviewStudio({
                               })
                             }
                             aria-label={`Remove ${w.label}`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded text-[#B42318] hover:bg-[#FEF3F2] disabled:opacity-35"
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
+                          </Button>
                         </td>
                       </tr>
                     ))}
@@ -1253,27 +1257,24 @@ export function BlueprintReviewStudio({
 
               <div className="mt-4 flex flex-wrap items-center justify-end gap-3 border-t border-[#D9DEE2] pt-4">
                 {onCancel && (
-                  <button
-                    type="button"
-                    onClick={onCancel}
-                    className="inline-flex min-h-[44px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
-                  >
+                  <Button type="button" variant="secondary" onClick={onCancel}>
                     Cancel
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button
                   type="button"
+                  variant="primary"
+                  loading={publishing}
                   disabled={!verifiedChecked || publishing}
                   onClick={() => void handlePublish()}
                   data-testid="verify-publish-model-btn"
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#A64011] px-5 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E] disabled:opacity-50"
                 >
                   {publishing
                     ? 'Publishing…'
                     : mode === 'replace'
                       ? 'Verify & activate replacement'
                       : 'Verify & publish model'}
-                </button>
+                </Button>
               </div>
             </div>
           )}

@@ -21,6 +21,7 @@ import {
   type DepartmentBudgetComputed,
   type ProjectBudgetLedger,
 } from '../domain/budgetLedger';
+import { Button } from './Button';
 
 export interface BudgetDashboardSectionProps {
   departments: ProjectDepartment[];
@@ -428,18 +429,20 @@ export const BudgetDashboardSection: React.FC<BudgetDashboardSectionProps> = ({
             </div>
 
             {canAddDepartment && onAddDepartment && (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 data-testid="budget-add-department-btn"
                 onClick={() => {
                   setAddDeptError(null);
                   setAddDeptOpen(true);
                 }}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#1B2A4A] px-3 text-[12px] font-semibold text-white transition-colors hover:bg-[#1B2A4A]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
+                className="shrink-0"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Add department
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -503,20 +506,22 @@ export const BudgetDashboardSection: React.FC<BudgetDashboardSectionProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="submit"
+                variant="primary"
+                size="sm"
                 data-testid="confirm-add-department-btn"
-                className="h-9 rounded-lg bg-[#A64011] px-4 text-[13px] font-semibold text-white hover:bg-[#8C350E]"
               >
                 Create department
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setAddDeptOpen(false)}
-                className="h-9 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
               >
                 Cancel
-              </button>
+              </Button>
             </div>
 
             {addDeptError && (
@@ -1255,13 +1260,14 @@ export const BudgetDashboardSection: React.FC<BudgetDashboardSectionProps> = ({
               >
                 Manage monthly budget in Accounting →
               </Link>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setDrawerDeptId(null)}
-                className="rounded-lg border border-[#D9DEE2] bg-white px-4 py-1.5 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
               >
                 Close
-              </button>
+              </Button>
             </div>
           </div>
         </div>

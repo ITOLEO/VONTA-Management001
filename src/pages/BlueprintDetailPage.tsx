@@ -27,6 +27,8 @@ import { ProjectNavbar } from '../components/ProjectNavbar';
 import { PrivateNavbar } from '../components/PrivateNavbar';
 import { ContextualRail } from '../components/ContextualRail';
 import { OverviewBlueprintRailSlot } from '../components/OverviewBlueprintRailSlot';
+import { Button } from '../components/Button';
+import { ActionButton } from '../components/ActionButton';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import { buildOverviewRailGroups } from '../utils/moduleNavConfig';
 
@@ -308,10 +310,11 @@ export function BlueprintDetailPage({ mode }: BlueprintDetailPageProps) {
                         </button>
                       </div>
 
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => setEnlarged((e) => !e)}
-                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-3 py-1.5 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                       >
                         {enlarged ? (
                           <>
@@ -324,17 +327,18 @@ export function BlueprintDetailPage({ mode }: BlueprintDetailPageProps) {
                             Enlarge
                           </>
                         )}
-                      </button>
+                      </Button>
 
                       {previewSrc && (
-                        <button
-                          type="button"
-                          onClick={handleDownloadSource}
-                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-3 py-1.5 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
-                        >
-                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                          Source file
-                        </button>
+                        <ActionButton
+                          variant="secondary"
+                          size="sm"
+                          label="Source file"
+                          pendingLabel="Preparing…"
+                          successLabel="Downloaded"
+                          idleIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onAction={handleDownloadSource}
+                        />
                       )}
                     </div>
                   </div>

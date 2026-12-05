@@ -32,6 +32,7 @@ import {
   ProjectNavbar,
 } from '../components/ProjectNavbar';
 import { AuditHistoryList } from '../components/AuditHistoryList';
+import { Button } from '../components/Button';
 import { useThemePreference, type ThemeChoice } from '../utils/themePreference';
 import { useSectionScrollSpy } from '../utils/scrollSpy';
 
@@ -735,13 +736,14 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                       >
                         <span>{personalError}</span>
                         {personalStale && (
-                          <button
+                          <Button
                             type="button"
+                            variant="danger"
+                            size="sm"
                             onClick={() => void refreshProfile()}
-                            className="rounded-lg border border-[#B42318]/30 bg-white px-3 py-1.5 font-semibold"
                           >
                             Reload profile
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -765,21 +767,22 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                         Unsaved changes
                       </span>
                     )}
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
                       disabled={personalSaving || !personalDirty}
                       onClick={handleCancelPersonal}
-                      className="inline-flex min-h-[40px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF] disabled:opacity-50"
                     >
                       Cancel
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="submit"
+                      variant="primary"
+                      loading={personalSaving}
                       disabled={personalSaving || !personalDirty}
-                      className="inline-flex min-h-[40px] items-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E] disabled:opacity-50"
                     >
                       {personalSaving ? 'Saving…' : 'Save'}
-                    </button>
+                    </Button>
                   </div>
                 </form>
               </section>
@@ -950,8 +953,9 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                   )}
 
                   <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#D9DEE2] bg-[#F4F3EF]/35 px-6 py-3.5">
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
                       disabled={prefSaving || !prefDirty}
                       onClick={() => {
                         setDisplayTimezone(
@@ -960,17 +964,17 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                         setPrefError(null);
                         setPrefSaved(null);
                       }}
-                      className="inline-flex min-h-[40px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF] disabled:opacity-50"
                     >
                       Cancel
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="submit"
+                      variant="primary"
+                      loading={prefSaving}
                       disabled={prefSaving || !prefDirty}
-                      className="inline-flex min-h-[40px] items-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E] disabled:opacity-50"
                     >
                       {prefSaving ? 'Saving…' : 'Save'}
-                    </button>
+                    </Button>
                   </div>
                 </form>
               </section>
@@ -1140,16 +1144,17 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                       )}
 
                       <div className="mt-4 flex justify-end">
-                        <button
+                        <Button
                           type="submit"
+                          variant="primary"
+                          loading={accountPwSaving}
                           disabled={accountPwSaving || demoMode}
                           data-testid="request-pw-confirmation-btn"
-                          className="inline-flex min-h-[40px] items-center rounded-lg bg-[#1B2A4A] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#1B2A4A]/90 disabled:opacity-50"
                         >
                           {accountPwSaving
                             ? 'Sending confirmation…'
                             : 'Send email confirmation'}
-                        </button>
+                        </Button>
                       </div>
                     </form>
                   ) : (
@@ -1202,33 +1207,35 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                       )}
 
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="sm"
                           disabled={resendCooldownSec > 0 || accountPwSaving}
                           onClick={(e) => void handleRequestPasswordChallenge(e)}
-                          className="inline-flex min-h-[38px] items-center rounded-lg border border-[#D9DEE2] bg-white px-3 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF] disabled:opacity-50"
                         >
                           {resendCooldownSec > 0
                             ? `Resend available in ${resendCooldownSec}s`
                             : 'Resend confirmation code'}
-                        </button>
+                        </Button>
                         <div className="flex items-center gap-2">
-                          <button
+                          <Button
                             type="button"
+                            variant="secondary"
                             disabled={accountPwSaving}
                             onClick={() => void handleCancelPasswordChallenge()}
-                            className="inline-flex min-h-[40px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                           >
                             Cancel
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="submit"
+                            variant="primary"
+                            loading={accountPwSaving}
                             disabled={accountPwSaving}
                             data-testid="confirm-pw-change-btn"
-                            className="inline-flex min-h-[40px] items-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E] disabled:opacity-50"
                           >
                             {accountPwSaving ? 'Confirming…' : 'Confirm password change'}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     </form>
@@ -1259,14 +1266,15 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                     </p>
                   </div>
                   {!demoMode && (
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
+                      size="sm"
                       onClick={() => void loadAccountHistory()}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                     >
                       <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                       Refresh
-                    </button>
+                    </Button>
                   )}
                 </div>
 
@@ -1312,19 +1320,19 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                       project.
                     </p>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="danger"
                     onClick={() => {
                       setDeleteAccountConfirmInput('');
                       setDeleteAccountFeedback(null);
                       setDeleteAccountOpen(true);
                     }}
                     data-testid="open-delete-account-btn"
-                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-[#B42318] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#912018]"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                     Delete account
-                  </button>
+                  </Button>
                 </div>
               </section>
             </div>
@@ -1407,21 +1415,21 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
               )}
 
               <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#D9DEE2] pt-4">
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() => setDeleteAccountOpen(false)}
-                  className="inline-flex min-h-[42px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
+                  variant="danger"
                   disabled={!deleteAccountPhraseMatches}
                   data-testid="confirm-delete-account-btn"
-                  className="inline-flex min-h-[42px] items-center rounded-lg bg-[#B42318] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#912018] disabled:opacity-50"
                 >
                   Confirm account deletion
-                </button>
+                </Button>
               </div>
             </form>
           </div>

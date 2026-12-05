@@ -20,6 +20,7 @@ import { ContextualRail } from '../components/ContextualRail';
 import { MaterialsSection } from '../components/MaterialsSection';
 import { EvidenceSection } from '../components/EvidenceSection';
 import { ColorPickerControl } from '../components/ColorPickerControl';
+import { Button } from '../components/Button';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import { buildPinDepartmentRailGroups } from '../utils/moduleNavConfig';
 
@@ -367,14 +368,15 @@ export function PinDetailPage() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          <button
+                          <Button
                             type="button"
+                            variant="secondary"
+                            size="sm"
                             onClick={() => setManualColorOpen((v) => !v)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-2.5 py-1 text-[12px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                           >
                             <Palette className="h-3.5 w-3.5 text-[#A64011]" aria-hidden="true" />
                             {manualColorOpen ? 'Hide manual color' : 'Manual color'}
-                          </button>
+                          </Button>
                           {pin.pinColorOverride && pinDepartment && (
                             <button
                               type="button"

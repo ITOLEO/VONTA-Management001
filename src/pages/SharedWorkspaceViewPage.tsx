@@ -19,6 +19,7 @@ import {
   type SpatialViewportHandle,
 } from '../components/SpatialViewport3D';
 import { WorkspaceCompassWidget } from '../components/WorkspaceCompassWidget';
+import { Button } from '../components/Button';
 import { resolvePinColorHex } from '../domain/attendanceEngine';
 import type { LayerKey, SpatialPin } from '../domain/types';
 
@@ -427,14 +428,15 @@ export const SharedWorkspaceViewPage: React.FC<{ demoMode?: boolean }> = ({
           {/* Minimal read-only bottom view reset */}
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-3">
             <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-[#D9DEE2] bg-white/95 px-3 py-1.5 shadow-sm backdrop-blur">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setCameraCommand({ id: Date.now(), kind: 'overall' })}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
               >
                 <Eye className="h-3.5 w-3.5 text-[#4F5C67]" aria-hidden="true" />
                 Reset view
-              </button>
+              </Button>
             </div>
           </div>
         </div>

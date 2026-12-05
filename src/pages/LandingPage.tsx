@@ -230,6 +230,13 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
               </div>
               <HeroWorkspaceShowcase />
             </section>
+            <div
+              className="vt-section-rule-wrap vt-roles-rule-wrap"
+              data-testid="roles-section-rule"
+              aria-hidden="true"
+            >
+              <div className="vt-section-rule" />
+            </div>
             <div className="vt-stack-band">
               <ScrollStack
                 useWindowScroll

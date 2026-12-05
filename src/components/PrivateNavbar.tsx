@@ -104,7 +104,11 @@ export function PrivateNavbar({
       }
     };
     const onPointerDown = (e: MouseEvent) => {
-      if (navContainerRef.current && !navContainerRef.current.contains(e.target as Node)) {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[data-testid="profile-menu-popover"]')) {
+        return;
+      }
+      if (navContainerRef.current && !navContainerRef.current.contains(target)) {
         setOpenMenu(null);
       }
     };
@@ -475,6 +479,11 @@ export function PrivateNavbar({
             displayName={displayName}
             emailOrSubtitle={email}
             avatarUrl={avatarUrl}
+            badgeText={
+              activeProject
+                ? formatRoleLabel(activeProject.membership.role, activeProject.membership)
+                : 'Member'
+            }
             timezoneLabel={timezoneLabel}
             accountPath="/profile"
             open={openMenu === 'profile'}

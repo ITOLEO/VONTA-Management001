@@ -52,6 +52,7 @@ import {
 } from '../components/SpatialViewport3D';
 import { AddRoomBoundaryModal } from '../components/AddRoomBoundaryModal';
 import { BlueprintReviewStudio } from '../components/BlueprintReviewStudio';
+import { Button } from '../components/Button';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import type { DrawingLineStyle } from '../domain/workspaceMath';
 import {
@@ -659,15 +660,15 @@ export function PrivateSpatialWorkspacePage() {
                     </p>
                   </div>
                   {isContractor && (
-                    <button
+                    <Button
                       type="button"
+                      variant="primary"
                       onClick={() => setAddAreaModalOpen(true)}
                       data-testid="workspace-add-area-btn"
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
                     >
                       <Plus className="h-4 w-4" aria-hidden="true" />
                       Add area
-                    </button>
+                    </Button>
                   )}
                 </div>
 
@@ -699,14 +700,14 @@ export function PrivateSpatialWorkspacePage() {
                     </p>
                     <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                       {isContractor && (
-                        <button
+                        <Button
                           type="button"
+                          variant="primary"
                           onClick={() => setAddAreaModalOpen(true)}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
                         >
                           <Plus className="h-4 w-4" aria-hidden="true" />
                           Add area & blueprint
-                        </button>
+                        </Button>
                       )}
                       <Link
                         to={`/projects/${project.id}`}
@@ -780,14 +781,14 @@ export function PrivateSpatialWorkspacePage() {
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                   {isContractor && (
-                    <button
+                    <Button
                       type="button"
+                      variant="primary"
                       onClick={() => setAddAreaModalOpen(true)}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
                     >
                       <Plus className="h-4 w-4" aria-hidden="true" />
                       Upload & publish blueprint
-                    </button>
+                    </Button>
                   )}
                   <Link
                     to={`/projects/${project.id}`}
@@ -1226,8 +1227,10 @@ export function PrivateSpatialWorkspacePage() {
 
                     <div className="h-5 w-px bg-[#D9DEE2]" aria-hidden="true" />
 
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
+                      size="sm"
                       data-testid="dock-pin-focus-button"
                       disabled={!selectedPin}
                       onClick={() => {
@@ -1235,14 +1238,15 @@ export function PrivateSpatialWorkspacePage() {
                           triggerCamera('pin', undefined, selectedPin);
                         }
                       }}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] px-2.5 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF] disabled:opacity-45"
                     >
                       <Focus className="h-3.5 w-3.5 text-[#D4652F]" aria-hidden="true" />
                       Pin Focus
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                       type="button"
+                      variant={createMode ? 'secondary' : 'primary'}
+                      size="sm"
                       onClick={() => {
                         setCreateMode((v) => !v);
                         setPendingHit(null);
@@ -1252,15 +1256,11 @@ export function PrivateSpatialWorkspacePage() {
                         setLayersPickerOpen(false);
                       }}
                       data-testid="workspace-new-pin-btn"
-                      className={`inline-flex min-h-[36px] min-w-[104px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold transition-colors ${
-                        createMode
-                          ? 'bg-[#1B2A4A] text-white'
-                          : 'bg-[#A64011] text-white hover:bg-[#8C350E]'
-                      }`}
+                      className="min-w-[104px]"
                     >
                       <Crosshair className="h-4 w-4" aria-hidden="true" />
                       {createMode ? 'Cancel Pin' : 'Add Pin'}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -1355,13 +1355,15 @@ export function PrivateSpatialWorkspacePage() {
                         </p>
                       )}
 
-                      <button
+                      <Button
                         type="submit"
+                        variant="primary"
+                        loading={savingPin}
                         disabled={savingPin}
-                        className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E] disabled:opacity-50"
+                        className="w-full"
                       >
                         {savingPin ? 'Saving Pin…' : 'Save Pin on surface'}
-                      </button>
+                      </Button>
                     </form>
                   ) : selectedPin ? (
                     <div className="space-y-4">
@@ -2033,14 +2035,15 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                         </div>
 
                         {hasActiveFilter && (
-                          <button
+                          <Button
                             type="button"
+                            variant="secondary"
+                            size="sm"
                             onClick={clearAllFilters}
-                            className="inline-flex h-10 items-center gap-1 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[13px] font-medium text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]"
                           >
                             <X className="h-3.5 w-3.5" aria-hidden="true" />
                             Reset filters
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -2094,14 +2097,16 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                                     : 'Clear individual toolbar filters above, or click Reset filters to show all Pins on this project.'}
                                 </p>
                                 {hasActiveFilter && (
-                                  <button
+                                  <Button
                                     type="button"
+                                    variant="secondary"
+                                    size="sm"
                                     onClick={clearAllFilters}
-                                    className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[13px] font-semibold text-[#1B2A4A] hover:bg-[#F4F3EF]"
+                                    className="mt-4"
                                   >
                                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                                     Reset filters
-                                  </button>
+                                  </Button>
                                 )}
                               </>
                             )}
@@ -2237,14 +2242,15 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                                 ? 'Select All departments in the left sidebar to remove only the department condition, or reset all filters.'
                                 : 'Adjust toolbar filters above or click Reset filters.'}
                             </div>
-                            <button
+                            <Button
                               type="button"
+                              variant="secondary"
+                              size="sm"
                               onClick={clearAllFilters}
-                              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[12px] font-semibold text-[#1B2A4A] hover:bg-[#F4F3EF]"
                             >
                               <X className="h-3.5 w-3.5" aria-hidden="true" />
                               Reset filters
-                            </button>
+                            </Button>
                           </div>
                         )}
 

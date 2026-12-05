@@ -2,7 +2,12 @@ import type { ProjectRole } from './accountTypes';
 
 export type DemoRole = 'worker' | 'accounting' | 'architect' | 'owner';
 
+export const demoProjectsPath = '/demo/projects';
 export const demoProject = '/demo/projects/paviliun-kerja';
+
+export function getDemoLandingPath(): string {
+  return demoProjectsPath;
+}
 
 export interface DemoAccount {
   role: DemoRole;

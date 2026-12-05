@@ -31,7 +31,7 @@ import {
 import type { PinWorkStatus, SpatialPin } from '../domain/types';
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { ContextualRail } from '../components/ContextualRail';
-import FeaturePanoramaBanner from '../components/FeaturePanoramaBanner';
+import { Button } from '../components/Button';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import { buildPinDepartmentRailGroups } from '../utils/moduleNavConfig';
 
@@ -260,7 +260,7 @@ export function WorkListPage() {
           <h1 className="text-[26px] leading-[32px] font-bold">Project not found</h1>
           <Link
             to={routes.directoryPath}
-            className="mt-5 inline-flex min-h-[44px] items-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+            className="vonta-btn vonta-btn-primary vonta-btn-md mt-5"
           >
             All projects
           </Link>
@@ -274,7 +274,6 @@ export function WorkListPage() {
   return (
     <div className="min-h-dvh flex flex-col bg-[#F4F3EF] text-[#1B2A4A]">
       <ProjectNavbar />
-      <FeaturePanoramaBanner />
 
       <div className="flex flex-1">
         <ContextualRail
@@ -347,7 +346,7 @@ export function WorkListPage() {
 
                 <Link
                   to={routes.workspacePath}
-                  className="inline-flex min-h-[44px] items-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] leading-[20px] font-semibold text-white transition-colors hover:bg-[#8C350E]"
+                  className="vonta-btn vonta-btn-primary vonta-btn-md"
                 >
                   Open 3D workspace
                 </Link>
@@ -496,15 +495,16 @@ export function WorkListPage() {
                 </div>
 
                 {hasActiveFilter && (
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     data-testid="pin-reset-filters"
                     onClick={clearAllFilters}
-                    className="inline-flex h-10 items-center gap-1 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[13px] font-medium text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                     Reset filters
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -577,14 +577,16 @@ export function WorkListPage() {
                             ? 'Select All departments in the left sidebar to remove only the department condition while keeping your other filters, or reset all filters below.'
                             : 'Clear individual toolbar filters above, or click Reset filters to show all Pins in this project.'}
                         </p>
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="sm"
                           onClick={clearAllFilters}
-                          className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[13px] font-semibold text-[#1B2A4A] hover:bg-[#F4F3EF]"
+                          className="mt-4"
                         >
                           <X className="h-3.5 w-3.5" aria-hidden="true" />
                           Reset filters
-                        </button>
+                        </Button>
                       </>
                     ) : (
                       <p className="mt-1.5 text-[14px] leading-[20px] text-[#4F5C67]">
@@ -688,14 +690,14 @@ export function WorkListPage() {
                             <div className="flex flex-wrap items-center gap-2 pl-5 lg:justify-end lg:pl-0">
                               <Link
                                 to={routes.locatePinPath(pin.id)}
-                                className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#D9DEE2] bg-white px-3 py-1.5 text-[13px] leading-[18px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
+                                className="vonta-btn vonta-btn-secondary vonta-btn-sm gap-1.5"
                               >
                                 <MapPin className="h-3.5 w-3.5 text-[#D4652F]" aria-hidden="true" />
                                 Locate in 3D
                               </Link>
                               <Link
                                 to={routes.pinDetailPath(pin.slug)}
-                                className="inline-flex min-h-[38px] items-center whitespace-nowrap rounded-lg bg-[#1B2A4A] px-3.5 py-1.5 text-[13px] leading-[18px] font-medium text-white hover:bg-[#1B2A4A]/90"
+                                className="inline-flex min-h-[36px] items-center whitespace-nowrap rounded-full bg-[#1B2A4A] px-3.5 py-1.5 text-[13px] leading-[18px] font-semibold text-white transition-colors hover:bg-[#1B2A4A]/90"
                               >
                                 Detail
                               </Link>
@@ -725,14 +727,15 @@ export function WorkListPage() {
                         ? 'Select All departments in the left sidebar to remove only the department condition, or reset all filters.'
                         : 'Adjust toolbar filters above or click Reset filters.'}
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
+                      size="sm"
                       onClick={clearAllFilters}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[12px] font-semibold text-[#1B2A4A] hover:bg-[#F4F3EF]"
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                       Reset filters
-                    </button>
+                    </Button>
                   </div>
                 )}
 

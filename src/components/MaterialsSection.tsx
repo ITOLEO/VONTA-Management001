@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
 import type { SpatialPin } from '../domain/types';
+import { Button } from './Button';
 
 interface MaterialsSectionProps {
   pin: SpatialPin;
@@ -52,17 +53,19 @@ export function MaterialsSection({ pin, onAddMaterial, compact = false }: Materi
             Required and issued quantities are tracked separately. Adding a requirement does not issue stock.
           </p>
         </div>
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={() => {
             setFormOpen((v) => !v);
             setError(null);
           }}
-          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#D9DEE2] bg-white px-3 py-1.5 text-[14px] leading-[20px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF]"
+          className="shrink-0"
         >
-          <Plus className="h-4 w-4 text-[#A64011]" aria-hidden="true" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           Add material
-        </button>
+        </Button>
       </div>
 
       {formOpen && (
@@ -133,22 +136,20 @@ export function MaterialsSection({ pin, onAddMaterial, compact = false }: Materi
           )}
 
           <div className="mt-3 flex items-center justify-end gap-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setFormOpen(false);
                 setError(null);
               }}
-              className="min-h-[38px] rounded-lg border border-[#D9DEE2] bg-white px-3 py-1.5 text-[14px] font-medium text-[#4F5C67] hover:bg-[#F4F3EF]"
             >
               Cancel
-            </button>
-            <button
-              type="submit"
-              className="min-h-[38px] rounded-lg bg-[#A64011] px-4 py-1.5 text-[14px] font-medium text-white transition-colors hover:bg-[#8C350E]"
-            >
+            </Button>
+            <Button type="submit" variant="primary" size="sm">
               Save requirement
-            </button>
+            </Button>
           </div>
         </form>
       )}

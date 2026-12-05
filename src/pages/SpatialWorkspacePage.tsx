@@ -48,6 +48,7 @@ import { WorkspaceOutputActions } from '../components/WorkspaceOutputActions';
 import { WorkspaceCompassWidget } from '../components/WorkspaceCompassWidget';
 import { RoomsPicker } from '../components/RoomsPicker';
 import { DepartmentPicker } from '../components/DepartmentPicker';
+import { Button } from '../components/Button';
 import { WorkspaceLayersPicker } from '../components/WorkspaceLayersPicker';
 import { ColorPickerControl } from '../components/ColorPickerControl';
 import { InviteMemberModal } from '../components/InviteMemberModal';
@@ -1036,18 +1037,20 @@ export function SpatialWorkspacePage() {
                               </div>
                             </button>
                             {isOtherArea && (
-                              <button
+                              <Button
                                 type="button"
+                                variant="secondary"
+                                size="sm"
+                                className="mt-2"
                                 onClick={() => {
                                   setActiveAreaId(pin.areaId);
                                   handleSelectPin(pin.id, { focusCamera: true });
                                   setPinDrawerOpen(false);
                                 }}
-                                className="mt-2 inline-flex items-center gap-1 rounded-md border border-[#D4652F]/40 bg-[#FFF3EB] px-2.5 py-1 text-[12px] font-semibold text-[#A64011] hover:bg-[#FFE5D3]"
                               >
                                 <Focus className="h-3.5 w-3.5" aria-hidden="true" />
                                 Locate in 3D
-                              </button>
+                              </Button>
                             )}
                           </div>
                         </li>
@@ -1323,8 +1326,10 @@ export function SpatialWorkspacePage() {
 
                 {/* Pin Focus & Primary Add Pin Action */}
                 <div className="flex flex-wrap items-center justify-center gap-1 border-t border-[#D9DEE2] pt-1.5 lg:border-l lg:border-t-0 lg:pl-1.5 lg:pt-0">
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     data-testid="dock-pin-focus-button"
                     disabled={!selectedPin}
                     onClick={() => {
@@ -1332,21 +1337,18 @@ export function SpatialWorkspacePage() {
                         issueCameraCommand({ kind: 'pin', pin: selectedPin });
                       }
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg border border-[#D9DEE2] px-2 text-[13px] leading-[18px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF] disabled:opacity-45 md:min-h-[36px]"
                   >
                     <Focus className="h-3.5 w-3.5 text-[#D4652F]" aria-hidden="true" />
                     Pin Focus
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
+                    variant={createMode ? 'secondary' : 'primary'}
+                    size="sm"
                     onClick={handleStartCreateMode}
                     data-testid="dock-add-pin-button"
-                    className={`inline-flex min-h-[44px] min-w-[112px] items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[13px] leading-[18px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] md:min-h-[36px] ${
-                      createMode
-                        ? 'border border-[#A64011] bg-[#A64011]/10 text-[#A64011]'
-                        : 'bg-[#A64011] text-white hover:bg-[#8C350E]'
-                    }`}
+                    className="min-w-[112px]"
                   >
                     {createMode ? (
                       <>
@@ -1359,7 +1361,7 @@ export function SpatialWorkspacePage() {
                         <span>{addPinActionLabel}</span>
                       </>
                     )}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -1589,19 +1591,19 @@ export function SpatialWorkspacePage() {
                       )}
 
                       <div className="flex items-center justify-end gap-2 pt-2">
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
                           onClick={handleStartCreateMode}
-                          className="min-h-[44px] rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] leading-[20px] font-medium text-[#4F5C67] hover:bg-[#F4F3EF]"
                         >
                           Cancel
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="submit"
-                          className="min-h-[44px] rounded-lg bg-[#A64011] px-4 py-2 text-[14px] leading-[20px] font-semibold text-white hover:bg-[#8C350E]"
+                          variant="primary"
                         >
                           Save demo Pin
-                        </button>
+                        </Button>
                       </div>
                     </form>
                   )}
@@ -1643,14 +1645,14 @@ export function SpatialWorkspacePage() {
                     >
                       Open Pin Detail
                     </Link>
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
                       onClick={() => issueCameraCommand({ kind: 'pin', pin: selectedPin })}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#D9DEE2] bg-white px-3.5 py-2 text-[14px] leading-[20px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                     >
                       <Focus className="h-4 w-4 text-[#D4652F]" aria-hidden="true" />
                       Focus
-                    </button>
+                    </Button>
                   </div>
 
                   {/* Location, Assignment & Anchor Coordinates (kept inside Inspector) */}

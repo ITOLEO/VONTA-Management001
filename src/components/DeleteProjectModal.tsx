@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { validateDeleteProjectPhrase } from '../domain/accountTypes';
+import { Button } from './Button';
 
 export interface DeleteProjectImpactCounts {
   areaCount?: number;
@@ -213,22 +214,22 @@ export function DeleteProjectModal({
           )}
 
           <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               disabled={busy}
               onClick={onCancel}
-              className="inline-flex min-h-[44px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] leading-[20px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF] disabled:opacity-50"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              disabled={busy || !phraseCheck.valid}
+              variant="danger"
+              loading={busy}
+              disabled={!phraseCheck.valid}
               data-testid="confirm-delete-project-btn"
-              className="inline-flex min-h-[44px] items-center rounded-lg bg-[#B42318] px-4 py-2 text-[14px] leading-[20px] font-semibold text-white hover:bg-[#912018] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {busy ? 'Deleting…' : 'Delete project'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

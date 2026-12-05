@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { formatRoleLabel, type AuthorizedProject, type ProjectRole } from '../domain/accountTypes';
 import { canInviteToProject } from '../domain/teamInvitations';
+import { Button } from './Button';
 
 interface TeamRow {
   id: string;
@@ -79,7 +80,9 @@ export function LiveTeamDirectory({ project }: { project: AuthorizedProject }) {
                 )}
               </select>
             </label>
-            <button className="vt-btn solid">Issue invitation</button>
+            <Button type="submit" variant="primary" loading={pending}>
+              {pending ? 'Issuing…' : 'Issue invitation'}
+            </Button>
           </fieldset>
         </form>
       )}

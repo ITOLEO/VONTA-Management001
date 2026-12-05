@@ -11,6 +11,7 @@ import {
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { ContextualRail } from '../components/ContextualRail';
 import { VontaWordmark } from '../components/VontaWordmark';
+import { Button } from '../components/Button';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import {
   ACCOUNTING_VIEWS,
@@ -224,13 +225,14 @@ export function ModuleUnavailablePage({ moduleKey }: { moduleKey: string }) {
                         aria-label="New department name"
                         className="h-8 rounded-lg border border-[#D9DEE2] bg-[#FAF9F6] px-2.5 text-[12px] text-[#1B2A4A]"
                       />
-                      <button
+                      <Button
                         type="submit"
-                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#1B2A4A] px-3 text-[12px] font-semibold text-white hover:bg-[#1B2A4A]/90"
+                        variant="primary"
+                        size="sm"
                       >
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         Add
-                      </button>
+                      </Button>
                     </form>
                   )}
                 </div>
@@ -351,12 +353,13 @@ export function ModuleUnavailablePage({ moduleKey }: { moduleKey: string }) {
                       className="mt-1 h-9 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[13px] font-normal"
                     />
                   </label>
-                  <button
+                  <Button
                     type="submit"
-                    className="inline-flex h-10 items-center rounded-lg bg-[#1B2A4A] px-4 text-[13px] font-semibold text-white hover:bg-[#1B2A4A]/90"
+                    variant="primary"
+                    size="sm"
                   >
                     Save allocation
-                  </button>
+                  </Button>
                 </form>
 
                 <form
@@ -429,12 +432,12 @@ export function ModuleUnavailablePage({ moduleKey }: { moduleKey: string }) {
                       className="mt-1 h-9 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[13px] font-normal"
                     />
                   </label>
-                  <button
+                  <Button
                     type="submit"
-                    className="inline-flex h-10 items-center rounded-lg bg-[#A64011] px-4 text-[13px] font-semibold text-white hover:bg-[#8C350E]"
+                    variant="primary"
                   >
                     Post to ledger
-                  </button>
+                  </Button>
                 </form>
               </div>
             </div>

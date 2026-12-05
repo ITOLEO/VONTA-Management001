@@ -12,7 +12,6 @@ import {
   MoreVertical,
   Plus,
   RefreshCw,
-  Search,
   Settings,
   Trash2,
   Users,
@@ -27,8 +26,13 @@ import {
   formatRoleLabel,
   type AuthorizedProject,
 } from '../domain/accountTypes';
+import { ActionButton } from '../components/ActionButton';
+import { Button } from '../components/Button';
+import { DropdownMenu } from '../components/DropdownMenu';
 import { PrivateNavbar } from '../components/PrivateNavbar';
 import { DeleteProjectModal } from '../components/DeleteProjectModal';
+import { SearchField } from '../components/SearchField';
+import { formatProjectStatusBadgeLabel } from '../utils/userMenuMotion';
 
 type ViewMode = 'grid' | 'list';
 type StatusFilter = 'all' | 'active' | 'draft';
@@ -147,68 +151,73 @@ export function PrivateProjectsPage() {
         <main ref={menuContainerRef} className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-[1280px]">
             <div>
-              <h1 className="vonta-page-title text-[#1B2A4A]">
-                Projects
-              </h1>
+              <div>
+                <p className="vonta-eyebrow">Active workspace</p>
+                <h1 className="vonta-page-title mt-1.5 text-[#1B2A4A]">
+                  Projects
+                </h1>
+              </div>
             </div>
 
             {/* Full-Width Toolbar (same layout for populated & empty states, Layout System Fig 4 & 6) */}
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#D9DEE2] pb-5">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-                <div className="relative min-w-[240px] flex-1 sm:max-w-[340px]">
-                  <label htmlFor="private-project-search" className="sr-only">
-                    Search projects
-                  </label>
-                  <Search
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4F5C67]"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="private-project-search"
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search projects, contractors, roles…"
-                    className="h-10 w-full rounded-lg border border-[#D9DEE2] bg-white pl-9 pr-9 text-[14px] text-[#1B2A4A] placeholder:text-[#4F5C67]/75 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE]"
-                  />
-                  {query && (
-                    <button
-                      type="button"
-                      onClick={() => setQuery('')}
-                      aria-label="Clear search query"
-                      className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-[#4F5C67] hover:bg-[#F4F3EF]"
-                    >
-                      <X className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
+                <SearchField
+                  id="private-project-search"
+                  label="Search projects"
+                  hideLabel
+                  value={query}
+                  onValueChange={setQuery}
+                  placeholder="Search projects, contractors, roles…"
+                  containerClassName="min-w-[240px] flex-1 sm:max-w-[340px]"
+                />
 
-                <label htmlFor="private-status-filter" className="sr-only">
-                  Filter by status
-                </label>
-                <select
-                  id="private-status-filter"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-                  className="h-10 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[14px] text-[#1B2A4A] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE]"
-                >
-                  <option value="all">Status: All</option>
-                  <option value="active">Status: Ready / Active</option>
-                  <option value="draft">Status: Draft</option>
-                </select>
+                <DropdownMenu
+                  ariaLabel="Filter by status"
+                  testId="private-status-filter"
+                  label={
+                    statusFilter === 'active'
+                      ? 'Status: Ready / Active'
+                      : statusFilter === 'draft'
+                        ? 'Status: Draft'
+                        : 'Status: All'
+                  }
+                  items={[
+                    {
+                      label: 'Status: All',
+                      active: statusFilter === 'all',
+                      onSelect: () => setStatusFilter('all'),
+                    },
+                    {
+                      label: 'Status: Ready / Active',
+                      active: statusFilter === 'active',
+                      onSelect: () => setStatusFilter('active'),
+                    },
+                    {
+                      label: 'Status: Draft',
+                      active: statusFilter === 'draft',
+                      onSelect: () => setStatusFilter('draft'),
+                    },
+                  ]}
+                />
 
-                <label htmlFor="private-sort-mode" className="sr-only">
-                  Sort projects
-                </label>
-                <select
-                  id="private-sort-mode"
-                  value={sortMode}
-                  onChange={(e) => setSortMode(e.target.value as SortMode)}
-                  className="h-10 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[14px] text-[#1B2A4A] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE]"
-                >
-                  <option value="name-asc">Sort: Name (A–Z)</option>
-                  <option value="name-desc">Sort: Name (Z–A)</option>
-                </select>
+                <DropdownMenu
+                  ariaLabel="Sort projects"
+                  testId="private-sort-mode"
+                  label={sortMode === 'name-desc' ? 'Sort: Name (Z–A)' : 'Sort: Name (A–Z)'}
+                  items={[
+                    {
+                      label: 'Sort: Name (A–Z)',
+                      active: sortMode === 'name-asc',
+                      onSelect: () => setSortMode('name-asc'),
+                    },
+                    {
+                      label: 'Sort: Name (Z–A)',
+                      active: sortMode === 'name-desc',
+                      onSelect: () => setSortMode('name-desc'),
+                    },
+                  ]}
+                />
               </div>
 
               <div className="flex shrink-0 items-center gap-2.5">
@@ -250,7 +259,7 @@ export function PrivateProjectsPage() {
                 <Link
                   to="/projects/new"
                   data-testid="create-new-project-btn"
-                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#A64011] px-4 py-2 text-[14px] leading-[20px] font-semibold text-white transition-colors hover:bg-[#8C350E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
+                  className="vonta-btn vonta-btn-primary vonta-btn-md shrink-0 gap-1.5"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Create new project
@@ -360,7 +369,14 @@ export function PrivateProjectsPage() {
                         <span className="font-semibold text-[#1B2A4A]">{inv.projectName}</span>
                         <span className="text-[#4F5C67]"> · Role: {formatRoleLabel(inv.role)}</span>
                       </div>
-                      <button className="vt-btn quiet" onClick={()=>void acceptInvite(inv.id)}>Accept invitation</button>
+                      <ActionButton
+                        variant="secondary"
+                        size="sm"
+                        label="Accept invitation"
+                        pendingLabel="Accepting…"
+                        successLabel="Accepted"
+                        onAction={() => acceptInvite(inv.id)}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -377,14 +393,14 @@ export function PrivateProjectsPage() {
                   <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{directoryError.message}</span>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  variant="danger"
+                  size="sm"
                   onClick={() => void refreshDirectory()}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#B42318]/30 bg-white px-3.5 text-[13px] font-semibold text-[#B42318] hover:bg-[#FEF3F2]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   Retry
-                </button>
+                </Button>
               </div>
             )}
 
@@ -408,7 +424,7 @@ export function PrivateProjectsPage() {
                 </p>
                 <Link
                   to="/projects/new"
-                  className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+                  className="vonta-btn vonta-btn-primary vonta-btn-md mt-5 gap-2"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Create new project
@@ -422,16 +438,16 @@ export function PrivateProjectsPage() {
                 <p className="mt-1.5 text-[15px] leading-[22px] text-[#4F5C67]">
                   No authorized projects matched the current search or filter.
                 </p>
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  className="mt-4"
                   onClick={() => {
                     setQuery('');
                     setStatusFilter('all');
                   }}
-                  className="mt-4 inline-flex min-h-[40px] items-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
                 >
                   Clear filters
-                </button>
+                </Button>
               </section>
             ) : viewMode === 'grid' ? (
               <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -452,14 +468,14 @@ export function PrivateProjectsPage() {
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2 text-[13px] leading-[18px]">
-                            <span className="font-semibold text-[#1B2A4A]">
+                            <span className="font-semibold tracking-[-0.01em] text-[#1B2A4A]">
                               {formatRoleLabel(proj.membership.role, proj.membership)}
                             </span>
                             <span aria-hidden="true" className="text-[#D9DEE2]">
                               ·
                             </span>
                             <span
-                              className={`rounded px-2 py-0.5 text-[12px] font-medium ${
+                              className={`rounded-md px-2.5 py-0.5 text-[12px] font-semibold tracking-[-0.01em] ${
                                 proj.status === 'ready' || proj.status === 'active'
                                   ? 'bg-[#DCFCE7] text-[#166534]'
                                   : proj.status === 'draft'
@@ -467,7 +483,9 @@ export function PrivateProjectsPage() {
                                     : 'bg-[#F4F3EF] text-[#1B2A4A]'
                               }`}
                             >
-                              {formatProjectSetupStatusLabel(proj.status)}
+                              {formatProjectStatusBadgeLabel(
+                                formatProjectSetupStatusLabel(proj.status)
+                              )}
                             </span>
                           </div>
 
@@ -523,7 +541,7 @@ export function PrivateProjectsPage() {
 
                         <Link
                           to={overviewPath}
-                          className="mt-2 block text-[18px] leading-[24px] font-bold text-[#1B2A4A] hover:text-[#A64011]"
+                          className="font-display mt-2 block text-[19px] leading-[24px] font-semibold tracking-[-0.025em] text-[#1B2A4A] transition-colors hover:text-[#A64011]"
                         >
                           {proj.name}
                         </Link>
@@ -555,7 +573,7 @@ export function PrivateProjectsPage() {
                         <Link
                           to={overviewPath}
                           data-testid={`open-project-${proj.id}`}
-                          className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] leading-[20px] font-semibold text-white transition-colors hover:bg-[#8C350E]"
+                          className="vonta-btn vonta-btn-primary vonta-btn-md w-full gap-1.5"
                         >
                           Open project
                           <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -585,18 +603,20 @@ export function PrivateProjectsPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <Link
                               to={overviewPath}
-                              className="text-[16px] leading-[22px] font-bold text-[#1B2A4A] hover:text-[#A64011]"
+                              className="font-display text-[17px] leading-[22px] font-semibold tracking-[-0.025em] text-[#1B2A4A] transition-colors hover:text-[#A64011]"
                             >
                               {proj.name}
                             </Link>
                             <span
-                              className={`rounded px-2 py-0.5 text-[12px] font-medium ${
+                              className={`rounded-md px-2.5 py-0.5 text-[12px] font-semibold tracking-[-0.01em] ${
                                 proj.status === 'ready' || proj.status === 'active'
                                   ? 'bg-[#DCFCE7] text-[#166534]'
                                   : 'bg-[#FFF3EB] text-[#A64011]'
                               }`}
                             >
-                              {formatProjectSetupStatusLabel(proj.status)}
+                              {formatProjectStatusBadgeLabel(
+                                formatProjectSetupStatusLabel(proj.status)
+                              )}
                             </span>
                           </div>
                           <div className="mt-1 text-[13px] leading-[18px] text-[#4F5C67]">
@@ -610,7 +630,7 @@ export function PrivateProjectsPage() {
                           <Link
                             to={overviewPath}
                             data-testid={`open-project-${proj.id}`}
-                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+                            className="vonta-btn vonta-btn-primary vonta-btn-md gap-1.5"
                           >
                             Open project
                             <ArrowRight className="h-4 w-4" aria-hidden="true" />

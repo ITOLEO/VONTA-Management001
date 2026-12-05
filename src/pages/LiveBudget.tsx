@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from '../context/AuthContext';
 import { BudgetDashboardSection } from '../components/BudgetDashboardSection';
+import { Button } from '../components/Button';
 import type { AuthorizedProject } from '../domain/accountTypes';
 import { isProjectLead } from '../domain/accountTypes';
 import type { ProjectDepartment } from '../domain/departmentCatalog';
@@ -184,14 +185,17 @@ export function LiveBudget({
       {!current ? (
         <p className="vt-note">
           {message ? (
-            <button
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setMessage('');
                 setRevision((n) => n + 1);
               }}
             >
               Reload ledger
-            </button>
+            </Button>
           ) : (
             'Loading project ledger…'
           )}
@@ -237,7 +241,9 @@ export function LiveBudget({
                   Description
                   <input name="note" maxLength={240} required />
                 </label>
-                <button className="vt-btn solid">{pending ? 'Posting…' : 'Post entry'}</button>
+                <Button type="submit" variant="primary" loading={pending}>
+                  {pending ? 'Posting…' : 'Post entry'}
+                </Button>
               </fieldset>
             </form>
           )}

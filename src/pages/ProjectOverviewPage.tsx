@@ -72,7 +72,7 @@ export function ProjectOverviewPage() {
           </p>
           <Link
             to={routes.directoryPath}
-            className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+            className="vonta-btn vonta-btn-primary vonta-btn-md mt-6 gap-2"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             All projects
@@ -196,7 +196,7 @@ export function ProjectOverviewPage() {
                     <Link
                       to={routes.workspacePath}
                       data-testid="open-workspace-cta"
-                      className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[#A64011] px-4 py-2 text-[14px] leading-[20px] font-semibold text-white transition-colors hover:bg-[#8C350E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
+                      className="vonta-btn vonta-btn-primary vonta-btn-md shrink-0 gap-2"
                     >
                       <Box className="h-4 w-4" aria-hidden="true" />
                       Open workspace

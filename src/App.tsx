@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { IntegrationsPage } from './pages/IntegrationsPage';
 import {
-  DemoDashboard,
   DemoAccessPage,
   DeveloperDashboard,
   SampleSession,
@@ -176,7 +175,7 @@ export default function App() {
                     path="projects/:project/integrations"
                     element={<IntegrationsPage mode="sample" />}
                   />
-                  <Route path="dashboard" element={<DemoDashboard />} />
+                  <Route path="dashboard" element={<Navigate to="/demo/projects" replace />} />
                   <Route path="projects" element={<MyProjectsPage />} />
                   <Route path="projects/:project" element={<ProjectOverviewPage />} />
                   <Route

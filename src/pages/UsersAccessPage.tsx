@@ -6,6 +6,7 @@ import { ProjectNavbar } from '../components/ProjectNavbar';
 import { PrivateNavbar } from '../components/PrivateNavbar';
 import { ContextualRail } from '../components/ContextualRail';
 import { InviteMemberModal } from '../components/InviteMemberModal';
+import { Button } from '../components/Button';
 import { useDemo } from '../context/DemoContext';
 import { useDemoAddendum } from '../context/DemoAddendumContext';
 import { usePrivateProjects } from '../context/PrivateProjectsContext';
@@ -130,15 +131,15 @@ export const DemoUsersAccessPage: React.FC = () => {
               </div>
 
               {canInvite && (
-                <button
+                <Button
                   type="button"
+                  variant="primary"
                   data-testid="team-invite-member-btn"
                   onClick={() => setInviteOpen(true)}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
                 >
                   <UserPlus className="h-4 w-4" aria-hidden="true" />
                   Invite member
-                </button>
+                </Button>
               )}
             </div>
 

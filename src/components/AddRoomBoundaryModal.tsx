@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, DoorOpen, RotateCcw, X } from 'lucide-react'
 import { ApiClientError, privateApi } from '../data/privateApi';
 import type { AuthorizedProject, BuiltAreaModelSpec } from '../domain/accountTypes';
 import { computePolygonAreaSqm, validateClosedRoomBoundary } from '../domain/blueprintGeometry';
+import { Button } from './Button';
 
 interface AddRoomBoundaryModalProps {
   open: boolean;
@@ -128,14 +129,14 @@ export function AddRoomBoundaryModal({
                 Calibrated floor plan ({widthMm.toLocaleString('en-US')} ×{' '}
                 {depthMm.toLocaleString('en-US')} mm)
               </span>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setPointsMm([])}
-                className="inline-flex items-center gap-1 font-medium text-[#1B2A4A] hover:underline"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Reset points ({pointsMm.length})
-              </button>
+              </Button>
             </div>
 
             <svg
@@ -213,22 +214,22 @@ export function AddRoomBoundaryModal({
           )}
 
           <div className="flex items-center justify-end gap-2.5 border-t border-[#D9DEE2] pt-4">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               disabled={saving}
               onClick={onClose}
-              className="inline-flex min-h-[44px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              disabled={saving || !validation.valid}
+              variant="primary"
+              loading={saving}
+              disabled={!validation.valid}
               data-testid="save-verified-room-btn"
-              className="inline-flex min-h-[44px] items-center rounded-lg bg-[#A64011] px-4 text-[14px] font-semibold text-white hover:bg-[#8C350E] disabled:opacity-45"
             >
               {saving ? 'Saving…' : 'Save verified room'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

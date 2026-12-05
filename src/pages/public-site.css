@@ -499,7 +499,7 @@ html[data-theme='dark'] .vt-panorama img {
 .vt-intro {
   background: var(--bg);
   text-align: center;
-  padding: clamp(56px, 6vw, 96px) 24px clamp(44px, 5vw, 72px);
+  padding: clamp(56px, 6vw, 96px) 24px clamp(18px, 2.2vw, 32px);
 }
 @media (min-width: 768px) {
   .vt-hero-stage:not(.vt-hero-stage-reduced) + .vt-intro {
@@ -1081,6 +1081,9 @@ html[data-theme='dark'] .vt-faq-card.is-focused {
   width: 100%;
   background: var(--bg);
   padding: clamp(22px, 2.8vw, 38px) clamp(20px, 5.2vw, 96px) clamp(14px, 1.8vw, 24px);
+}
+.vt-roles-rule-wrap {
+  padding: clamp(10px, 1.4vw, 20px) clamp(20px, 5.2vw, 96px) clamp(8px, 1vw, 14px);
 }
 .vt-section-rule {
   width: 100%;
@@ -2319,18 +2322,31 @@ html[data-theme='dark'] .vt-footer-panorama-img {
 .vt-hero-showcase-frame {
   position: relative;
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: 20px 20px 0 0;
   border: 1px solid var(--line);
+  border-bottom: none;
   background: var(--surface);
-  box-shadow:
-    0 24px 64px -18px rgba(27, 42, 74, 0.14),
-    0 2px 10px rgba(27, 42, 74, 0.04);
+  box-shadow: 0 12px 36px -22px rgba(27, 42, 74, 0.1);
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 64%,
+    rgba(0, 0, 0, 0.72) 79%,
+    rgba(0, 0, 0, 0.22) 91%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 64%,
+    rgba(0, 0, 0, 0.72) 79%,
+    rgba(0, 0, 0, 0.22) 91%,
+    transparent 100%
+  );
 }
 html[data-theme='dark'] .vt-hero-showcase-frame {
   border-color: rgba(148, 163, 184, 0.2);
-  box-shadow:
-    0 28px 72px -18px rgba(0, 0, 0, 0.68),
-    0 2px 12px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 14px 40px -22px rgba(0, 0, 0, 0.48);
 }
 .vt-hero-showcase-chrome {
   display: grid;
@@ -2955,21 +2971,25 @@ html[data-theme='dark'] .vt-hero-showcase-module-overlay {
 .vt-hero-showcase-fade {
   position: absolute;
   inset: auto 0 0 0;
-  height: 92px;
+  height: 156px;
   pointer-events: none;
   z-index: 6;
   background: linear-gradient(
     to bottom,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.78) 64%,
+    transparent 0%,
+    color-mix(in srgb, var(--bg) 24%, transparent) 30%,
+    color-mix(in srgb, var(--bg) 68%, transparent) 64%,
+    var(--bg) 96%,
     var(--bg) 100%
   );
 }
 html[data-theme='dark'] .vt-hero-showcase-fade {
   background: linear-gradient(
     to bottom,
-    rgba(14, 19, 27, 0) 0%,
-    rgba(14, 19, 27, 0.8) 64%,
+    transparent 0%,
+    color-mix(in srgb, var(--bg) 28%, transparent) 30%,
+    color-mix(in srgb, var(--bg) 72%, transparent) 64%,
+    var(--bg) 96%,
     var(--bg) 100%
   );
 }

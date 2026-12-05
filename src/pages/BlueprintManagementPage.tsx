@@ -28,10 +28,10 @@ import {
   type BlueprintSheetRecord,
 } from '../domain/blueprintRegister';
 import { buildLiveBlueprintSheets } from '../domain/liveBlueprintAdapter';
+import { Button } from '../components/Button';
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { PrivateNavbar } from '../components/PrivateNavbar';
 import { ContextualRail } from '../components/ContextualRail';
-import FeaturePanoramaBanner from '../components/FeaturePanoramaBanner';
 import { OverviewBlueprintRailSlot } from '../components/OverviewBlueprintRailSlot';
 import { OrbitableModelPreview } from '../components/OrbitableModelPreview';
 import { getProjectRoutes } from '../utils/projectRoutes';
@@ -248,10 +248,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
   return (
     <div className="min-h-dvh flex flex-col bg-[#F4F3EF] text-[#1B2A4A]">
       {mode === 'demo' ? (
-        <>
-          <ProjectNavbar />
-          <FeaturePanoramaBanner />
-        </>
+        <ProjectNavbar />
       ) : (
         <PrivateNavbar
           inProjectContext
@@ -297,24 +294,23 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                   {mode === 'live' ? (
                     <Link
                       to="/projects/new"
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+                      className="vonta-btn vonta-btn-primary vonta-btn-md gap-2"
                     >
                       <Upload className="h-4 w-4" aria-hidden="true" />
                       Add calibrated drawing
                     </Link>
                   ) : (
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
                       data-testid="toggle-upload-blueprint-btn"
                       onClick={() => {
                         setShowUploadForm((prev) => !prev);
                         setUploadError(null);
                       }}
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
                     >
                       <Plus className="h-4 w-4" aria-hidden="true" />
                       Add drawing
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
@@ -542,20 +538,21 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                 </div>
 
                 <div className="mt-4 flex items-center justify-end gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => setShowUploadForm(false)}
-                    className="rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
+                    variant="primary"
+                    size="sm"
                     data-testid="blueprint-upload-submit"
-                    className="rounded-lg bg-[#A64011] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#8C350E]"
                   >
                     Accept upload
-                  </button>
+                  </Button>
                 </div>
               </form>
             )}
@@ -682,13 +679,13 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             to={routes.blueprintDetailPath(sheet.id)}
-                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#D9DEE2] bg-white px-3 py-1 text-[12px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
+                            className="vonta-btn vonta-btn-secondary vonta-btn-sm gap-1"
                           >
                             View drawing details
                           </Link>
                           <Link
                             to={routes.workspacePath}
-                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-[#1B2A4A] px-3 py-1 text-[12px] font-semibold text-white hover:bg-[#1B2A4A]/90"
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#1B2A4A] px-3.5 py-1 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#1B2A4A]/90"
                           >
                             <Box className="h-3.5 w-3.5" aria-hidden="true" />
                             Open this area in 3D
@@ -776,14 +773,15 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                                 {sheet.modelPreviewReason}
                               </p>
                               {canManage && mode === 'demo' && (
-                                <button
-                                  type="button"
+                                <Button
+                                  variant="primary"
+                                  size="sm"
+                                  className="mt-3"
                                   onClick={() => demo.publishBlueprintSheetDraft(sheet.id)}
-                                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#A64011] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#8C350E]"
                                 >
                                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                                   Verify &amp; publish preview (Demo)
-                                </button>
+                                </Button>
                               )}
                             </div>
                           ) : sheet.modelPreviewState === 'failed' ? (
@@ -799,14 +797,15 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                                 {sheet.modelPreviewReason}
                               </p>
                               {canManage && mode === 'demo' && (
-                                <button
-                                  type="button"
+                                <Button
+                                  variant="danger"
+                                  size="sm"
+                                  className="mt-3"
                                   onClick={() => demo.retryBlueprintSheet(sheet.id)}
-                                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#B42318]/40 bg-white px-3 py-1.5 text-[12px] font-semibold text-[#991B1B] hover:bg-[#FEE2E2]"
                                 >
                                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                                   Retry extraction
-                                </button>
+                                </Button>
                               )}
                             </div>
                           ) : (
@@ -860,13 +859,12 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
 
                 {filteredSheets.length > visibleCount && (
                   <div className="flex justify-center pt-2">
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
                       onClick={() => setVisibleCount((c) => c + 15)}
-                      className="rounded-lg border border-[#D9DEE2] bg-white px-5 py-2 text-[13px] font-semibold text-[#1B2A4A] hover:bg-[#F4F3EF]"
                     >
                       Load more drawings ({filteredSheets.length - visibleCount} remaining)
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>

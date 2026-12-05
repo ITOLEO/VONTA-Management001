@@ -1,18 +1,29 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
-  AlertCircle,
   ArrowRight,
   LayoutGrid,
   List,
   Plus,
-  Search,
   Users,
   X,
 } from 'lucide-react';
 import { useDemo } from '../context/DemoContext';
+import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
+import { DropdownMenu } from '../components/DropdownMenu';
 import { ProjectNavbar } from '../components/ProjectNavbar';
+import { SearchField } from '../components/SearchField';
+import {
+  ALERT_AUTO_DISMISS_MS,
+  createStackedAlert,
+  pushStackedAlert,
+  removeStackedAlert,
+  type StackedAlertItem,
+} from '../utils/alertStack';
 import { getProjectRoutes } from '../utils/projectRoutes';
+import { formatProjectStatusBadgeLabel, motionTokens } from '../utils/userMenuMotion';
 
 type ViewMode = 'grid' | 'list';
 type StatusFilter = 'all' | 'active';
@@ -23,12 +34,49 @@ export function MyProjectsPage() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const reduced = Boolean(useReducedMotion());
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('name-asc');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
-  const [showCreateNotice, setShowCreateNotice] = useState(false);
+  const [alertStack, setAlertStack] = useState<StackedAlertItem[]>([]);
   const [userMgmtChooserOpen, setUserMgmtChooserOpen] = useState(false);
+  const alertCounterRef = useRef(0);
+  const alertTimersRef = useRef<Map<string, number>>(new Map());
+
+  const dismissAlert = useCallback((id: string) => {
+    const timer = alertTimersRef.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      alertTimersRef.current.delete(id);
+    }
+    setAlertStack((prev) => removeStackedAlert(prev, id));
+  }, []);
+
+  const triggerCreateProjectAlert = useCallback(() => {
+    alertCounterRef.current += 1;
+    const id = `create-project-notice-${alertCounterRef.current}-${Date.now()}`;
+    const nextAlert = createStackedAlert(
+      id,
+      'warning',
+      'Contractor sign-in required',
+      'Creating new projects requires a signed-in Contractor account. Open Paviliun Kerja below to review the synthetic A-03 workspace.'
+    );
+    setAlertStack((prev) => pushStackedAlert(prev, nextAlert));
+    const timerId = window.setTimeout(() => {
+      alertTimersRef.current.delete(id);
+      setAlertStack((prev) => removeStackedAlert(prev, id));
+    }, ALERT_AUTO_DISMISS_MS);
+    alertTimersRef.current.set(id, timerId);
+  }, []);
+
+  useEffect(() => {
+    const timers = alertTimersRef.current;
+    return () => {
+      timers.forEach((timerId) => window.clearTimeout(timerId));
+      timers.clear();
+    };
+  }, []);
 
   const projects = useMemo(() => [state.project], [state.project]);
 
@@ -61,16 +109,66 @@ export function MyProjectsPage() {
     <div className="min-h-dvh flex flex-col bg-[#F4F3EF] text-[#1B2A4A]">
       <ProjectNavbar inProjectContext={false} sectionLabel="Projects" hasContextualRail={false} />
 
+      {/* Top-mounted stacked Alert notifications */}
+      <div
+        className="vonta-alert-stack"
+        data-testid="create-project-alert-stack"
+        aria-live="polite"
+      >
+        <AnimatePresence initial={false}>
+          {alertStack.map((item) => (
+            <motion.div
+              key={item.id}
+              layout={!reduced}
+              className="vonta-alert-stack-item"
+              data-testid="create-project-alert-item"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: -18, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={
+                reduced
+                  ? { opacity: 0, transition: { duration: 0.08 } }
+                  : {
+                      opacity: 0,
+                      y: -12,
+                      scale: 0.98,
+                      transition: {
+                        duration: motionTokens.duration.fast,
+                        ease: [...motionTokens.ease.standard],
+                      },
+                    }
+              }
+              transition={
+                reduced
+                  ? { duration: 0.1 }
+                  : {
+                      duration: motionTokens.duration.standard,
+                      ease: [...motionTokens.ease.enter],
+                    }
+              }
+            >
+              <Alert
+                open
+                tone={item.tone}
+                title={item.title}
+                onDismiss={() => dismissAlert(item.id)}
+              >
+                {item.description}
+              </Alert>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
       <div className="flex min-h-[calc(100dvh-60px)] flex-1">
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-[1280px]">
             {/* Directory Title */}
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-[13px] leading-[18px] font-medium text-[#4F5C67]">
-                  Sample workspace · Isolated local session
+                <p className="vonta-eyebrow select-none" aria-hidden="true">
+                  &nbsp;
                 </p>
-                <h1 className="vonta-page-title mt-0.5 text-[#1B2A4A]">
+                <h1 className="vonta-page-title mt-1.5 text-[#1B2A4A]">
                   Projects
                 </h1>
               </div>
@@ -80,59 +178,51 @@ export function MyProjectsPage() {
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#D9DEE2] pb-5">
               {/* Left: Search, Status Filter, Sort */}
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-                <div className="relative min-w-[240px] flex-1 sm:max-w-[340px]">
-                  <label htmlFor="project-search" className="sr-only">
-                    Search projects
-                  </label>
-                  <Search
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4F5C67]"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="project-search"
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search projects or sheets…"
-                    className="h-10 w-full rounded-lg border border-[#D9DEE2] bg-white pl-9 pr-9 text-[14px] text-[#1B2A4A] placeholder:text-[#4F5C67]/75 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE]"
-                  />
-                  {query && (
-                    <button
-                      type="button"
-                      onClick={() => setQuery('')}
-                      aria-label="Clear search query"
-                      className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]"
-                    >
-                      <X className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
+                <SearchField
+                  id="project-search"
+                  label="Search projects"
+                  hideLabel
+                  value={query}
+                  onValueChange={setQuery}
+                  placeholder="Search projects or sheets…"
+                  containerClassName="min-w-[240px] flex-1 sm:max-w-[340px]"
+                />
 
-                <label htmlFor="demo-status-filter" className="sr-only">
-                  Filter by status
-                </label>
-                <select
-                  id="demo-status-filter"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-                  className="h-10 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[14px] text-[#1B2A4A] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE]"
-                >
-                  <option value="all">Status: All</option>
-                  <option value="active">Status: Active</option>
-                </select>
+                <DropdownMenu
+                  ariaLabel="Filter by status"
+                  testId="demo-status-filter"
+                  label={statusFilter === 'active' ? 'Status: Active' : 'Status: All'}
+                  items={[
+                    {
+                      label: 'Status: All',
+                      active: statusFilter === 'all',
+                      onSelect: () => setStatusFilter('all'),
+                    },
+                    {
+                      label: 'Status: Active',
+                      active: statusFilter === 'active',
+                      onSelect: () => setStatusFilter('active'),
+                    },
+                  ]}
+                />
 
-                <label htmlFor="demo-sort-mode" className="sr-only">
-                  Sort projects
-                </label>
-                <select
-                  id="demo-sort-mode"
-                  value={sortMode}
-                  onChange={(e) => setSortMode(e.target.value as SortMode)}
-                  className="h-10 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[14px] text-[#1B2A4A] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE]"
-                >
-                  <option value="name-asc">Sort: Name (A–Z)</option>
-                  <option value="name-desc">Sort: Name (Z–A)</option>
-                </select>
+                <DropdownMenu
+                  ariaLabel="Sort projects"
+                  testId="demo-sort-mode"
+                  label={sortMode === 'name-desc' ? 'Sort: Name (Z–A)' : 'Sort: Name (A–Z)'}
+                  items={[
+                    {
+                      label: 'Sort: Name (A–Z)',
+                      active: sortMode === 'name-asc',
+                      onSelect: () => setSortMode('name-asc'),
+                    },
+                    {
+                      label: 'Sort: Name (Z–A)',
+                      active: sortMode === 'name-desc',
+                      onSelect: () => setSortMode('name-desc'),
+                    },
+                  ]}
+                />
               </div>
 
               {/* Right: Grid/List View Toggle + Create New Project */}
@@ -172,43 +262,16 @@ export function MyProjectsPage() {
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowCreateNotice((v) => !v)}
+                <Button
+                  variant="primary"
+                  onClick={triggerCreateProjectAlert}
                   data-testid="create-new-project-btn"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#A64011] px-4 py-2 text-[14px] leading-[20px] font-semibold text-white transition-colors hover:bg-[#8C350E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Create new project
-                </button>
+                </Button>
               </div>
             </div>
-
-            {showCreateNotice && (
-              <div
-                role="status"
-                className="mt-4 flex items-start justify-between gap-3 rounded-xl border border-[#D4652F]/40 bg-white px-4 py-3 text-[14px] leading-[20px] text-[#1B2A4A]"
-              >
-                <div className="flex items-start gap-2.5">
-                  <AlertCircle
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[#A64011]"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    Creating new projects requires a signed-in Contractor account. Open Paviliun
-                    Kerja below to review the synthetic A-03 workspace.
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowCreateNotice(false)}
-                  aria-label="Dismiss notice"
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#4F5C67] hover:bg-[#F4F3EF]"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            )}
 
             {/* Project Chooser when User Management is opened without an active project */}
             {userMgmtChooserOpen && (
@@ -275,16 +338,16 @@ export function MyProjectsPage() {
                 <p className="mt-2 text-[15px] leading-[22px] text-[#4F5C67]">
                   No projects matched “{query}”.
                 </p>
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  className="mt-5"
                   onClick={() => {
                     setQuery('');
                     setStatusFilter('all');
                   }}
-                  className="mt-5 inline-flex min-h-[40px] items-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] leading-[20px] font-semibold text-white transition-colors hover:bg-[#8C350E]"
                 >
                   Clear filter
-                </button>
+                </Button>
               </section>
             ) : viewMode === 'grid' ? (
               <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -299,43 +362,48 @@ export function MyProjectsPage() {
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 text-[13px] leading-[18px] text-[#4F5C67]">
-                          <span className="font-semibold text-[#1B2A4A]">{proj.roleLabel}</span>
-                          <span className="rounded bg-[#DCFCE7] px-2 py-0.5 text-[12px] font-medium text-[#166534]">
-                            Published · {proj.sheetCode} {proj.sheetRevision}
+                          <span className="font-semibold tracking-[-0.01em] text-[#1B2A4A]">
+                            {proj.roleLabel}
+                          </span>
+                          <span
+                            data-testid={`project-status-badge-${proj.slug}`}
+                            className="rounded-md bg-[#DCFCE7] px-2.5 py-0.5 text-[12px] font-semibold tracking-[-0.01em] text-[#166534]"
+                          >
+                            {formatProjectStatusBadgeLabel('published')}
                           </span>
                         </div>
 
                         <Link
                           to={cardRoutes.overviewPath}
-                          className="mt-2.5 block text-[18px] leading-[24px] font-bold text-[#1B2A4A] hover:text-[#A64011]"
+                          className="font-display mt-2.5 block text-[19px] leading-[24px] font-semibold tracking-[-0.025em] text-[#1B2A4A] transition-colors hover:text-[#A64011]"
                         >
                           {proj.name}
                         </Link>
 
-                        <p className="mt-1 text-[14px] leading-[20px] text-[#4F5C67]">
+                        <p className="mt-1 text-[14px] leading-[21px] text-[#4F5C67]">
                           {proj.locationLabel}
                         </p>
 
-                        <p className="mt-2.5 text-[13px] leading-[18px] font-medium text-[#A64011]">
+                        <p className="mt-2.5 text-[12.5px] leading-[18px] font-semibold tracking-[0.02em] text-[#A64011]">
                           {proj.geometryNotice}
                         </p>
 
                         <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-[#D9DEE2] pt-3.5 text-[13px] leading-[18px]">
                           <div>
                             <dt className="text-[#4F5C67]">Pins</dt>
-                            <dd className="mt-0.5 font-semibold text-[#1B2A4A] tabular-nums">
+                            <dd className="font-display mt-0.5 font-semibold tracking-[-0.015em] text-[#1B2A4A] tabular-nums">
                               {summary.totalPins}
                             </dd>
                           </div>
                           <div>
                             <dt className="text-[#4F5C67]">Approved</dt>
-                            <dd className="mt-0.5 font-semibold text-[#1B2A4A] tabular-nums">
+                            <dd className="font-display mt-0.5 font-semibold tracking-[-0.015em] text-[#1B2A4A] tabular-nums">
                               {summary.approvedCount}/{summary.totalPins}
                             </dd>
                           </div>
                           <div>
                             <dt className="text-[#4F5C67]">Materials</dt>
-                            <dd className="mt-0.5 font-semibold text-[#1B2A4A] tabular-nums">
+                            <dd className="font-display mt-0.5 font-semibold tracking-[-0.015em] text-[#1B2A4A] tabular-nums">
                               {summary.materialExceptionCount} open
                             </dd>
                           </div>
@@ -346,7 +414,7 @@ export function MyProjectsPage() {
                         <Link
                           to={cardRoutes.overviewPath}
                           data-testid={`open-project-${proj.slug}`}
-                          className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#A64011] px-4 py-2 text-[14px] leading-[20px] font-semibold text-white transition-colors hover:bg-[#8C350E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
+                          className="vonta-btn vonta-btn-primary vonta-btn-md w-full gap-1.5"
                         >
                           Open project
                           <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -370,12 +438,15 @@ export function MyProjectsPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <Link
                               to={cardRoutes.overviewPath}
-                              className="text-[16px] leading-[22px] font-bold text-[#1B2A4A] hover:text-[#A64011]"
+                              className="font-display text-[17px] leading-[22px] font-semibold tracking-[-0.025em] text-[#1B2A4A] transition-colors hover:text-[#A64011]"
                             >
                               {proj.name}
                             </Link>
-                            <span className="rounded bg-[#DCFCE7] px-2 py-0.5 text-[12px] font-medium text-[#166534]">
-                              Published · {proj.sheetCode} {proj.sheetRevision}
+                            <span
+                              data-testid={`project-status-badge-${proj.slug}`}
+                              className="rounded-md bg-[#DCFCE7] px-2.5 py-0.5 text-[12px] font-semibold tracking-[-0.01em] text-[#166534]"
+                            >
+                              {formatProjectStatusBadgeLabel('published')}
                             </span>
                           </div>
                           <div className="mt-1 text-[13px] leading-[18px] text-[#4F5C67]">
@@ -387,7 +458,7 @@ export function MyProjectsPage() {
                         <Link
                           to={cardRoutes.overviewPath}
                           data-testid={`open-project-${proj.slug}`}
-                          className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+                          className="vonta-btn vonta-btn-primary vonta-btn-md shrink-0 gap-1.5"
                         >
                           Open project
                           <ArrowRight className="h-4 w-4" aria-hidden="true" />

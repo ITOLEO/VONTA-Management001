@@ -1,9 +1,10 @@
-import { demoAccounts, demoForEmail } from '../domain/demoAccounts';
+import { demoAccounts, demoForEmail, demoProjectsPath } from '../domain/demoAccounts';
 import { Brand } from './LandingPage';
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Lock } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { Button } from '../components/Button';
 import { supabase } from '../lib/supabaseClient';
 
 type AuthMode = 'sign-in' | 'create-account' | 'forgot-password' | 'reset-password' | 'callback';
@@ -138,7 +139,7 @@ export function AuthPage({ defaultMode = 'sign-in' }: { defaultMode?: AuthMode }
           const body = (await result.json().catch(() => ({}))) as { message?: string };
           throw new Error(body.message || 'Check your demo email and password.');
         }
-        navigate('/demo/dashboard', { replace: true });
+        navigate(demoProjectsPath, { replace: true });
       } catch (error) {
         setFormError(error instanceof Error ? error.message : 'Demo sign-in unavailable.');
       } finally {
@@ -404,10 +405,12 @@ export function AuthPage({ defaultMode = 'sign-in' }: { defaultMode?: AuthMode }
                 </div>
               )}
 
-              <button
+              <Button
                 type="submit"
-                disabled={submitting}
-                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] leading-[20px] font-semibold text-white transition-colors hover:bg-[#8C350E] disabled:opacity-60"
+                variant="primary"
+                size="lg"
+                loading={submitting}
+                className="w-full"
               >
                 {submitting
                   ? 'Please wait…'
@@ -418,7 +421,7 @@ export function AuthPage({ defaultMode = 'sign-in' }: { defaultMode?: AuthMode }
                       : mode === 'forgot-password'
                         ? 'Send recovery link'
                         : 'Update password'}
-              </button>
+              </Button>
             </form>
           )}
 

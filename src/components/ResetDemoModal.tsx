@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { RotateCcw, X } from 'lucide-react';
+import { Button } from './Button';
 
 interface ResetDemoModalProps {
   open: boolean;
@@ -57,21 +58,19 @@ export function ResetDemoModal({ open, onCancel, onConfirm }: ResetDemoModalProp
         </p>
 
         <div className="mt-6 flex items-center justify-end gap-3">
-          <button
+          <Button
             ref={cancelBtnRef}
-            type="button"
+            variant="secondary"
             onClick={onCancel}
-            className="min-h-[40px] rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] leading-[20px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF]"
           >
             Cancel
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="primary"
             onClick={onConfirm}
-            className="min-h-[40px] rounded-lg bg-[#A64011] px-4 py-2 text-[14px] leading-[20px] font-medium text-white transition-colors hover:bg-[#8C350E]"
           >
             Confirm Reset
-          </button>
+          </Button>
         </div>
       </div>
     </div>

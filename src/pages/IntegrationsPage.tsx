@@ -10,6 +10,7 @@ import {
   saveDriveBrief,
 } from '../lib/googleWorkspace';
 import { ConsoleShell } from './AccountDashboards';
+import { Button } from '../components/Button';
 
 export function IntegrationsPage({ mode = 'public' }: { mode?: 'public' | 'sample' | 'live' }) {
   const { project } = useParams();
@@ -134,13 +135,16 @@ export function IntegrationsPage({ mode = 'public' }: { mode?: 'public' | 'sampl
           </p>
           {name ? (
             googleConfigured ? (
-              <button
-                className="vt-under"
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="justify-self-start"
                 disabled={!ready || busy}
                 onClick={() => void publish('gmail')}
               >
                 Save Gmail draft
-              </button>
+              </Button>
             ) : (
               <a
                 className="vt-under"
@@ -170,13 +174,16 @@ export function IntegrationsPage({ mode = 'public' }: { mode?: 'public' | 'sampl
           </p>
           {name ? (
             googleConfigured ? (
-              <button
-                className="vt-under"
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="justify-self-start"
                 disabled={!ready || busy}
                 onClick={() => void publish('drive')}
               >
                 Save handoff to Drive
-              </button>
+              </Button>
             ) : (
               <p className="vt-note">
                 Drive connection requires the Google OAuth client in this deployment.

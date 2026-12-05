@@ -53,6 +53,10 @@ html[data-theme="dark"] {
     color: var(--vonta-text-primary);
     font-size: 16px;
     line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-optical-sizing: auto;
   }
 
   body {
@@ -111,16 +115,30 @@ html[data-theme="dark"] {
 
 .vonta-page-title {
   font-family: var(--font-display);
-  font-size: clamp(1.55rem, 2vw, 2rem);
-  line-height: 1.15;
-  letter-spacing: -0.035em;
+  font-size: clamp(1.75rem, 2.25vw, 2.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+}
+
+.vonta-eyebrow {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0.12em;
   font-weight: 600;
+  text-transform: uppercase;
+  color: var(--vonta-action);
+}
+
+html[data-theme="dark"] .vonta-eyebrow {
+  color: var(--vonta-accent);
 }
 
 .vonta-section-title {
   font-family: var(--font-display);
   font-size: clamp(1.15rem, 1.3vw, 1.35rem);
-  line-height: 1.3;
+  line-height: 1.24;
   letter-spacing: -0.025em;
   font-weight: 600;
 }
@@ -241,8 +259,13 @@ html[data-theme="dark"] .text-\[\#A64011\] {
   color: #FDBA74 !important;
 }
 
-html[data-theme="dark"] .bg-\[\#ECFDF3\] {
+html[data-theme="dark"] .bg-\[\#ECFDF3\],
+html[data-theme="dark"] .bg-\[\#DCFCE7\] {
   background-color: #132C20 !important;
+}
+
+html[data-theme="dark"] .text-\[\#166534\] {
+  color: #86EFAC !important;
 }
 
 html[data-theme="dark"] .bg-\[\#FEF2F2\] {
@@ -259,6 +282,1347 @@ html[data-theme="dark"] .bg-\[\#FFF8EB\] {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   VONTA UserMenu (Light & Dark Brand Tokens + Reference Iridescent Avatar Orb)
+   ============================================================================ */
+.vonta-um-root {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-sans);
+}
+
+.vonta-um-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--vonta-text-primary);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.vonta-um-trigger:hover {
+  background-color: #F4F3EF;
+}
+
+.vonta-um-trigger[data-state="open"] {
+  background-color: #F4F3EF;
+  border-color: #D9DEE2;
+}
+
+html[data-theme="dark"] .vonta-um-trigger:hover {
+  background-color: #1F2938;
+}
+
+html[data-theme="dark"] .vonta-um-trigger[data-state="open"] {
+  background-color: #1F2938;
+  border-color: #2D3B4E;
+}
+
+.vonta-um-trigger-name {
+  display: none;
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vonta-text-primary);
+}
+
+.vonta-um-chevron {
+  display: none;
+  flex-shrink: 0;
+  color: var(--vonta-text-secondary);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease;
+}
+
+.vonta-um-trigger[data-state="open"] .vonta-um-chevron {
+  transform: rotate(180deg);
+  color: var(--vonta-text-primary);
+}
+
+@media (min-width: 640px) {
+  .vonta-um-trigger-name,
+  .vonta-um-chevron {
+    display: inline-block;
+  }
+}
+
+@media (max-width: 639px) {
+  .vonta-um-trigger {
+    padding: 4px;
+  }
+}
+
+.vonta-um-face {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 9999px;
+}
+
+.vonta-um-face[data-size="sm"] {
+  width: 30px;
+  height: 30px;
+}
+
+.vonta-um-face[data-size="md"] {
+  width: 40px;
+  height: 40px;
+}
+
+.vonta-um-portrait {
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  object-fit: cover;
+  display: block;
+}
+
+/* Reference iridescent multi-color mesh-gradient sphere avatar */
+.vonta-um-orb {
+  background:
+    radial-gradient(circle at 26% 24%, #8B5CF6 0%, rgba(139, 92, 246, 0) 56%),
+    radial-gradient(circle at 82% 48%, #5EEAD4 0%, rgba(94, 234, 212, 0.72) 28%, rgba(110, 231, 183, 0) 64%),
+    radial-gradient(circle at 30% 84%, #F97316 0%, rgba(251, 146, 60, 0.85) 32%, rgba(251, 113, 133, 0) 68%),
+    radial-gradient(circle at 64% 82%, #F59E0B 0%, rgba(245, 158, 11, 0) 52%),
+    linear-gradient(135deg, #6366F1 0%, #818CF8 42%, #F97316 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.45),
+    inset 0 -1px 2px rgba(27, 42, 74, 0.16),
+    0 1px 3px rgba(27, 42, 74, 0.12);
+}
+
+html[data-theme="dark"] .vonta-um-orb {
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.35),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.35),
+    0 1px 4px rgba(0, 0, 0, 0.38);
+}
+
+.vonta-um-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  border: 2px solid var(--vonta-bg-surface);
+  background: #16A34A;
+}
+
+.vonta-um-dot[data-status="busy"] {
+  background: #DC2626;
+}
+
+.vonta-um-dot[data-status="away"] {
+  background: #D97706;
+}
+
+.vonta-um-dot[data-status="offline"] {
+  background: #94A3B8;
+}
+
+.vonta-um-panel {
+  position: fixed;
+  z-index: 70;
+  width: 280px;
+  max-width: calc(100vw - 24px);
+  border-radius: 14px;
+  border: 1px solid #D9DEE2;
+  background-color: #FFFFFF;
+  color: #1B2A4A;
+  font-family: var(--font-sans);
+  box-shadow:
+    0 18px 44px -10px rgba(27, 42, 74, 0.15),
+    0 4px 14px -2px rgba(27, 42, 74, 0.07);
+  transform-origin: var(--origin-x, 100%) var(--origin-y, 0px);
+  outline: none;
+  overflow: hidden;
+  user-select: none;
+}
+
+html[data-theme="dark"] .vonta-um-panel {
+  border-color: #2D3B4E;
+  background-color: #151C26;
+  color: #F1F5F9;
+  box-shadow:
+    0 24px 52px -12px rgba(4, 8, 15, 0.7),
+    0 6px 18px -4px rgba(4, 8, 15, 0.45);
+}
+
+.vonta-um-panel[data-inline="true"] {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+}
+
+.vonta-um-panel[data-inline="true"][data-align="start"] {
+  left: 0;
+  right: auto;
+}
+
+.vonta-um-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 69;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(2px);
+}
+
+html[data-theme="dark"] .vonta-um-scrim {
+  background: rgba(4, 8, 15, 0.65);
+}
+
+.vonta-um-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: auto;
+  width: 100%;
+  max-width: 100%;
+  border-radius: 20px 20px 0 0;
+  border-bottom: none;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  touch-action: none;
+}
+
+.vonta-um-handle {
+  display: block;
+  width: 38px;
+  height: 4px;
+  margin: 10px auto 4px;
+  border-radius: 9999px;
+  background: #D9DEE2;
+}
+
+html[data-theme="dark"] .vonta-um-handle {
+  background: #334155;
+}
+
+.vonta-um-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 13px;
+}
+
+.vonta-um-identity {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vonta-um-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.vonta-um-name {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: #1B2A4A;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-theme="dark"] .vonta-um-name {
+  color: #F1F5F9;
+}
+
+.vonta-um-plan {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.45;
+  background-color: #FFF3EB;
+  color: #A64011;
+  border: 1px solid #F2C8B2;
+}
+
+html[data-theme="dark"] .vonta-um-plan {
+  background-color: rgba(212, 101, 47, 0.16);
+  color: #F0824B;
+  border-color: rgba(240, 130, 75, 0.34);
+}
+
+.vonta-um-email {
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: #52606B;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-theme="dark"] .vonta-um-email {
+  color: #A9B7C6;
+}
+
+.vonta-um-list {
+  position: relative;
+  padding: 0 6px 6px;
+}
+
+.vonta-um-highlight {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 0;
+  border-radius: 9px;
+  background-color: #F4F3EF;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.vonta-um-highlight[data-tone="danger"] {
+  background-color: #FEF3F2;
+}
+
+html[data-theme="dark"] .vonta-um-highlight {
+  background-color: #1F2938;
+}
+
+html[data-theme="dark"] .vonta-um-highlight[data-tone="danger"] {
+  background-color: #35181B;
+}
+
+.vonta-um-separator {
+  height: 1px;
+  margin: 5px -6px;
+  background-color: #E6E8EB;
+}
+
+html[data-theme="dark"] .vonta-um-separator {
+  background-color: #243040;
+}
+
+.vonta-um-item,
+.vonta-um-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #1B2A4A;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  text-align: left;
+}
+
+html[data-theme="dark"] .vonta-um-item,
+html[data-theme="dark"] .vonta-um-row {
+  color: #F1F5F9;
+}
+
+.vonta-um-item {
+  cursor: pointer;
+  outline: none;
+  transition: color 120ms ease;
+}
+
+.vonta-um-item[data-tone="danger"] {
+  color: #1B2A4A;
+}
+
+html[data-theme="dark"] .vonta-um-item[data-tone="danger"] {
+  color: #F1F5F9;
+}
+
+.vonta-um-item[data-tone="danger"]:hover,
+.vonta-um-item[data-tone="danger"]:focus-visible {
+  color: #B42318;
+}
+
+.vonta-um-item[data-tone="danger"]:hover .vonta-um-icon,
+.vonta-um-item[data-tone="danger"]:focus-visible .vonta-um-icon {
+  color: #B42318;
+}
+
+html[data-theme="dark"] .vonta-um-item[data-tone="danger"]:hover,
+html[data-theme="dark"] .vonta-um-item[data-tone="danger"]:focus-visible,
+html[data-theme="dark"] .vonta-um-item[data-tone="danger"]:hover .vonta-um-icon,
+html[data-theme="dark"] .vonta-um-item[data-tone="danger"]:focus-visible .vonta-um-icon {
+  color: #FCA5A5;
+}
+
+.vonta-um-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: #52606B;
+  transition: color 120ms ease;
+}
+
+html[data-theme="dark"] .vonta-um-icon {
+  color: #94A3B8;
+}
+
+.vonta-um-item:hover .vonta-um-icon,
+.vonta-um-item:focus-visible .vonta-um-icon {
+  color: #1B2A4A;
+}
+
+html[data-theme="dark"] .vonta-um-item:hover .vonta-um-icon,
+html[data-theme="dark"] .vonta-um-item:focus-visible .vonta-um-icon {
+  color: #F1F5F9;
+}
+
+.vonta-um-item-label,
+.vonta-um-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vonta-um-rise {
+  display: inline-block;
+}
+
+.vonta-um-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: #7A8794;
+}
+
+html[data-theme="dark"] .vonta-um-keys {
+  color: #7D8FA3;
+}
+
+.vonta-um-key {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.vonta-um-segments {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--count, 3), 28px);
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  background-color: #F4F3EF;
+  border: 1px solid #E6E8EB;
+}
+
+html[data-theme="dark"] .vonta-um-segments {
+  background-color: #0E131B;
+  border-color: #243040;
+}
+
+.vonta-um-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: 28px;
+  border-radius: 6px;
+  background-color: #FFFFFF;
+  border: 1px solid #D9DEE2;
+  box-shadow: 0 1px 3px rgba(27, 42, 74, 0.1);
+  transform: translateX(calc(var(--index, 0) * 28px));
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+html[data-theme="dark"] .vonta-um-thumb {
+  background-color: #202B3B;
+  border-color: #36475F;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.vonta-um-segment {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #52606B;
+  cursor: pointer;
+  outline: none;
+  transition: color 150ms ease;
+}
+
+.vonta-um-segment:hover {
+  color: #1B2A4A;
+}
+
+.vonta-um-segment[aria-checked="true"] {
+  color: #A64011;
+}
+
+html[data-theme="dark"] .vonta-um-segment {
+  color: #8E9EB0;
+}
+
+html[data-theme="dark"] .vonta-um-segment:hover {
+  color: #F1F5F9;
+}
+
+html[data-theme="dark"] .vonta-um-segment[aria-checked="true"] {
+  color: #F0824B;
+}
+
+.vonta-um-spinner {
+  animation: vonta-um-spin 0.8s linear infinite;
+}
+
+@keyframes vonta-um-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ============================================================================
+   VONTA DropdownMenu (Pill Trigger + Morphing Label + Gliding Highlight)
+   ============================================================================ */
+.vonta-dm-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid #D9DEE2;
+  background-color: #FFFFFF;
+  color: #1B2A4A;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.vonta-dm-trigger:hover {
+  background-color: #FAF9F6;
+  border-color: #B8C0C6;
+}
+
+.vonta-dm-trigger[data-state="open"] {
+  background-color: #FAF9F6;
+  border-color: #1B2A4A;
+  box-shadow: 0 0 0 3px rgba(27, 42, 74, 0.08);
+}
+
+html[data-theme="dark"] .vonta-dm-trigger {
+  background-color: #151C26;
+  border-color: #2D3B4E;
+  color: #F1F5F9;
+}
+
+html[data-theme="dark"] .vonta-dm-trigger:hover {
+  background-color: #1B2431;
+  border-color: #425672;
+}
+
+html[data-theme="dark"] .vonta-dm-trigger[data-state="open"] {
+  background-color: #1B2431;
+  border-color: #60A5FA;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.16);
+}
+
+.vonta-dm-trigger-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #52606B;
+  flex-shrink: 0;
+}
+
+html[data-theme="dark"] .vonta-dm-trigger-icon {
+  color: #94A3B8;
+}
+
+.vonta-dm-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  height: 20px;
+}
+
+.vonta-dm-label-measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+  height: 0;
+  overflow: hidden;
+}
+
+.vonta-dm-label-text {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.vonta-dm-chevron {
+  flex-shrink: 0;
+  color: #52606B;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease;
+}
+
+.vonta-dm-trigger[data-state="open"] .vonta-dm-chevron {
+  transform: rotate(180deg);
+  color: #1B2A4A;
+}
+
+html[data-theme="dark"] .vonta-dm-chevron {
+  color: #94A3B8;
+}
+
+html[data-theme="dark"] .vonta-dm-trigger[data-state="open"] .vonta-dm-chevron {
+  color: #F1F5F9;
+}
+
+.vonta-dm-menu {
+  position: relative;
+  z-index: 75;
+  min-width: 196px;
+  padding: 5px;
+  border-radius: 14px;
+  border: 1px solid #D9DEE2;
+  background-color: #FFFFFF;
+  color: #1B2A4A;
+  font-family: var(--font-sans);
+  box-shadow:
+    0 18px 40px -10px rgba(27, 42, 74, 0.14),
+    0 4px 12px -2px rgba(27, 42, 74, 0.06);
+  outline: none;
+  overflow: hidden;
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  animation: vonta-dm-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html[data-theme="dark"] .vonta-dm-menu {
+  border-color: #2D3B4E;
+  background-color: #151C26;
+  color: #F1F5F9;
+  box-shadow:
+    0 22px 48px -12px rgba(4, 8, 15, 0.72),
+    0 6px 18px -4px rgba(4, 8, 15, 0.45);
+}
+
+@keyframes vonta-dm-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.vonta-dm-highlight {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  top: 0;
+  border-radius: 9px;
+  background-color: #F4F3EF;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.vonta-dm-highlight[data-tone="danger"] {
+  background-color: #FEF3F2;
+}
+
+html[data-theme="dark"] .vonta-dm-highlight {
+  background-color: #1F2938;
+}
+
+html[data-theme="dark"] .vonta-dm-highlight[data-tone="danger"] {
+  background-color: #35181B;
+}
+
+.vonta-dm-separator {
+  height: 1px;
+  margin: 4px -5px;
+  background-color: #E6E8EB;
+}
+
+html[data-theme="dark"] .vonta-dm-separator {
+  background-color: #243040;
+}
+
+.vonta-dm-item {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  color: #1B2A4A;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  transition: color 120ms ease;
+}
+
+.vonta-dm-item[data-active="true"] {
+  font-weight: 600;
+}
+
+.vonta-dm-item[data-disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+html[data-theme="dark"] .vonta-dm-item {
+  color: #F1F5F9;
+}
+
+.vonta-dm-destructive[data-highlighted] {
+  color: #B42318;
+}
+
+html[data-theme="dark"] .vonta-dm-destructive[data-highlighted] {
+  color: #FCA5A5;
+}
+
+.vonta-dm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: #52606B;
+}
+
+html[data-theme="dark"] .vonta-dm-icon {
+  color: #94A3B8;
+}
+
+.vonta-dm-item-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vonta-dm-check {
+  flex-shrink: 0;
+  color: #A64011;
+}
+
+html[data-theme="dark"] .vonta-dm-check {
+  color: #F0824B;
+}
+
+/* ============================================================================
+   VONTA SearchField (Pill Capsule + Reserved Clear Slot)
+   ============================================================================ */
+.vonta-sf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.vonta-sf-label {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #1B2A4A;
+}
+
+html[data-theme="dark"] .vonta-sf-label {
+  color: #F1F5F9;
+}
+
+.vonta-sf-shell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 6px 0 14px;
+  border-radius: 9999px;
+  border: 1px solid #D9DEE2;
+  background-color: #FFFFFF;
+  color: #1B2A4A;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.vonta-sf-shell:hover {
+  border-color: #B8C0C6;
+}
+
+.vonta-sf-shell:focus-within {
+  border-color: #1B2A4A;
+  box-shadow: 0 0 0 3px rgba(27, 42, 74, 0.08);
+}
+
+html[data-theme="dark"] .vonta-sf-shell {
+  background-color: #151C26;
+  border-color: #2D3B4E;
+  color: #F1F5F9;
+}
+
+html[data-theme="dark"] .vonta-sf-shell:hover {
+  border-color: #425672;
+}
+
+html[data-theme="dark"] .vonta-sf-shell:focus-within {
+  border-color: #60A5FA;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.16);
+}
+
+.vonta-sf-search-icon {
+  flex-shrink: 0;
+  color: #52606B;
+  transition: color 150ms ease;
+}
+
+.vonta-sf-shell[data-filled="true"] .vonta-sf-search-icon,
+.vonta-sf-shell:focus-within .vonta-sf-search-icon {
+  color: #1B2A4A;
+}
+
+html[data-theme="dark"] .vonta-sf-search-icon {
+  color: #94A3B8;
+}
+
+html[data-theme="dark"] .vonta-sf-shell[data-filled="true"] .vonta-sf-search-icon,
+html[data-theme="dark"] .vonta-sf-shell:focus-within .vonta-sf-search-icon {
+  color: #F1F5F9;
+}
+
+.vonta-sf-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none !important;
+  background: transparent !important;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 400;
+  letter-spacing: -0.008em;
+  color: #1B2A4A;
+  outline: none !important;
+  appearance: none;
+}
+
+.vonta-sf-input::placeholder {
+  color: #52606B;
+  opacity: 0.78;
+}
+
+html[data-theme="dark"] .vonta-sf-input {
+  color: #F1F5F9;
+}
+
+html[data-theme="dark"] .vonta-sf-input::placeholder {
+  color: #94A3B8;
+  opacity: 0.78;
+}
+
+.vonta-sf-input::-webkit-search-decoration,
+.vonta-sf-input::-webkit-search-cancel-button,
+.vonta-sf-input::-webkit-search-results-button,
+.vonta-sf-input::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.vonta-sf-clear-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.vonta-sf-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 9999px;
+  background-color: #F4F3EF;
+  color: #52606B;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.vonta-sf-clear-btn:hover {
+  background-color: #E6E8EB;
+  color: #1B2A4A;
+}
+
+html[data-theme="dark"] .vonta-sf-clear-btn {
+  background-color: #1F2938;
+  color: #A9B7C6;
+}
+
+html[data-theme="dark"] .vonta-sf-clear-btn:hover {
+  background-color: #2D3B4E;
+  color: #F1F5F9;
+}
+
+/* ============================================================================
+   VONTA Alert & Top-Drop Stacked Notifications
+   ============================================================================ */
+.vonta-alert-stack {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 85;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(540px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.vonta-alert-stack-item {
+  pointer-events: auto;
+  width: 100%;
+}
+
+.vonta-alert-presence {
+  width: 100%;
+}
+
+.vonta-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 14px 13px 16px;
+  border-radius: 14px;
+  border: 1px solid #D9DEE2;
+  background-color: #FFFFFF;
+  color: #1B2A4A;
+  font-family: var(--font-sans);
+  box-shadow:
+    0 16px 36px -10px rgba(27, 42, 74, 0.16),
+    0 4px 12px -2px rgba(27, 42, 74, 0.08);
+}
+
+html[data-theme="dark"] .vonta-alert {
+  background-color: #151C26;
+  border-color: #2D3B4E;
+  color: #F1F5F9;
+  box-shadow:
+    0 20px 44px -10px rgba(4, 8, 15, 0.72),
+    0 6px 16px -4px rgba(4, 8, 15, 0.48);
+}
+
+.vonta-alert-warning {
+  border-color: rgba(212, 101, 47, 0.34);
+}
+
+html[data-theme="dark"] .vonta-alert-warning {
+  border-color: rgba(240, 130, 75, 0.36);
+}
+
+.vonta-alert-info {
+  border-color: rgba(27, 42, 74, 0.22);
+}
+
+.vonta-alert-success {
+  border-color: rgba(22, 101, 52, 0.28);
+}
+
+.vonta-alert-danger {
+  border-color: rgba(180, 35, 24, 0.34);
+}
+
+.vonta-alert-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.vonta-alert-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vonta-alert-warning .vonta-alert-icon {
+  color: #D4652F;
+}
+
+html[data-theme="dark"] .vonta-alert-warning .vonta-alert-icon {
+  color: #F0824B;
+}
+
+.vonta-alert-info .vonta-alert-icon {
+  color: #1B2A4A;
+}
+
+html[data-theme="dark"] .vonta-alert-info .vonta-alert-icon {
+  color: #60A5FA;
+}
+
+.vonta-alert-success .vonta-alert-icon {
+  color: #166534;
+}
+
+html[data-theme="dark"] .vonta-alert-success .vonta-alert-icon {
+  color: #4ADE80;
+}
+
+.vonta-alert-danger .vonta-alert-icon {
+  color: #B42318;
+}
+
+html[data-theme="dark"] .vonta-alert-danger .vonta-alert-icon {
+  color: #FCA5A5;
+}
+
+.vonta-alert-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.vonta-alert-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vonta-alert-title {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  color: #1B2A4A;
+}
+
+html[data-theme="dark"] .vonta-alert-title {
+  color: #F1F5F9;
+}
+
+.vonta-alert-description {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.48;
+  color: #52606B;
+}
+
+html[data-theme="dark"] .vonta-alert-description {
+  color: #A9B7C6;
+}
+
+.vonta-alert-line {
+  display: block;
+}
+
+.vonta-alert-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -3px -4px 0 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #52606B;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.vonta-alert-dismiss:hover {
+  background-color: #F4F3EF;
+  color: #1B2A4A;
+}
+
+html[data-theme="dark"] .vonta-alert-dismiss {
+  color: #94A3B8;
+}
+
+html[data-theme="dark"] .vonta-alert-dismiss:hover {
+  background-color: #1F2938;
+  color: #F1F5F9;
+}
+
+/* ============================================================================
+   VONTA Animated Pill Button & ActionButton (VONTA Brand Light & Dark Tokens)
+   ============================================================================ */
+.vonta-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  text-decoration: none;
+  overflow: hidden;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease,
+    opacity 150ms ease;
+}
+
+.vonta-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.vonta-btn-sm {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.vonta-btn-md {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: 13.5px;
+}
+
+.vonta-btn-lg {
+  min-height: 46px;
+  padding: 0 22px;
+  font-size: 14.5px;
+}
+
+.vonta-btn-icon.vonta-btn-sm {
+  width: 36px;
+  padding: 0;
+}
+
+.vonta-btn-icon.vonta-btn-md {
+  width: 40px;
+  padding: 0;
+}
+
+.vonta-btn-icon.vonta-btn-lg {
+  width: 46px;
+  padding: 0;
+}
+
+/* Variants — Light Mode (VONTA Brand Palette) */
+.vonta-btn-primary {
+  background-color: #A64011;
+  color: #FFFFFF;
+  border-color: transparent;
+}
+
+.vonta-btn-primary:hover:not(:disabled) {
+  background-color: #8C350E;
+}
+
+.vonta-btn-secondary {
+  background-color: #FFFFFF;
+  color: #1B2A4A;
+  border-color: #D9DEE2;
+}
+
+.vonta-btn-secondary:hover:not(:disabled) {
+  background-color: #F4F3EF;
+  border-color: #B8C0C6;
+}
+
+.vonta-btn-ghost {
+  background-color: transparent;
+  color: #4F5C67;
+  border-color: transparent;
+}
+
+.vonta-btn-ghost:hover:not(:disabled) {
+  background-color: #F4F3EF;
+  color: #1B2A4A;
+}
+
+.vonta-btn-danger {
+  background-color: #FEF3F2;
+  color: #B42318;
+  border-color: rgba(180, 35, 24, 0.28);
+}
+
+.vonta-btn-danger:hover:not(:disabled) {
+  background-color: #FEE4E2;
+  border-color: rgba(180, 35, 24, 0.45);
+}
+
+/* Variants — Dark Mode (VONTA Brand Palette) */
+html[data-theme="dark"] .vonta-btn-primary {
+  background-color: #D4652F;
+  color: #FFFFFF;
+  border-color: transparent;
+}
+
+html[data-theme="dark"] .vonta-btn-primary:hover:not(:disabled) {
+  background-color: #E2743E;
+}
+
+html[data-theme="dark"] .vonta-btn-secondary {
+  background-color: #151C26;
+  color: #F1F5F9;
+  border-color: #2D3B4E;
+}
+
+html[data-theme="dark"] .vonta-btn-secondary:hover:not(:disabled) {
+  background-color: #1F2938;
+  border-color: #425672;
+}
+
+html[data-theme="dark"] .vonta-btn-ghost {
+  background-color: transparent;
+  color: #A9B7C6;
+  border-color: transparent;
+}
+
+html[data-theme="dark"] .vonta-btn-ghost:hover:not(:disabled) {
+  background-color: #1F2938;
+  color: #F1F5F9;
+}
+
+html[data-theme="dark"] .vonta-btn-danger {
+  background-color: #35181B;
+  color: #FCA5A5;
+  border-color: rgba(252, 165, 165, 0.28);
+}
+
+html[data-theme="dark"] .vonta-btn-danger:hover:not(:disabled) {
+  background-color: #4C1D21;
+  border-color: rgba(252, 165, 165, 0.45);
+}
+
+/* Inner morphing & label phase wrapper */
+.vonta-btn-inner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.vonta-btn-content {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.vonta-btn-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.vonta-btn-spinner-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.vonta-btn-spinner {
+  flex-shrink: 0;
+  animation: vonta-um-spin 0.8s linear infinite;
+}
+
+.vonta-ab-trailing {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.vonta-ab-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 @media (prefers-reduced-motion: reduce) {

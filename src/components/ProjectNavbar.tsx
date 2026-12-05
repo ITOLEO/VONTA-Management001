@@ -31,9 +31,31 @@ export const DEMO_ACCOUNT_AVATAR_SVG =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-      <rect width="64" height="64" rx="32" fill="#1B2A4A"/>
-      <circle cx="32" cy="24" r="11" fill="#F4F3EF"/>
-      <path d="M14 55c2.5-10.5 10.5-16 18-16s15.5 5.5 18 16" fill="#D4652F"/>
+      <defs>
+        <linearGradient id="g0" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#6366F1"/>
+          <stop offset="50%" stop-color="#818CF8"/>
+          <stop offset="100%" stop-color="#F97316"/>
+        </linearGradient>
+        <radialGradient id="g1" cx="26%" cy="24%" r="55%">
+          <stop offset="0%" stop-color="#8B5CF6"/>
+          <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="g2" cx="82%" cy="48%" r="58%">
+          <stop offset="0%" stop-color="#5EEAD4"/>
+          <stop offset="55%" stop-color="#6EE7B7" stop-opacity="0.7"/>
+          <stop offset="100%" stop-color="#6EE7B7" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="g3" cx="30%" cy="84%" r="62%">
+          <stop offset="0%" stop-color="#F97316"/>
+          <stop offset="55%" stop-color="#FB923C" stop-opacity="0.8"/>
+          <stop offset="100%" stop-color="#FB7185" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="32" fill="url(#g0)"/>
+      <circle cx="32" cy="32" r="32" fill="url(#g1)"/>
+      <circle cx="32" cy="32" r="32" fill="url(#g2)"/>
+      <circle cx="32" cy="32" r="32" fill="url(#g3)"/>
     </svg>`
   );
 
@@ -108,7 +130,11 @@ export function ProjectNavbar({
     };
 
     const onPointerDown = (e: MouseEvent) => {
-      if (navContainerRef.current && !navContainerRef.current.contains(e.target as Node)) {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[data-testid="profile-menu-popover"]')) {
+        return;
+      }
+      if (navContainerRef.current && !navContainerRef.current.contains(target)) {
         setOpenMenu(null);
       }
     };
@@ -458,8 +484,8 @@ export function ProjectNavbar({
               mode="demo"
               displayName={activePersona.displayName}
               emailOrSubtitle={activePersona.email}
-              avatarUrl={DEMO_ACCOUNT_AVATAR_SVG}
-              badgeText="Sample workspace · Local session"
+              avatarUrl={null}
+              badgeText={activePersona.profession || 'Demo'}
               timezoneLabel={state.project.timezone}
               accountPath="/demo/profile"
               open={openMenu === 'profile'}
@@ -467,7 +493,7 @@ export function ProjectNavbar({
                 if (next) setActionsCloseSignal((c) => c + 1);
                 setOpenMenu(next ? 'profile' : null);
               }}
-              onSignOut={() => {void endSampleSession();}}
+              onSignOut={() => endSampleSession()}
               onResetDemo={() => setResetModalOpen(true)}
               triggerTestId="profile-menu-trigger"
             />
