@@ -14,10 +14,11 @@ import {
   RefreshCw,
   ShieldAlert,
   Trash2,
-  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { usePrivateProjects } from '../context/PrivateProjectsContext';
+import { useToast } from '../context/ToastContext';
+import { Breadcrumb } from '../components/Breadcrumb';
 import { ApiClientError, privateApi } from '../data/privateApi';
 import {
   COMMON_TIMEZONES,
@@ -39,6 +40,15 @@ import { DeleteProjectModal } from '../components/DeleteProjectModal';
 import { BlueprintReviewStudio } from '../components/BlueprintReviewStudio';
 import { ColorPickerControl } from '../components/ColorPickerControl';
 import { Button } from '../components/Button';
+import { Dialog, DialogContent, DialogFooter } from '../components/Dialog';
+import { DropdownMenu } from '../components/DropdownMenu';
+import { PasswordField } from '../components/PasswordField';
+import { PasswordStrength } from '../components/PasswordStrength';
+import {
+  SettingsSubNavbar,
+  type SettingsSubNavTabId,
+} from '../components/SettingsSubNavbar';
+import { ControlsSettingsPanel } from '../components/ControlsSettingsPanel';
 import {
   seedDefaultDepartments,
   updateDepartmentPinColor,
@@ -77,6 +87,7 @@ export function PrivateProjectSettingsPage() {
   } = usePrivateProjects();
 
   const project = activeProject?.id === projectId ? activeProject : null;
+  const { showToast } = useToast();
   const isContractor = canEditProjectSettings(project?.membership.role);
   const canManagePass = canManageProjectAccess(project?.membership.role);
 
@@ -135,6 +146,20 @@ export function PrivateProjectSettingsPage() {
   const [blobUrlsByAssetId, setBlobUrlsByAssetId] = useState<Record<string, string>>({});
 
   const legacyHistoryRequested = searchParams.get('section') === 'history';
+  const rawTab = searchParams.get('tab');
+  const activeSettingsTab: SettingsSubNavTabId =
+    rawTab === 'controls-workspace' || rawTab === 'controls-general' ? rawTab : 'main';
+
+  const handleSelectSettingsTab = (nextTab: SettingsSubNavTabId) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextTab === 'main') {
+      next.delete('tab');
+    } else {
+      next.set('tab', nextTab);
+    }
+    setSearchParams(next, { replace: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   // 4. Danger zone state
   const [selectedBlueprintId, setSelectedBlueprintId] = useState<string>('');
@@ -145,7 +170,7 @@ export function PrivateProjectSettingsPage() {
   const { activeSection, jumpToSection } = useSectionScrollSpy<PrivateSettingsSectionId>(
     PRIVATE_SETTINGS_SECTIONS,
     'general',
-    { readingLineOffsetPx: 118 }
+    { readingLineOffsetPx: 148 }
   );
 
   useEffect(() => {
@@ -275,6 +300,12 @@ export function PrivateProjectSettingsPage() {
       });
       syncProjectInCache(res.project);
       setGeneralSavedMsg('Project settings saved. Existing project links remain unchanged.');
+      showToast({
+        id: 'project-general-save',
+        title: 'Project settings saved',
+        description: `${res.project.name} details updated.`,
+        tone: 'success',
+      });
     } catch (err) {
       if (err instanceof ApiClientError) {
         if (err.fieldErrors) setGeneralFieldErrors(err.fieldErrors);
@@ -318,6 +349,12 @@ export function PrivateProjectSettingsPage() {
       setPwSuccess(
         'Project password updated on the server. Your account password was not affected.'
       );
+      showToast({
+        id: 'project-password-save',
+        title: 'Project password updated',
+        description: 'Your personal account password was not affected.',
+        tone: 'success',
+      });
     } catch (err) {
       if (err instanceof ApiClientError) {
         if (err.fieldErrors) setPwFieldErrors(err.fieldErrors);
@@ -384,11 +421,17 @@ export function PrivateProjectSettingsPage() {
         }
       );
       syncProjectInCache(res.project);
-      setBlueprintNotice(
+      const noticeMsg =
         mode === 'remove'
           ? `Removed unused draft blueprint ${removeTargetBp.areaName} (${removeTargetBp.sheetCode} ${removeTargetBp.revision}).`
-          : `Retired ${removeTargetBp.areaName} (${removeTargetBp.sheetCode} ${removeTargetBp.revision}). Audit history, Before/After evidence, and other areas remain preserved.`
-      );
+          : `Retired ${removeTargetBp.areaName} (${removeTargetBp.sheetCode} ${removeTargetBp.revision}). Audit history, Before/After evidence, and other areas remain preserved.`;
+      setBlueprintNotice(noticeMsg);
+      showToast({
+        id: 'blueprint-lifecycle',
+        title: mode === 'remove' ? 'Draft blueprint removed' : 'Blueprint retired',
+        description: `${removeTargetBp.areaName} · ${removeTargetBp.sheetCode} ${removeTargetBp.revision}`,
+        tone: 'info',
+      });
       setRemoveTargetBp(null);
       setRemoveImpact(null);
     } catch (err) {
@@ -442,7 +485,7 @@ export function PrivateProjectSettingsPage() {
         <main className="mx-auto w-full max-w-[640px] flex-1 px-4 py-16">
           <section
             data-testid={isForbidden ? 'project-forbidden-state' : 'project-error-state'}
-            className="rounded-xl border border-[#D9DEE2] bg-white p-8 text-center"
+            className="rounded-3xl border border-[#D9DEE2] bg-white p-8 text-center"
           >
             {isForbidden ? (
               <ShieldAlert className="mx-auto h-8 w-8 text-[#B42318]" aria-hidden="true" />
@@ -458,7 +501,7 @@ export function PrivateProjectSettingsPage() {
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
                 to="/projects"
-                className="inline-flex min-h-[44px] items-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+                className="vonta-btn vonta-btn-primary vonta-btn-md"
               >
                 Back to Projects
               </Link>
@@ -490,6 +533,12 @@ export function PrivateProjectSettingsPage() {
   return (
     <div className="min-h-dvh flex flex-col bg-[#F4F3EF] text-[#1B2A4A]">
       <PrivateNavbar inProjectContext projectId={project.id} projectName={project.name} />
+      <SettingsSubNavbar
+        activeTab={activeSettingsTab}
+        onSelectTab={handleSelectSettingsTab}
+        mainTabLabel="Project settings"
+        scopeBadge={project.name}
+      />
 
       <div className="flex min-h-0 flex-1">
         <ContextualRail
@@ -500,17 +549,22 @@ export function PrivateProjectSettingsPage() {
         />
 
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {activeSettingsTab === 'controls-workspace' ? (
+            <ControlsSettingsPanel scope="workspace" />
+          ) : activeSettingsTab === 'controls-general' ? (
+            <ControlsSettingsPanel scope="general" />
+          ) : (
           <div className="mx-auto flex w-full max-w-[1060px] flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
             {/* Local settings section navigation */}
             <aside
               aria-label="Project settings sections"
-              className="w-full shrink-0 lg:sticky lg:top-[84px] lg:w-[208px]"
+              className="w-full shrink-0 lg:sticky lg:top-[116px] lg:w-[208px]"
             >
               {/* L01: Direct Back to Project Overview link at the top of local settings nav */}
               <Link
                 to={`/projects/${project.id}`}
                 data-testid="settings-back-to-overview"
-                className="mb-3 inline-flex min-h-[40px] w-full items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-3 py-2 text-[13px] leading-[18px] font-semibold text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF]"
+                className="vonta-btn vonta-btn-secondary vonta-btn-sm mb-3 w-full justify-start gap-1.5"
               >
                 <ArrowLeft className="h-4 w-4 text-[#A64011]" aria-hidden="true" />
                 <span>Back to Project Overview</span>
@@ -526,24 +580,22 @@ export function PrivateProjectSettingsPage() {
               </div>
 
               <div className="lg:hidden">
-                <label
-                  htmlFor="private-settings-section-select"
-                  className="block text-[12px] font-semibold tracking-wide text-[#4F5C67] uppercase"
-                >
+                <span className="mb-1.5 block text-[12px] font-semibold tracking-wide text-[#4F5C67] uppercase">
                   Settings section
-                </label>
-                <select
-                  id="private-settings-section-select"
-                  value={activeSection}
-                  onChange={(e) => jumpToSection(e.target.value as PrivateSettingsSectionId)}
-                  className="mt-1.5 h-11 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[14px] font-medium text-[#1B2A4A]"
-                >
-                  {PRIVATE_SETTINGS_SECTIONS.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
+                </span>
+                <DropdownMenu
+                  ariaLabel="Settings section"
+                  className="w-full justify-between"
+                  label={
+                    PRIVATE_SETTINGS_SECTIONS.find((s) => s.id === activeSection)?.label ??
+                    PRIVATE_SETTINGS_SECTIONS[0].label
+                  }
+                  items={PRIVATE_SETTINGS_SECTIONS.map((s) => ({
+                    label: s.label,
+                    active: activeSection === s.id,
+                    onSelect: () => jumpToSection(s.id),
+                  }))}
+                />
               </div>
 
               <nav className="hidden space-y-1 lg:block" aria-label="Settings sections">
@@ -572,6 +624,13 @@ export function PrivateProjectSettingsPage() {
             <div className="min-w-0 flex-1 max-w-[780px]">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
+                  <Breadcrumb
+                    items={[
+                      { label: 'Overview', href: routes.overviewPath },
+                      { label: 'Project settings' },
+                    ]}
+                    className="mb-2"
+                  />
                   <h1 className="vonta-page-title text-[#1B2A4A]">
                     Project settings
                   </h1>
@@ -587,7 +646,7 @@ export function PrivateProjectSettingsPage() {
               {!isContractor && (
                 <div
                   role="status"
-                  className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#D9DEE2] bg-white px-4 py-3 text-[14px] text-[#4F5C67]"
+                  className="mt-5 flex items-start gap-2.5 rounded-2xl border border-[#D9DEE2] bg-white px-4 py-3 text-[14px] text-[#4F5C67]"
                 >
                   <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#4F5C67]" aria-hidden="true" />
                   <span>
@@ -603,7 +662,7 @@ export function PrivateProjectSettingsPage() {
                 <div
                   role="status"
                   data-testid="legacy-project-history-notice"
-                  className="mt-4 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#D4652F]/35 bg-[#FFF3EB] p-4 text-[13px] leading-[19px] text-[#1B2A4A]"
+                  className="mt-4 flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[#D4652F]/35 bg-[#FFF3EB] p-4 text-[13px] leading-[19px] text-[#1B2A4A]"
                 >
                   <div className="flex items-start gap-2.5">
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#A64011]" aria-hidden="true" />
@@ -643,7 +702,7 @@ export function PrivateProjectSettingsPage() {
                 <section
                   id="settings-general"
                   aria-labelledby="settings-general-heading"
-                  className="scroll-mt-[84px] rounded-xl border border-[#D9DEE2] bg-white p-6"
+                  className="scroll-mt-[84px] rounded-3xl border border-[#D9DEE2] bg-white p-6"
                 >
                   <form onSubmit={handleSaveGeneral} noValidate>
                     <div className="border-b border-[#D9DEE2] pb-4">
@@ -725,28 +784,25 @@ export function PrivateProjectSettingsPage() {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label
-                    htmlFor="settings-project-timezone"
-                    className="block text-[14px] font-medium text-[#1B2A4A]"
-                  >
+                  <span className="mb-1.5 block text-[14px] font-medium text-[#1B2A4A]">
                     Project timezone
-                  </label>
-                  <select
-                    id="settings-project-timezone"
+                  </span>
+                  <DropdownMenu
+                    ariaLabel="Project timezone"
                     disabled={!isContractor}
-                    value={timezone}
-                    onChange={(e) => {
-                      setTimezone(e.target.value);
-                      setGeneralSavedMsg(null);
-                    }}
-                    className="mt-1.5 h-11 w-full max-w-md rounded-lg border border-[#D9DEE2] bg-white px-3 text-[15px] text-[#1B2A4A] disabled:bg-[#F4F3EF]/60"
-                  >
-                    {COMMON_TIMEZONES.map((tz) => (
-                      <option key={tz.value} value={tz.value}>
-                        {tz.label}
-                      </option>
-                    ))}
-                  </select>
+                    className="w-full max-w-md justify-between"
+                    label={
+                      COMMON_TIMEZONES.find((tz) => tz.value === timezone)?.label ?? timezone
+                    }
+                    items={COMMON_TIMEZONES.map((tz) => ({
+                      label: tz.label,
+                      active: timezone === tz.value,
+                      onSelect: () => {
+                        setTimezone(tz.value);
+                        setGeneralSavedMsg(null);
+                      },
+                    }))}
+                  />
                   <p className="mt-1 text-[13px] leading-[18px] text-[#4F5C67]">
                     Used for daily attendance logs and operational dates across this project.
                   </p>
@@ -761,7 +817,7 @@ export function PrivateProjectSettingsPage() {
               {generalError && (
                 <div
                   role="alert"
-                  className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
+                  className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
                 >
                   <div className="flex items-center gap-2">
                     <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -784,7 +840,7 @@ export function PrivateProjectSettingsPage() {
                 <div
                   role="status"
                   data-testid="general-saved-status"
-                  className="mt-4 flex items-center gap-2 rounded-lg border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
+                  className="mt-4 flex items-center gap-2 rounded-2xl border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
                 >
                   <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{generalSavedMsg}</span>
@@ -831,7 +887,7 @@ export function PrivateProjectSettingsPage() {
             id="settings-departments"
             aria-labelledby="settings-departments-heading"
             data-testid="private-settings-departments-section"
-            className="scroll-mt-[84px] rounded-xl border border-[#D9DEE2] bg-white p-6"
+            className="scroll-mt-[84px] rounded-3xl border border-[#D9DEE2] bg-white p-6"
           >
             <div className="border-b border-[#D9DEE2] pb-4">
               <div className="flex items-center gap-2">
@@ -853,7 +909,7 @@ export function PrivateProjectSettingsPage() {
             {deptColorStatus && (
               <div
                 role="status"
-                className="mt-4 flex items-center gap-2 rounded-lg border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
+                className="mt-4 flex items-center gap-2 rounded-2xl border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{deptColorStatus}</span>
@@ -863,19 +919,18 @@ export function PrivateProjectSettingsPage() {
             {deptColorError && (
               <div
                 role="alert"
-                className="mt-4 flex items-center gap-2 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
+                className="mt-4 flex items-center gap-2 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
               >
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{deptColorError}</span>
               </div>
             )}
 
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="mt-5 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
               {departments.map((dept) => (
                 <div
                   key={dept.id}
                   data-testid={`private-dept-color-card-${dept.slug}`}
-                  className="rounded-xl border border-[#D9DEE2] bg-[#F4F3EF]/35 p-4"
                 >
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -886,7 +941,7 @@ export function PrivateProjectSettingsPage() {
                       />
                       <span className="text-[14px] font-semibold text-[#1B2A4A]">{dept.name}</span>
                     </div>
-                    <code className="rounded bg-white px-2 py-0.5 text-[12px] font-medium text-[#4F5C67]">
+                    <code className="rounded bg-[#F4F3EF] px-2 py-0.5 text-[12px] font-medium text-[#4F5C67]">
                       {dept.defaultPinColor}
                     </code>
                   </div>
@@ -908,6 +963,12 @@ export function PrivateProjectSettingsPage() {
                         setDeptColorStatus(
                           `Updated ${dept.name} default Pin color to ${res.updated.defaultPinColor}.`
                         );
+                        showToast({
+                          id: 'private-dept-color',
+                          title: 'Pin color updated',
+                          description: `${dept.name} default set to ${res.updated.defaultPinColor}.`,
+                          tone: 'success',
+                        });
                       }}
                     />
                   ) : (
@@ -925,7 +986,7 @@ export function PrivateProjectSettingsPage() {
           <section
             id="settings-access"
             aria-labelledby="settings-access-heading"
-            className="scroll-mt-[84px] rounded-xl border border-[#D9DEE2] bg-white p-6"
+            className="scroll-mt-[84px] rounded-3xl border border-[#D9DEE2] bg-white p-6"
           >
             <form onSubmit={handleChangeProjectPassword} noValidate>
               <div className="border-b border-[#D9DEE2] pb-4">
@@ -946,17 +1007,12 @@ export function PrivateProjectSettingsPage() {
               </div>
 
               {canManagePass ? (
-                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div>
-                    <label
-                      htmlFor="project-pw-current"
-                      className="block text-[14px] font-medium text-[#1B2A4A]"
-                    >
-                      Current project password
-                    </label>
-                    <input
+                <div className="mt-5 space-y-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <PasswordField
                       id="project-pw-current"
-                      type="password"
+                      testId="project-pw-current"
+                      label="Current project password"
                       autoComplete="off"
                       value={currentPassword}
                       onChange={(e) => {
@@ -966,55 +1022,14 @@ export function PrivateProjectSettingsPage() {
                           setPwFieldErrors((p) => ({ ...p, currentPassword: undefined }));
                         }
                       }}
-                      aria-invalid={Boolean(pwFieldErrors.currentPassword)}
-                      className="mt-1.5 h-11 w-full rounded-lg border border-[#D9DEE2] px-3 text-[15px] text-[#1B2A4A]"
+                      placeholder="Enter current project password"
+                      error={pwFieldErrors.currentPassword}
                     />
-                    {pwFieldErrors.currentPassword && (
-                      <p role="alert" className="mt-1 text-[13px] font-medium text-[#B42318]">
-                        {pwFieldErrors.currentPassword}
-                      </p>
-                    )}
-                  </div>
 
-                  <div>
-                    <label
-                      htmlFor="project-pw-new"
-                      className="block text-[14px] font-medium text-[#1B2A4A]"
-                    >
-                      New project password
-                    </label>
-                    <input
-                      id="project-pw-new"
-                      type="password"
-                      autoComplete="new-password"
-                      value={newPassword}
-                      onChange={(e) => {
-                        setNewPassword(e.target.value);
-                        setPwSuccess(null);
-                        if (pwFieldErrors.newPassword) {
-                          setPwFieldErrors((p) => ({ ...p, newPassword: undefined }));
-                        }
-                      }}
-                      aria-invalid={Boolean(pwFieldErrors.newPassword)}
-                      className="mt-1.5 h-11 w-full rounded-lg border border-[#D9DEE2] px-3 text-[15px] text-[#1B2A4A]"
-                    />
-                    {pwFieldErrors.newPassword && (
-                      <p role="alert" className="mt-1 text-[13px] font-medium text-[#B42318]">
-                        {pwFieldErrors.newPassword}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="project-pw-confirm"
-                      className="block text-[14px] font-medium text-[#1B2A4A]"
-                    >
-                      Confirm new password
-                    </label>
-                    <input
+                    <PasswordField
                       id="project-pw-confirm"
-                      type="password"
+                      testId="project-pw-confirm"
+                      label="Confirm new password"
                       autoComplete="new-password"
                       value={confirmNewPassword}
                       onChange={(e) => {
@@ -1024,15 +1039,29 @@ export function PrivateProjectSettingsPage() {
                           setPwFieldErrors((p) => ({ ...p, confirmNewPassword: undefined }));
                         }
                       }}
-                      aria-invalid={Boolean(pwFieldErrors.confirmNewPassword)}
-                      className="mt-1.5 h-11 w-full rounded-lg border border-[#D9DEE2] px-3 text-[15px] text-[#1B2A4A]"
+                      placeholder="Re-enter new project password"
+                      error={pwFieldErrors.confirmNewPassword}
                     />
-                    {pwFieldErrors.confirmNewPassword && (
-                      <p role="alert" className="mt-1 text-[13px] font-medium text-[#B42318]">
-                        {pwFieldErrors.confirmNewPassword}
-                      </p>
-                    )}
                   </div>
+
+                  <PasswordStrength
+                    id="project-pw-new"
+                    testId="project-pw-new"
+                    label="New project password"
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onValueChange={(next) => {
+                      setNewPassword(next);
+                      setPwSuccess(null);
+                      if (pwFieldErrors.newPassword) {
+                        setPwFieldErrors((p) => ({ ...p, newPassword: undefined }));
+                      }
+                    }}
+                    placeholder="Create a strong project password"
+                    error={pwFieldErrors.newPassword}
+                    showSuggest
+                  />
                 </div>
               ) : (
                 <p className="mt-4 text-[14px] text-[#4F5C67]">
@@ -1043,7 +1072,7 @@ export function PrivateProjectSettingsPage() {
               {pwError && (
                 <div
                   role="alert"
-                  className="mt-4 flex items-start gap-2 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
+                  className="mt-4 flex items-start gap-2 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{pwError}</span>
@@ -1053,7 +1082,7 @@ export function PrivateProjectSettingsPage() {
               {pwSuccess && (
                 <div
                   role="status"
-                  className="mt-4 flex items-center gap-2 rounded-lg border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
+                  className="mt-4 flex items-center gap-2 rounded-2xl border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
                 >
                   <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{pwSuccess}</span>
@@ -1093,9 +1122,9 @@ export function PrivateProjectSettingsPage() {
           <section
             id="settings-blueprints"
             aria-labelledby="settings-blueprints-heading"
-            className="scroll-mt-[84px] rounded-xl border border-[#D9DEE2] bg-white p-6"
+            className="scroll-mt-[84px] rounded-3xl border border-[#D9DEE2] bg-white"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#D9DEE2] pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#D9DEE2] px-6 py-4">
               <div>
                 <div className="flex items-center gap-2">
                   <FileImage className="h-4 w-4 text-[#4F5C67]" aria-hidden="true" />
@@ -1126,7 +1155,7 @@ export function PrivateProjectSettingsPage() {
             {blueprintNotice && (
               <div
                 role="status"
-                className="mt-4 flex items-center gap-2 rounded-lg border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
+                className="mx-6 mt-4 flex items-center gap-2 rounded-2xl border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{blueprintNotice}</span>
@@ -1134,11 +1163,11 @@ export function PrivateProjectSettingsPage() {
             )}
 
             {visibleBlueprints.length === 0 ? (
-              <div className="mt-4 rounded-lg border border-dashed border-[#D9DEE2] bg-[#F4F3EF]/40 px-4 py-6 text-center text-[14px] text-[#4F5C67]">
+              <div className="px-6 py-8 text-center text-[14px] text-[#4F5C67]">
                 No active blueprint sources registered for this project yet.
               </div>
             ) : (
-              <div className="mt-4 space-y-4">
+              <div>
                 {/* L03: Same clear BlueprintPreview as Overview, showing original source + authorized file actions, with no misplaced History shortcut */}
                 <BlueprintPreview
                   sources={blueprintPreviewSources}
@@ -1190,7 +1219,7 @@ export function PrivateProjectSettingsPage() {
           <section
             id="settings-danger"
             aria-labelledby="settings-danger-heading"
-            className="scroll-mt-[84px] rounded-xl border border-[#B42318]/35 bg-white p-6"
+            className="scroll-mt-[84px] rounded-3xl border border-[#B42318]/35 bg-white p-6"
           >
             <div className="flex items-center gap-2 border-b border-[#B42318]/20 pb-4">
               <AlertTriangle className="h-5 w-5 text-[#B42318]" aria-hidden="true" />
@@ -1210,26 +1239,20 @@ export function PrivateProjectSettingsPage() {
             ) : (
               <div className="mt-4 space-y-5">
                 {visibleBlueprints.length > 0 && selectedDangerBlueprint && (
-                  <div className="rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/40 p-4">
-                    <label
-                      htmlFor="danger-blueprint-select"
-                      className="block text-[14px] font-medium text-[#1B2A4A]"
-                    >
+                  <div>
+                    <span className="mb-1.5 block text-[14px] font-medium text-[#1B2A4A]">
                       Target blueprint
-                    </label>
-                    <select
-                      id="danger-blueprint-select"
-                      value={selectedDangerBlueprint.id}
-                      onChange={(e) => setSelectedBlueprintId(e.target.value)}
-                      className="mt-1.5 h-11 w-full max-w-md rounded-lg border border-[#D9DEE2] bg-white px-3 text-[14px] text-[#1B2A4A]"
-                    >
-                      {visibleBlueprints.map((bp) => (
-                        <option key={bp.id} value={bp.id}>
-                          {bp.areaName} · {bp.sheetCode} {bp.revision} (
-                          {formatBlueprintStatusLabel(bp.status)})
-                        </option>
-                      ))}
-                    </select>
+                    </span>
+                    <DropdownMenu
+                      ariaLabel="Target blueprint"
+                      className="w-full max-w-md justify-between"
+                      label={`${selectedDangerBlueprint.areaName} · ${selectedDangerBlueprint.sheetCode} ${selectedDangerBlueprint.revision} (${formatBlueprintStatusLabel(selectedDangerBlueprint.status)})`}
+                      items={visibleBlueprints.map((bp) => ({
+                        label: `${bp.areaName} · ${bp.sheetCode} ${bp.revision} (${formatBlueprintStatusLabel(bp.status)})`,
+                        active: selectedDangerBlueprint.id === bp.id,
+                        onSelect: () => setSelectedBlueprintId(bp.id),
+                      }))}
+                    />
 
                     <div className="mt-3 flex flex-wrap gap-2.5">
                       <Button
@@ -1277,28 +1300,23 @@ export function PrivateProjectSettingsPage() {
               </div>
             </div>
           </div>
+          )}
         </main>
       </div>
 
       {/* Add Area & Blueprint Modal */}
-      {addAreaModalOpen && accessToken && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B2A4A]/55 p-4"
-          role="dialog"
-          aria-modal="true"
+      <Dialog
+        open={Boolean(addAreaModalOpen && accessToken)}
+        onOpenChange={(next) => {
+          if (!next) setAddAreaModalOpen(false);
+        }}
+      >
+        <DialogContent
+          title="Add area & blueprint"
+          size="xl"
           aria-label="Add area and blueprint"
         >
-          <div className="max-h-[92dvh] w-full max-w-5xl overflow-y-auto rounded-xl border border-[#D9DEE2] bg-[#F4F3EF] p-5 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-[20px] font-bold text-[#1B2A4A]">Add area & blueprint</h2>
-              <button
-                type="button"
-                onClick={() => setAddAreaModalOpen(false)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#D9DEE2] bg-white text-[#4F5C67] hover:text-[#1B2A4A]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
+          {accessToken && (
             <BlueprintReviewStudio
               accessToken={accessToken}
               project={project}
@@ -1309,41 +1327,38 @@ export function PrivateProjectSettingsPage() {
                 setBlueprintNotice(
                   `Published new area blueprint (${res.modelVersion.sheetCode} ${res.modelVersion.revision}, v${res.modelVersion.versionNumber}).`
                 );
+                showToast({
+                  id: 'blueprint-published',
+                  title: 'Area blueprint published',
+                  description: `${res.modelVersion.sheetCode} ${res.modelVersion.revision} (v${res.modelVersion.versionNumber}) is now active.`,
+                  tone: 'success',
+                });
                 setAddAreaModalOpen(false);
               }}
               onCancel={() => setAddAreaModalOpen(false)}
             />
-          </div>
-        </div>
-      )}
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Replace Blueprint Modal */}
-      {replaceTarget && accessToken && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B2A4A]/55 p-4"
-          role="dialog"
-          aria-modal="true"
+      <Dialog
+        open={Boolean(replaceTarget && accessToken)}
+        onOpenChange={(next) => {
+          if (!next) setReplaceTarget(null);
+        }}
+      >
+        <DialogContent
+          title={
+            replaceTarget
+              ? `Replace blueprint · ${project.name} / ${replaceTarget.areaName}`
+              : 'Replace blueprint'
+          }
+          description="The current published model remains active until you review, resolve any impacted Pins, and publish the replacement version."
+          size="xl"
           aria-label="Replace blueprint"
         >
-          <div className="max-h-[92dvh] w-full max-w-5xl overflow-y-auto rounded-xl border border-[#D9DEE2] bg-[#F4F3EF] p-5 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-[20px] font-bold text-[#1B2A4A]">
-                  Replace blueprint · {project.name} / {replaceTarget.areaName}
-                </h2>
-                <p className="text-[13px] text-[#4F5C67]">
-                  The current published model remains active until you review, resolve any impacted
-                  Pins, and publish the replacement version.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setReplaceTarget(null)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#D9DEE2] bg-white text-[#4F5C67] hover:text-[#1B2A4A]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
+          {replaceTarget && accessToken && (
             <BlueprintReviewStudio
               accessToken={accessToken}
               project={project}
@@ -1358,144 +1373,140 @@ export function PrivateProjectSettingsPage() {
                 setBlueprintNotice(
                   `Published replacement blueprint ${res.modelVersion.sheetCode} ${res.modelVersion.revision} (v${res.modelVersion.versionNumber}) for ${replaceTarget.areaName}. Previous model and Before/After evidence remain preserved.`
                 );
+                showToast({
+                  id: 'blueprint-replaced',
+                  title: 'Replacement blueprint published',
+                  description: `${replaceTarget.areaName} updated to v${res.modelVersion.versionNumber}.`,
+                  tone: 'success',
+                });
                 setReplaceTarget(null);
               }}
               onCancel={() => setReplaceTarget(null)}
             />
-          </div>
-        </div>
-      )}
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Remove or Retire Blueprint Confirmation Modal */}
-      {removeTargetBp && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B2A4A]/55 p-4"
-          role="dialog"
-          aria-modal="true"
+      <Dialog
+        open={Boolean(removeTargetBp)}
+        onOpenChange={(next) => {
+          if (!next && !removeBusy) setRemoveTargetBp(null);
+        }}
+      >
+        <DialogContent
+          title="Remove or retire blueprint"
+          size="md"
+          preventClose={removeBusy}
+          testId="remove-blueprint-modal"
           aria-labelledby="remove-blueprint-modal-title"
-          data-testid="remove-blueprint-modal"
         >
-          <div className="w-full max-w-lg rounded-xl border border-[#D9DEE2] bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5 text-[#B42318]" aria-hidden="true" />
-                <h2
-                  id="remove-blueprint-modal-title"
-                  className="text-[18px] font-semibold text-[#1B2A4A]"
-                >
-                  Remove or retire blueprint
-                </h2>
-              </div>
-              <button
-                type="button"
-                disabled={removeBusy}
-                onClick={() => setRemoveTargetBp(null)}
-                className="rounded-lg p-1 text-[#4F5C67] hover:bg-[#F4F3EF]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="mt-3 rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/60 p-3.5 text-[13px] text-[#1B2A4A]">
-              <div>
-                <strong>Project:</strong> {project.name}
-              </div>
-              <div>
-                <strong>Area:</strong> {removeTargetBp.areaName}
-              </div>
-              <div>
-                <strong>Drawing:</strong> {removeTargetBp.sheetCode} {removeTargetBp.revision}
-                {removeTargetBp.fileName ? ` (${removeTargetBp.fileName})` : ''}
-              </div>
-            </div>
-
-            {removeLoadingImpact ? (
-              <p className="mt-4 text-[14px] text-[#4F5C67]">Checking dependent models and Pins…</p>
-            ) : removeImpact ? (
-              <div className="mt-4 space-y-3 text-[13px]">
-                <dl className="grid grid-cols-2 gap-2 rounded-lg border border-[#D9DEE2] p-3">
+          {removeTargetBp && (
+            <div className="space-y-4">
+              <div className="flex items-start gap-2.5 rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/70 p-3.5 text-[13px] text-[#1B2A4A]">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B42318]" aria-hidden="true" />
+                <div className="space-y-0.5">
                   <div>
-                    <dt className="text-[#4F5C67]">Dependent model versions</dt>
-                    <dd className="font-semibold text-[#1B2A4A]">
-                      {removeImpact.dependentModelVersionIds.length}
-                    </dd>
+                    <strong>Project:</strong> {project.name}
                   </div>
                   <div>
-                    <dt className="text-[#4F5C67]">Rooms on active model</dt>
-                    <dd className="font-semibold text-[#1B2A4A]">{removeImpact.roomCount}</dd>
+                    <strong>Area:</strong> {removeTargetBp.areaName}
                   </div>
                   <div>
-                    <dt className="text-[#4F5C67]">Work Pins</dt>
-                    <dd className="font-semibold text-[#1B2A4A]">{removeImpact.pinCount}</dd>
+                    <strong>Drawing:</strong> {removeTargetBp.sheetCode} {removeTargetBp.revision}
+                    {removeTargetBp.fileName ? ` (${removeTargetBp.fileName})` : ''}
                   </div>
-                  <div>
-                    <dt className="text-[#4F5C67]">Before/After evidence</dt>
-                    <dd className="font-semibold text-[#1B2A4A]">{removeImpact.evidenceCount}</dd>
-                  </div>
-                </dl>
-
-                <p className="leading-[19px] text-[#4F5C67]">
-                  {removeImpact.historyRetentionSummary}
-                </p>
-
-                <div>
-                  <label className="block text-[13px] font-medium text-[#1B2A4A]">
-                    Audit reason (optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={removeReason}
-                    onChange={(e) => setRemoveReason(e.target.value)}
-                    placeholder="e.g. Superseded by revised structural sheet"
-                    className="mt-1 h-10 w-full rounded-lg border border-[#D9DEE2] px-3 text-[14px]"
-                  />
                 </div>
               </div>
-            ) : null}
 
-            {removeError && (
-              <div
-                role="alert"
-                className="mt-4 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
-              >
-                {removeError}
-              </div>
-            )}
+              {removeLoadingImpact ? (
+                <p className="text-[14px] text-[#4F5C67]">Checking dependent models and Pins…</p>
+              ) : removeImpact ? (
+                <div className="space-y-3 text-[13px]">
+                  <dl className="grid grid-cols-2 gap-2 rounded-2xl border border-[#D9DEE2] p-3">
+                    <div>
+                      <dt className="text-[#4F5C67]">Dependent model versions</dt>
+                      <dd className="font-semibold text-[#1B2A4A]">
+                        {removeImpact.dependentModelVersionIds.length}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[#4F5C67]">Rooms on active model</dt>
+                      <dd className="font-semibold text-[#1B2A4A]">{removeImpact.roomCount}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[#4F5C67]">Work Pins</dt>
+                      <dd className="font-semibold text-[#1B2A4A]">{removeImpact.pinCount}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[#4F5C67]">Before/After evidence</dt>
+                      <dd className="font-semibold text-[#1B2A4A]">{removeImpact.evidenceCount}</dd>
+                    </div>
+                  </dl>
 
-            <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#D9DEE2] pt-4">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={removeBusy}
-                onClick={() => setRemoveTargetBp(null)}
-              >
-                Cancel
-              </Button>
-              {removeImpact?.canHardRemoveDraft ? (
-                <Button
-                  type="button"
-                  variant="danger"
-                  loading={removeBusy}
-                  disabled={removeBusy}
-                  onClick={() => void handleConfirmRemoveOrRetire('remove')}
+                  <p className="leading-[19px] text-[#4F5C67]">
+                    {removeImpact.historyRetentionSummary}
+                  </p>
+
+                  <div>
+                    <label className="block text-[13px] font-medium text-[#1B2A4A]">
+                      Audit reason (optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={removeReason}
+                      onChange={(e) => setRemoveReason(e.target.value)}
+                      placeholder="e.g. Superseded by revised structural sheet"
+                      className="mt-1 h-10 w-full rounded-xl border border-[#D9DEE2] px-3 text-[14px]"
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {removeError && (
+                <div
+                  role="alert"
+                  className="rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
                 >
-                  {removeBusy ? 'Removing…' : 'Remove unused draft'}
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="danger"
-                  loading={removeBusy}
-                  disabled={removeBusy || removeLoadingImpact || !removeImpact}
-                  onClick={() => void handleConfirmRemoveOrRetire('retire')}
-                >
-                  {removeBusy ? 'Retiring…' : 'Retire blueprint (preserve History)'}
-                </Button>
+                  {removeError}
+                </div>
               )}
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={removeBusy}
+                  onClick={() => setRemoveTargetBp(null)}
+                >
+                  Cancel
+                </Button>
+                {removeImpact?.canHardRemoveDraft ? (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    loading={removeBusy}
+                    disabled={removeBusy}
+                    onClick={() => void handleConfirmRemoveOrRetire('remove')}
+                  >
+                    {removeBusy ? 'Removing…' : 'Remove unused draft'}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    loading={removeBusy}
+                    disabled={removeBusy || removeLoadingImpact || !removeImpact}
+                    onClick={() => void handleConfirmRemoveOrRetire('retire')}
+                  >
+                    {removeBusy ? 'Retiring…' : 'Retire blueprint (preserve History)'}
+                  </Button>
+                )}
+              </DialogFooter>
             </div>
-          </div>
-        </div>
-      )}
+          )}
+        </DialogContent>
+      </Dialog>
 
       <DeleteProjectModal
         open={deleteModalOpen}

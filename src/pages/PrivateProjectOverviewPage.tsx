@@ -32,6 +32,9 @@ import { OverviewBlueprintRailSlot } from '../components/OverviewBlueprintRailSl
 import { OverviewKpiRow } from '../components/OverviewKpiRow';
 import { BlueprintLightboxModal } from '../components/BlueprintLightboxModal';
 import { DepartmentDashboardSection } from '../components/DepartmentDashboardSection';
+import { Button } from '../components/Button';
+import { StatusExplanationPopover } from '../components/Popover';
+import { resolveStatusExplanation } from '../utils/feedbackPrimitives';
 import { LiveBudget } from './LiveBudget';
 import type { DepartmentAttendanceDayMetric } from '../domain/attendanceEngine';
 
@@ -189,7 +192,7 @@ export function PrivateProjectOverviewPage() {
         <main className="mx-auto w-full max-w-[640px] flex-1 px-4 py-16">
           <section
             data-testid={isForbidden ? 'project-forbidden-state' : 'project-error-state'}
-            className="rounded-xl border border-[#D9DEE2] bg-white p-8 text-center"
+            className="rounded-3xl border border-[#D9DEE2] bg-white p-8 text-center"
           >
             {isForbidden ? (
               <ShieldAlert className="mx-auto h-8 w-8 text-[#B42318]" aria-hidden="true" />
@@ -205,19 +208,19 @@ export function PrivateProjectOverviewPage() {
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
                 to="/projects"
-                className="inline-flex min-h-[44px] items-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+                className="vonta-btn vonta-btn-primary vonta-btn-md"
               >
                 Back to Projects
               </Link>
               {!isForbidden && (
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() => void loadActiveProject(projectId)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                 >
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   Retry
-                </button>
+                </Button>
               )}
             </div>
           </section>
@@ -274,22 +277,34 @@ export function PrivateProjectOverviewPage() {
             {/* Upper Band: Left Context & Open Workspace | Right Blueprint Summary Hub */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(300px,350px)_minmax(0,1fr)] lg:items-stretch xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]">
               <div className="flex min-w-0 flex-col gap-5">
-                <section className="flex flex-1 flex-col justify-between rounded-xl border border-[#D9DEE2] bg-white p-6">
+                <section className="flex flex-1 flex-col justify-between rounded-3xl border border-[#D9DEE2] bg-white p-6">
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] leading-[18px]">
                       <span className="font-semibold text-[#1B2A4A]">
                         {formatRoleLabel(project.membership.role, project.membership)}
                       </span>
-                      <span
-                        data-testid="overview-setup-status"
-                        className={`rounded px-2 py-0.5 font-medium ${
-                          project.status === 'ready' || project.status === 'active'
-                            ? 'bg-[#DCFCE7] text-[#166534]'
-                            : 'bg-[#FFF3EB] text-[#A64011]'
-                        }`}
-                      >
-                        {formatProjectSetupStatusLabel(project.status)}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          data-testid="overview-setup-status"
+                          className={`rounded-full px-2.5 py-0.5 text-[12px] font-medium ${
+                            project.status === 'ready' || project.status === 'active'
+                              ? 'bg-[#DCFCE7] text-[#166534]'
+                              : 'bg-[#FFF3EB] text-[#A64011]'
+                          }`}
+                        >
+                          {formatProjectSetupStatusLabel(project.status)}
+                        </span>
+                        <StatusExplanationPopover
+                          {...resolveStatusExplanation(
+                            project.status === 'ready' || project.status === 'active'
+                              ? 'project-ready'
+                              : 'project-draft'
+                          )}
+                          triggerTestId="overview-status-why-trigger"
+                          testId="overview-status-why-popover"
+                          align="end"
+                        />
+                      </div>
                     </div>
 
                     <h1 className="vonta-page-title mt-2 text-[#1B2A4A]">
@@ -325,8 +340,8 @@ export function PrivateProjectOverviewPage() {
                     </dl>
 
                     {project.status === 'draft' && isContractor && (
-                      <div className="mt-4 rounded-lg border border-[#D4652F]/40 bg-[#FFF3EB]/60 p-4">
-                        <div className="text-[14px] font-semibold text-[#1B2A4A]">
+                      <div className="mt-4 border-t border-[#D9DEE2] pt-4">
+                        <div className="text-[14px] font-semibold text-[#A64011]">
                           Blueprint publication required
                         </div>
                         <p className="mt-1 text-[13px] leading-[18px] text-[#4F5C67]">
@@ -336,7 +351,7 @@ export function PrivateProjectOverviewPage() {
                         <Link
                           to="/projects/new"
                           data-testid="resume-setup-wizard-cta"
-                          className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+                          className="vonta-btn vonta-btn-primary vonta-btn-sm mt-3 gap-1.5"
                         >
                           Resume setup wizard
                           <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -355,7 +370,7 @@ export function PrivateProjectOverviewPage() {
                     <Link
                       to={routes.workspacePath}
                       data-testid="open-workspace-cta"
-                      className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+                      className="vonta-btn vonta-btn-primary vonta-btn-md shrink-0 gap-2"
                     >
                       <Box className="h-4 w-4" aria-hidden="true" />
                       Open workspace
@@ -414,7 +429,7 @@ export function PrivateProjectOverviewPage() {
             </div>
 
             {/* Building Areas & Recent Activity */}
-            <section className="mt-6 rounded-xl border border-[#D9DEE2] bg-white p-6">
+            <section className="mt-6 rounded-3xl border border-[#D9DEE2] bg-white p-6">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-[18px] leading-[24px] font-semibold text-[#1B2A4A]">
                   <Layers className="h-4 w-4 text-[#4F5C67]" aria-hidden="true" />
@@ -435,7 +450,7 @@ export function PrivateProjectOverviewPage() {
                   your first area.
                 </p>
               ) : (
-                <ul className="mt-3 divide-y divide-[#D9DEE2] rounded-lg border border-[#D9DEE2]">
+                <ul className="mt-4 divide-y divide-[#E6E8EB] border-t border-[#E6E8EB]">
                   {areas.map((area) => {
                     const activeModel = modelVersions.find(
                       (v) => v.id === area.activeModelVersionId && v.status === 'published'
@@ -444,7 +459,7 @@ export function PrivateProjectOverviewPage() {
                     return (
                       <li
                         key={area.id}
-                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[14px]"
+                        className="flex flex-wrap items-center justify-between gap-2 py-3 text-[14px] last:pb-0"
                       >
                         <div>
                           <div className="font-semibold text-[#1B2A4A]">{area.name}</div>

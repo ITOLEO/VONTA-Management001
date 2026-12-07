@@ -33,6 +33,8 @@ import {
 } from '../domain/blueprintGeometry';
 import { SpatialViewport3D } from './SpatialViewport3D';
 import { Button } from './Button';
+import { DropdownMenu } from './DropdownMenu';
+import { FileDropzone } from './FileDropzone';
 
 interface BlueprintReviewStudioProps {
   accessToken: string;
@@ -208,11 +210,15 @@ export function BlueprintReviewStudio({
     [pointA, pointB, imageWidthPx, imageHeightPx, knownLengthMm]
   );
 
-  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const processSelectedFile = async (file: File | null) => {
     setFileError(null);
     setSubmitError(null);
-    const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file) {
+      setSelectedFile(null);
+      setFileBase64('');
+      setLocalPreviewUrl(null);
+      return;
+    }
 
     const check = validateBlueprintUploadFile({
       fileName: file.name,
@@ -441,7 +447,7 @@ export function BlueprintReviewStudio({
     <div className="space-y-6" data-testid="blueprint-review-studio">
       {/* Replacement Comparison Context Banner */}
       {mode === 'replace' && replacesModelVersion && (
-        <div className="rounded-xl border border-[#D4652F]/40 bg-[#FFF8F4] p-4 text-[14px]">
+        <div className="rounded-2xl border border-[#D4652F]/40 bg-[#FFF8F4] p-4 text-[14px]">
           <div className="font-semibold text-[#1B2A4A]">
             Replacing blueprint for {targetAreaName || activeAsset?.areaName}
           </div>
@@ -506,7 +512,7 @@ export function BlueprintReviewStudio({
           </div>
 
           {mode === 'add-area' && (
-            <label className="flex items-start gap-2.5 rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/50 p-3 text-[13px] text-[#1B2A4A]">
+            <label className="flex items-start gap-2.5 rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/50 p-3 text-[13px] text-[#1B2A4A]">
               <input
                 type="checkbox"
                 checked={isRegisteredInCommonFrame}
@@ -522,35 +528,24 @@ export function BlueprintReviewStudio({
           )}
 
           {/* File dropzone */}
-          <div className="rounded-xl border border-dashed border-[#D9DEE2] bg-[#F4F3EF]/50 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <FileUp className="mt-0.5 h-5 w-5 shrink-0 text-[#A64011]" aria-hidden="true" />
-                <div>
-                  <div className="text-[14px] font-semibold text-[#1B2A4A]">
-                    Single-floor dimensioned blueprint (PDF, PNG, or JPG)
-                  </div>
-                  <p className="text-[13px] text-[#4F5C67]">
-                    {selectedFile
-                      ? `${selectedFile.name} (${Math.max(1, Math.round(selectedFile.size / 1024))} KB)`
-                      : 'Stored privately for authorized project members only (max 12 MB).'}
-                  </p>
-                </div>
-              </div>
-              <label className="inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border border-[#D9DEE2] bg-white px-4 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]">
-                Choose blueprint file
-                <input
-                  type="file"
-                  data-testid="blueprint-file-input"
-                  accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-                  className="sr-only"
-                  onChange={handleFileSelected}
-                />
-              </label>
-            </div>
+          <div className="space-y-3">
+            <FileDropzone
+              multiple={false}
+              maxFiles={1}
+              maxSize={12 * 1024 * 1024}
+              compactAt={1}
+              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+              inputTestId="blueprint-file-input"
+              label="Single-floor dimensioned blueprint (PDF, PNG, or JPG)"
+              description="Drop, paste, or choose a blueprint file from your device"
+              note="Stored privately for authorized project members only (max 12 MB)."
+              onFilesChange={(files) => {
+                void processSelectedFile(files[0] ?? null);
+              }}
+            />
 
             {selectedFile?.type === 'application/pdf' && (
-              <div className="mt-3 flex items-center gap-3 border-t border-[#D9DEE2] pt-3">
+              <div className="flex items-center gap-3 rounded-2xl border border-[#D9DEE2] bg-white px-4 py-3">
                 <label htmlFor="bp-plan-page" className="text-[13px] font-medium text-[#1B2A4A]">
                   PDF plan page number
                 </label>
@@ -568,7 +563,7 @@ export function BlueprintReviewStudio({
             {fileError && (
               <div
                 role="alert"
-                className="mt-3 flex items-center gap-2 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] px-3 py-2 text-[13px] font-medium text-[#B42318]"
+                className="flex items-center gap-2 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] px-3 py-2 text-[13px] font-medium text-[#B42318]"
               >
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{fileError}</span>
@@ -577,7 +572,7 @@ export function BlueprintReviewStudio({
           </div>
 
           {/* Interactive 2D Calibration Canvas & Dimension Controls */}
-          <div className="rounded-xl border border-[#D9DEE2] bg-white p-5">
+          <div className="rounded-3xl border border-[#D9DEE2] bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Ruler className="h-4 w-4 text-[#A64011]" aria-hidden="true" />
@@ -593,7 +588,7 @@ export function BlueprintReviewStudio({
             {previewImgSrc && (
               <div
                 onClick={handleCanvasCalibrationClick}
-                className="relative mt-3 cursor-crosshair overflow-hidden rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]"
+                className="relative mt-3 cursor-crosshair overflow-hidden rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]"
               >
                 <img
                   src={previewImgSrc}
@@ -640,16 +635,15 @@ export function BlueprintReviewStudio({
                     placeholder={unit === 'm' ? 'e.g. 9.6' : unit === 'cm' ? 'e.g. 960' : 'e.g. 9600'}
                     className="h-11 w-full rounded-lg border border-[#D9DEE2] px-3 text-[15px] text-[#1B2A4A]"
                   />
-                  <select
-                    aria-label="Calibration unit"
-                    value={unit}
-                    onChange={(e) => setUnit(e.target.value as CalibrationUnit)}
-                    className="h-11 rounded-lg border border-[#D9DEE2] bg-white px-2.5 text-[14px] font-medium text-[#1B2A4A]"
-                  >
-                    <option value="mm">mm</option>
-                    <option value="cm">cm</option>
-                    <option value="m">m</option>
-                  </select>
+                  <DropdownMenu
+                    ariaLabel="Calibration unit"
+                    label={unit}
+                    items={(['mm', 'cm', 'm'] as CalibrationUnit[]).map((u) => ({
+                      label: u,
+                      active: unit === u,
+                      onSelect: () => setUnit(u),
+                    }))}
+                  />
                 </div>
                 <p className="mt-1 text-[12px] text-[#4F5C67] tabular-nums">
                   {scaleResult.ok
@@ -715,7 +709,7 @@ export function BlueprintReviewStudio({
           </div>
 
           {uploading && (
-            <div className="rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/60 p-3.5">
+            <div className="rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/60 p-3.5">
               <div className="flex justify-between text-[13px] font-medium text-[#1B2A4A]">
                 <span>Uploading blueprint &amp; running server extraction…</span>
                 <span className="tabular-nums">{uploadPercent}%</span>
@@ -732,7 +726,7 @@ export function BlueprintReviewStudio({
           {submitError && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
+              className="flex items-start gap-2 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{submitError}</span>
@@ -762,7 +756,7 @@ export function BlueprintReviewStudio({
           {/* Durable Job Status Banner */}
           <div
             data-testid="processing-job-status-banner"
-            className={`rounded-xl border p-4 ${
+            className={`rounded-3xl border p-4 ${
               activeJob.status === 'failed'
                 ? 'border-[#B42318]/40 bg-[#FEF3F2]'
                 : activeJob.status === 'published'
@@ -820,7 +814,7 @@ export function BlueprintReviewStudio({
 
           {/* Explicit Contractor Manual Calibrated Drafting when AI failed/unavailable */}
           {!editingProposal && activeJob.status === 'failed' && activeAsset && (
-            <div className="rounded-xl border border-[#D9DEE2] bg-white p-5">
+            <div className="rounded-3xl border border-[#D9DEE2] bg-white p-5">
               <h3 className="text-[16px] font-semibold text-[#1B2A4A]">
                 Draft calibrated walls manually for review
               </h3>
@@ -878,14 +872,14 @@ export function BlueprintReviewStudio({
           {/* Side-by-Side 2D Blueprint + Live 3D Deterministic Review */}
           {activeJob.builtModel && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <div className="rounded-xl border border-[#D9DEE2] bg-white p-4">
+              <div className="rounded-3xl border border-[#D9DEE2] bg-white p-4">
                 <div className="mb-2 flex items-center justify-between text-[14px] font-semibold text-[#1B2A4A]">
                   <span>2D Blueprint Source</span>
                   <span className="text-[12px] font-normal text-[#4F5C67]">
                     {activeAsset?.sheetCode} {activeAsset?.revision}
                   </span>
                 </div>
-                <div className="flex h-[300px] items-center justify-center overflow-hidden rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]">
+                <div className="flex h-[300px] items-center justify-center overflow-hidden rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]">
                   {previewImgSrc ? (
                     <img
                       src={previewImgSrc}
@@ -900,7 +894,7 @@ export function BlueprintReviewStudio({
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#D9DEE2] bg-white p-4">
+              <div className="rounded-3xl border border-[#D9DEE2] bg-white p-4">
                 <div className="mb-2 flex items-center justify-between text-[14px] font-semibold text-[#1B2A4A]">
                   <span className="inline-flex items-center gap-1.5">
                     <Box className="h-4 w-4 text-[#A64011]" aria-hidden="true" />
@@ -912,7 +906,7 @@ export function BlueprintReviewStudio({
                     {activeJob.builtModel.wallCount} walls
                   </span>
                 </div>
-                <div className="h-[300px] overflow-hidden rounded-lg border border-[#D9DEE2]">
+                <div className="h-[300px] overflow-hidden rounded-2xl border border-[#D9DEE2]">
                   <SpatialViewport3D
                     model={activeJob.builtModel}
                     pins={[]}
@@ -936,7 +930,7 @@ export function BlueprintReviewStudio({
 
           {/* Editable Wall & Room Geometry Inspector */}
           {editingProposal && activeJob.status !== 'published' && (
-            <div className="rounded-xl border border-[#D9DEE2] bg-white p-5">
+            <div className="rounded-3xl border border-[#D9DEE2] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D9DEE2] pb-3">
                 <div className="flex items-center gap-2">
                   <Layers className="h-4 w-4 text-[#1B2A4A]" aria-hidden="true" />
@@ -1091,7 +1085,7 @@ export function BlueprintReviewStudio({
               {proposalError && (
                 <div
                   role="alert"
-                  className="mt-3 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
+                  className="mt-3 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
                 >
                   {proposalError}
                 </div>
@@ -1103,7 +1097,7 @@ export function BlueprintReviewStudio({
           {affectedPins.length > 0 && activeJob.builtModel && (
             <div
               data-testid="pin-remap-impact-panel"
-              className="rounded-xl border border-[#B42318]/35 bg-[#FEF3F2]/60 p-5"
+              className="rounded-3xl border border-[#B42318]/35 bg-[#FEF3F2]/60 p-5"
             >
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#B42318]" aria-hidden="true" />
@@ -1132,7 +1126,7 @@ export function BlueprintReviewStudio({
                   return (
                     <li
                       key={imp.pinId}
-                      className="rounded-lg border border-[#D9DEE2] bg-white p-3.5 text-[13px]"
+                      className="rounded-2xl border border-[#D9DEE2] bg-white p-3.5 text-[13px]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold text-[#1B2A4A]">
@@ -1145,57 +1139,74 @@ export function BlueprintReviewStudio({
                       <p className="mt-1 text-[#B42318]">{imp.reason}</p>
 
                       <div className="mt-3 flex flex-wrap items-center gap-3">
-                        <select
-                          aria-label={`Action for ${imp.title}`}
-                          value={decision.action}
-                          onChange={(e) => {
-                            const action = e.target.value as 'remap' | 'revalidate';
-                            setPinDecisions((prev) => ({
-                              ...prev,
-                              [imp.pinId]: {
-                                ...decision,
-                                action,
-                                targetElementId:
-                                  action === 'remap'
-                                    ? decision.targetElementId || wallOptions[0]?.id
-                                    : undefined,
-                                targetElementName:
-                                  action === 'remap'
-                                    ? decision.targetElementName || wallOptions[0]?.name
-                                    : undefined,
+                        <DropdownMenu
+                          size="sm"
+                          ariaLabel={`Action for ${imp.title}`}
+                          label={
+                            decision.action === 'remap'
+                              ? 'Remap to element in new revision'
+                              : 'Explicitly revalidate existing anchor'
+                          }
+                          items={[
+                            {
+                              label: 'Remap to element in new revision',
+                              active: decision.action === 'remap',
+                              onSelect: () => {
+                                setPinDecisions((prev) => ({
+                                  ...prev,
+                                  [imp.pinId]: {
+                                    ...decision,
+                                    action: 'remap',
+                                    targetElementId: decision.targetElementId || wallOptions[0]?.id,
+                                    targetElementName:
+                                      decision.targetElementName || wallOptions[0]?.name,
+                                  },
+                                }));
                               },
-                            }));
-                          }}
-                          className="h-9 rounded-lg border border-[#D9DEE2] bg-white px-2.5 text-[13px]"
-                        >
-                          <option value="remap">Remap to element in new revision</option>
-                          <option value="revalidate">Explicitly revalidate existing anchor</option>
-                        </select>
+                            },
+                            {
+                              label: 'Explicitly revalidate existing anchor',
+                              active: decision.action === 'revalidate',
+                              onSelect: () => {
+                                setPinDecisions((prev) => ({
+                                  ...prev,
+                                  [imp.pinId]: {
+                                    ...decision,
+                                    action: 'revalidate',
+                                    targetElementId: undefined,
+                                    targetElementName: undefined,
+                                  },
+                                }));
+                              },
+                            },
+                          ]}
+                        />
 
                         {decision.action === 'remap' && (
-                          <select
-                            aria-label={`Target wall for ${imp.title}`}
-                            value={decision.targetElementId || wallOptions[0]?.id || ''}
-                            onChange={(e) => {
-                              const el = wallOptions.find((w) => w.id === e.target.value);
-                              setPinDecisions((prev) => ({
-                                ...prev,
-                                [imp.pinId]: {
-                                  ...decision,
-                                  action: 'remap',
-                                  targetElementId: el?.id,
-                                  targetElementName: el?.name,
-                                },
-                              }));
-                            }}
-                            className="h-9 rounded-lg border border-[#D9DEE2] bg-white px-2.5 text-[13px]"
-                          >
-                            {wallOptions.map((w) => (
-                              <option key={w.id} value={w.id}>
-                                {w.name} ({w.id})
-                              </option>
-                            ))}
-                          </select>
+                          <DropdownMenu
+                            size="sm"
+                            ariaLabel={`Target wall for ${imp.title}`}
+                            label={(() => {
+                              const currentId = decision.targetElementId || wallOptions[0]?.id || '';
+                              const current = wallOptions.find((w) => w.id === currentId);
+                              return current ? `${current.name} (${current.id})` : 'Select element';
+                            })()}
+                            items={wallOptions.map((w) => ({
+                              label: `${w.name} (${w.id})`,
+                              active: (decision.targetElementId || wallOptions[0]?.id) === w.id,
+                              onSelect: () => {
+                                setPinDecisions((prev) => ({
+                                  ...prev,
+                                  [imp.pinId]: {
+                                    ...decision,
+                                    action: 'remap',
+                                    targetElementId: w.id,
+                                    targetElementName: w.name,
+                                  },
+                                }));
+                              },
+                            }))}
+                          />
                         )}
                       </div>
                     </li>
@@ -1207,7 +1218,7 @@ export function BlueprintReviewStudio({
 
           {/* Contractor Verification & Publication Gate */}
           {activeJob.builtModel && activeJob.status !== 'published' && (
-            <div className="rounded-xl border border-[#D9DEE2] bg-white p-5">
+            <div className="rounded-3xl border border-[#D9DEE2] bg-white p-5">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5 text-[#166534]" aria-hidden="true" />
                 <h3 className="text-[16px] font-semibold text-[#1B2A4A]">
@@ -1249,7 +1260,7 @@ export function BlueprintReviewStudio({
               {publishError && (
                 <div
                   role="alert"
-                  className="mt-3 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
+                  className="mt-3 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
                 >
                   {publishError}
                 </div>

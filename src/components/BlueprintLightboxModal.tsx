@@ -159,7 +159,7 @@ export function BlueprintLightboxModal({
               to={getSheetDetailPath(activeSheet.id)}
               onClick={onClose}
               data-testid="lightbox-open-drawing"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#A64011] px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-[#8C350E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="vonta-btn vonta-btn-primary vonta-btn-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               Open drawing
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -171,7 +171,7 @@ export function BlueprintLightboxModal({
             onClick={onClose}
             aria-label="Close blueprint gallery"
             data-testid="lightbox-close-btn"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/20 text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -215,7 +215,7 @@ export function BlueprintLightboxModal({
             )}
 
             {activePreviewSrc ? (
-              <div className="flex max-h-[calc(100dvh-230px)] w-full items-center justify-center overflow-hidden rounded-xl border border-white/20 bg-white p-2 shadow-2xl">
+              <div className="flex max-h-[calc(100dvh-230px)] w-full items-center justify-center overflow-hidden rounded-3xl border border-white/20 bg-white p-2 shadow-2xl">
                 <img
                   src={activePreviewSrc}
                   alt={`${activeSheet.sheetCode} ${activeSheet.title}`}
@@ -225,7 +225,7 @@ export function BlueprintLightboxModal({
             ) : (
               <div
                 data-testid="lightbox-missing-preview"
-                className="flex h-[320px] w-full max-w-[640px] flex-col items-center justify-center rounded-xl border border-white/20 bg-[#1B2A4A] p-6 text-center"
+                className="flex h-[320px] w-full max-w-[640px] flex-col items-center justify-center rounded-3xl border border-white/20 bg-[#1B2A4A] p-6 text-center"
               >
                 <FileWarning className="h-9 w-9 text-[#F39C6B]" aria-hidden="true" />
                 <p className="mt-3 text-[15px] font-semibold text-white">
@@ -274,7 +274,7 @@ export function BlueprintLightboxModal({
                 aria-label={`${sheet.sheetCode} ${sheet.title}`}
                 aria-current={isActive ? 'true' : undefined}
                 onClick={() => setActiveIndex(idx)}
-                className={`group flex w-[112px] shrink-0 flex-col overflow-hidden rounded-lg border text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white ${
+                className={`group flex w-[112px] shrink-0 flex-col overflow-hidden rounded-xl border text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white ${
                   isActive
                     ? 'border-[#F39C6B] ring-2 ring-[#F39C6B]/60'
                     : 'border-white/15 hover:border-white/50'

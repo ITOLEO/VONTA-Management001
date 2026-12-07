@@ -16,6 +16,10 @@ import {
   type DashboardGranularity,
   type DashboardValueMode,
 } from '../domain/dashboardAnalytics';
+import SegmentedControl from './SegmentedControl';
+import { DatePicker } from './DatePicker';
+import { ChipGroup } from './ChipGroup';
+import { formatIsoDateLocal, parseIsoDateLocal } from '../utils/datePickerHelpers';
 
 export interface DepartmentDashboardSectionProps {
   pins: SpatialPin[];
@@ -238,10 +242,10 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
     <section
       data-testid="overview-department-dashboard"
       aria-labelledby="department-ops-heading"
-      className="space-y-5 rounded-xl border border-[#D9DEE2] bg-white p-5 lg:p-6"
+      className="space-y-4"
     >
-      {/* Shared Filter & Controls Header */}
-      <div className="flex flex-col gap-3 border-b border-[#E6E8EB] pb-4">
+      {/* Shared Filter & Controls Header (unboxed directly on page canvas) */}
+      <div className="flex flex-col gap-3 pb-1">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2
@@ -258,128 +262,74 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
 
           {/* Date + Granularity + Count/Percent controls */}
           <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label="Date granularity"
-              className="inline-flex rounded-lg border border-[#D9DEE2] bg-[#FAF9F6] p-0.5"
-            >
-              {(
-                [
-                  { id: 'day', label: 'Day' },
-                  { id: 'month', label: 'Month' },
-                  { id: 'year', label: 'Year' },
-                ] as const
-              ).map(({ id, label }) => (
-                <button
-                  key={id}
-                  type="button"
-                  data-testid={`ops-granularity-${id}`}
-                  aria-pressed={granularity === id}
-                  onClick={() => setGranularity(id)}
-                  className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                    granularity === id
-                      ? 'bg-[#1B2A4A] text-white'
-                      : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              size="sm"
+              label="Date granularity"
+              value={granularity}
+              onValueChange={(next) => setGranularity(next as DashboardGranularity)}
+              options={[
+                { value: 'day', label: 'Day', testId: 'ops-granularity-day' },
+                { value: 'month', label: 'Month', testId: 'ops-granularity-month' },
+                { value: 'year', label: 'Year', testId: 'ops-granularity-year' },
+              ]}
+            />
 
-            <label className="inline-flex items-center">
-              <span className="sr-only">Reference date</span>
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value || defaultSelectedDate)}
-                data-testid="ops-date-input"
-                className="h-8 rounded-lg border border-[#D9DEE2] bg-white px-2.5 text-[12px] font-medium text-[#1B2A4A] tabular-nums focus:border-[#0B63CE] focus:outline-none"
-              />
-            </label>
+            <DatePicker
+              label="Reference date"
+              hideLabel
+              size="sm"
+              align="end"
+              allowClear={false}
+              showToday
+              value={parseIsoDateLocal(selectedDate)}
+              onChange={(d) => {
+                if (d) setSelectedDate(formatIsoDateLocal(d));
+              }}
+              testId="ops-date-input"
+            />
 
-            <div
-              role="group"
-              aria-label="Value display mode"
-              className="inline-flex rounded-lg border border-[#D9DEE2] bg-[#FAF9F6] p-0.5"
-            >
-              <button
-                type="button"
-                data-testid="ops-mode-count"
-                aria-pressed={valueMode === 'count'}
-                onClick={() => setValueMode('count')}
-                className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                  valueMode === 'count'
-                    ? 'bg-[#1B2A4A] text-white'
-                    : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                }`}
-              >
-                Count
-              </button>
-              <button
-                type="button"
-                data-testid="ops-mode-percent"
-                aria-label="Show percentages"
-                title="Show percentages"
-                aria-pressed={valueMode === 'percent'}
-                onClick={() => setValueMode('percent')}
-                className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                  valueMode === 'percent'
-                    ? 'bg-[#1B2A4A] text-white'
-                    : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                }`}
-              >
-                <span aria-hidden="true">%</span>
-              </button>
-            </div>
+            <SegmentedControl
+              size="sm"
+              label="Value display mode"
+              value={valueMode}
+              onValueChange={(next) => setValueMode(next as DashboardValueMode)}
+              options={[
+                { value: 'count', label: 'Count', testId: 'ops-mode-count' },
+                {
+                  value: 'percent',
+                  label: '%',
+                  ariaLabel: 'Show percentages',
+                  title: 'Show percentages',
+                  testId: 'ops-mode-percent',
+                },
+              ]}
+            />
           </div>
         </div>
 
         {/* Shared Department Filter Strip (includes 5th+ catalog departments) */}
-        <div
-          role="group"
-          aria-label="Filter operational charts by department"
-          data-testid="dashboard-department-filter"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          <Filter className="mr-1 h-4 w-4 text-[#4F5C67]" aria-hidden="true" />
-          <button
-            type="button"
-            data-testid="dept-filter-all"
-            aria-pressed={selectedDepartment === 'All'}
-            onClick={() => setSelectedDepartment('All')}
-            className={`rounded-lg border px-3 py-1.5 text-[13px] font-medium transition-colors ${
-              selectedDepartment === 'All'
-                ? 'border-[#1B2A4A] bg-[#1B2A4A] text-white'
-                : 'border-[#D9DEE2] bg-[#FAF9F6] text-[#1B2A4A] hover:bg-[#F4F3EF]'
-            }`}
-          >
-            All
-          </button>
-          {catalogDepartments.map((dept) => {
-            const active = selectedDepartment === dept.name;
-            return (
-              <button
-                key={dept.id}
-                type="button"
-                data-testid={`dept-filter-${dept.slug}`}
-                aria-pressed={active}
-                onClick={() => setSelectedDepartment(dept.name)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                  active
-                    ? 'border-[#1B2A4A] bg-[#1B2A4A] text-white'
-                    : 'border-[#D9DEE2] bg-[#FAF9F6] text-[#1B2A4A] hover:bg-[#F4F3EF]'
-                }`}
-              >
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: dept.defaultPinColor }}
-                  aria-hidden="true"
-                />
-                {dept.name}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-2">
+          <Filter className="h-4 w-4 shrink-0 text-[#4F5C67]" aria-hidden="true" />
+          <ChipGroup
+            size="sm"
+            multiple={false}
+            allowDeselect={selectedDepartment !== 'All'}
+            label="Filter operational charts by department"
+            testId="dashboard-department-filter"
+            value={[selectedDepartment]}
+            onValueChange={(next) =>
+              setSelectedDepartment((next[0] as Department | undefined) ?? 'All')
+            }
+            options={[
+              { value: 'All', label: 'All', testId: 'dept-filter-all' },
+              ...catalogDepartments.map((dept) => ({
+                value: dept.name,
+                label: dept.name,
+                dotColor: dept.defaultPinColor,
+                testId: `dept-filter-${dept.slug}`,
+              })),
+            ]}
+          />
         </div>
       </div>
 
@@ -417,7 +367,7 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
           {/* Card 1: Approved Pins Ring (Independent of Attendance; No Decorative Corner Check Icon) */}
           <article
             data-testid="dashboard-approved-donut"
-            className="flex h-[360px] shrink-0 flex-col overflow-hidden rounded-xl border border-[#E6E8EB] bg-[#FAF9F6] p-4 md:w-[340px] md:snap-start lg:w-auto"
+            className="flex h-[360px] shrink-0 flex-col overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white px-5 py-4 md:w-[340px] md:snap-start lg:w-auto"
           >
             {/* Common Header (44px) */}
             <div
@@ -507,21 +457,21 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
             {/* Common Footer (60px) */}
             <div
               data-testid="ops-card-footer-approved"
-              className="grid h-[60px] shrink-0 grid-cols-3 items-center gap-2 border-t border-[#E6E8EB] pt-2 text-center text-[12px] tabular-nums"
+              className="grid h-[60px] shrink-0 grid-cols-3 items-center divide-x divide-[#E6E8EB] border-t border-[#E6E8EB] pt-2 text-center text-[12px] tabular-nums"
             >
-              <div className="rounded-lg border border-[#E6E8EB] bg-white px-2 py-1">
+              <div className="px-2">
                 <div className="leading-[16px] font-bold text-[#1B2A4A]">
                   {approvedRing.pendingReviewCount}
                 </div>
                 <div className="truncate text-[11px] leading-[14px] text-[#4F5C67]">Pending QC</div>
               </div>
-              <div className="rounded-lg border border-[#E6E8EB] bg-white px-2 py-1">
+              <div className="px-2">
                 <div className="leading-[16px] font-bold text-[#1B2A4A]">
                   {approvedRing.inProgressCount}
                 </div>
                 <div className="truncate text-[11px] leading-[14px] text-[#4F5C67]">In progress</div>
               </div>
-              <div className="rounded-lg border border-[#E6E8EB] bg-white px-2 py-1">
+              <div className="px-2">
                 <div className="leading-[16px] font-bold text-[#1B2A4A]">
                   {approvedRing.openCount}
                 </div>
@@ -533,7 +483,7 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
           {/* Card 2: Work Pins (Approved-Only Bars & Dated Trend) */}
           <article
             data-testid="dashboard-work-pins-chart"
-            className="flex h-[360px] shrink-0 flex-col overflow-hidden rounded-xl border border-[#E6E8EB] bg-[#FAF9F6] p-4 md:w-[340px] md:snap-start lg:w-auto"
+            className="flex h-[360px] shrink-0 flex-col overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white px-5 py-4 md:w-[340px] md:snap-start lg:w-auto"
           >
             {/* Common Header (44px) */}
             <div
@@ -552,40 +502,27 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
                     : 'QC-approved trajectory from status history'}
                 </p>
               </div>
-              <div
-                role="group"
-                aria-label="Work Pins chart mode"
-                className="inline-flex shrink-0 rounded-lg border border-[#D9DEE2] bg-white p-0.5"
-              >
-                <button
-                  type="button"
-                  data-testid="work-pins-mode-bars"
-                  aria-pressed={workChartView === 'bars'}
-                  onClick={() => setWorkChartView('bars')}
-                  className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold transition-colors ${
-                    workChartView === 'bars'
-                      ? 'bg-[#1B2A4A] text-white'
-                      : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                  }`}
-                >
-                  <BarChart3 className="h-3 w-3" aria-hidden="true" />
-                  Bars
-                </button>
-                <button
-                  type="button"
-                  data-testid="work-pins-mode-trend"
-                  aria-pressed={workChartView === 'trend'}
-                  onClick={() => setWorkChartView('trend')}
-                  className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold transition-colors ${
-                    workChartView === 'trend'
-                      ? 'bg-[#1B2A4A] text-white'
-                      : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                  }`}
-                >
-                  <TrendingUp className="h-3 w-3" aria-hidden="true" />
-                  Trend
-                </button>
-              </div>
+              <SegmentedControl
+                size="sm"
+                label="Work Pins chart mode"
+                className="shrink-0"
+                value={workChartView}
+                onValueChange={(next) => setWorkChartView(next as 'bars' | 'trend')}
+                options={[
+                  {
+                    value: 'bars',
+                    label: 'Bars',
+                    icon: <BarChart3 className="h-3 w-3" />,
+                    testId: 'work-pins-mode-bars',
+                  },
+                  {
+                    value: 'trend',
+                    label: 'Trend',
+                    icon: <TrendingUp className="h-3 w-3" />,
+                    testId: 'work-pins-mode-trend',
+                  },
+                ]}
+              />
             </div>
 
             {/* Common Plot Area (224px) */}
@@ -836,7 +773,7 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
           {/* Card 3: Attendance Distribution Bars */}
           <article
             data-testid="dashboard-daily-attendance"
-            className="flex h-[360px] shrink-0 flex-col overflow-hidden rounded-xl border border-[#E6E8EB] bg-[#FAF9F6] p-4 md:w-[340px] md:snap-start lg:w-auto"
+            className="flex h-[360px] shrink-0 flex-col overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white px-5 py-4 md:w-[340px] md:snap-start lg:w-auto"
           >
             {/* Common Header (44px) */}
             <div

@@ -72,7 +72,7 @@ export function MaterialsSection({ pin, onAddMaterial, compact = false }: Materi
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="mt-3 rounded-xl border border-[#D9DEE2] bg-[#F4F3EF]/60 p-4"
+          className="mt-4 border-y border-[#E6E8EB] py-4"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-6">
             <div className="sm:col-span-3">
@@ -155,29 +155,29 @@ export function MaterialsSection({ pin, onAddMaterial, compact = false }: Materi
       )}
 
       {pin.materials.length === 0 ? (
-        <div className="mt-3 rounded-xl border border-dashed border-[#D9DEE2] bg-[#F4F3EF]/40 px-4 py-5 text-[14px] leading-[20px] text-[#4F5C67]">
+        <div className="mt-4 border-t border-[#E6E8EB] py-5 text-[14px] leading-[20px] text-[#4F5C67]">
           No material requirements listed for this Pin yet.
         </div>
       ) : (
-        <div className="mt-3 overflow-x-auto rounded-xl border border-[#D9DEE2] bg-white">
+        <div className="mt-4 overflow-x-auto border-t border-[#E6E8EB]">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-[#D9DEE2] bg-[#F4F3EF]/60 text-[13px] leading-[18px] font-medium text-[#4F5C67]">
-                <th scope="col" className="px-3.5 py-2.5">
+              <tr className="border-b border-[#E6E8EB] text-[13px] leading-[18px] font-medium text-[#4F5C67]">
+                <th scope="col" className="py-2.5 pr-3">
                   Item
                 </th>
                 <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">
                   Required
                 </th>
-                <th scope="col" className="px-3.5 py-2.5 text-right whitespace-nowrap">
+                <th scope="col" className="py-2.5 pl-3 text-right whitespace-nowrap">
                   Issued
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#D9DEE2] text-[14px] leading-[20px]">
+            <tbody className="divide-y divide-[#E6E8EB] text-[14px] leading-[20px]">
               {pin.materials.map((item) => (
                 <tr key={item.id} className="hover:bg-[#F4F3EF]/40">
-                  <td className="px-3.5 py-2.5 text-[#1B2A4A]">
+                  <td className="py-2.5 pr-3 text-[#1B2A4A]">
                     <div className="font-medium">{item.name}</div>
                     {item.isDemoSample && (
                       <div className="text-[12px] leading-[16px] text-[#4F5C67]">Demo sample</div>
@@ -186,7 +186,7 @@ export function MaterialsSection({ pin, onAddMaterial, compact = false }: Materi
                   <td className="px-3 py-2.5 text-right font-medium text-[#1B2A4A] tabular-nums whitespace-nowrap">
                     {item.requiredQty} {item.unit}
                   </td>
-                  <td className="px-3.5 py-2.5 text-right text-[#4F5C67] tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 pl-3 text-right text-[#4F5C67] tabular-nums whitespace-nowrap">
                     {item.issuedQty} {item.unit}
                   </td>
                 </tr>

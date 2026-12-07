@@ -326,15 +326,30 @@ export function ContextualRail({
     }
   };
 
-  const renderCollapsedTooltip = (label: string, badge?: string | number) => (
-    <span
-      role="tooltip"
-      className="pointer-events-none absolute left-[46px] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-md border border-[#1B2A4A]/15 bg-[#1B2A4A] px-2.5 py-1 text-[12px] leading-[16px] font-medium text-white opacity-0 shadow-md transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100"
-    >
-      {label}
-      {badge !== undefined ? ` (${badge})` : ''}
-    </span>
-  );
+  const renderCollapsedTooltip = (
+    label: string,
+    badge?: string | number,
+    placement: 'right' | 'top-center' | 'top-left' | 'top-right' = 'right'
+  ) => {
+    const posClass =
+      placement === 'top-left'
+        ? 'bottom-[calc(100%+8px)] left-0'
+        : placement === 'top-right'
+          ? 'bottom-[calc(100%+8px)] right-0'
+          : placement === 'top-center'
+            ? 'bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2'
+            : 'left-[46px] top-1/2 -translate-y-1/2';
+
+    return (
+      <span
+        role="tooltip"
+        className={`pointer-events-none absolute z-50 whitespace-nowrap rounded-md border border-[#1B2A4A]/15 bg-[#1B2A4A] px-2.5 py-1 text-[12px] leading-[16px] font-medium text-white opacity-0 shadow-md transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100 ${posClass}`}
+      >
+        {label}
+        {badge !== undefined ? ` (${badge})` : ''}
+      </span>
+    );
+  };
 
   const renderItem = (item: RailNavItem, expanded: boolean, closeMobileOnClick: boolean) => {
     const Icon = item.icon;
@@ -415,6 +430,7 @@ export function ContextualRail({
 
   const renderRailBody = (expanded: boolean, closeMobileOnClick: boolean, showSidebarControl: boolean) => {
     const hasExpandedBottomSlot = Boolean(bottomSlot && (typeof bottomSlot === 'function' || expanded));
+    const hasFooterItems = Boolean(footerItems && footerItems.length > 0);
     return (
     <>
       <nav
@@ -428,41 +444,26 @@ export function ContextualRail({
             : 'overflow-visible'
         }`}
       >
-        {/* Constant-height module label slot preserves exact vertical icon coordinates across all modes */}
-        <div
-          data-testid="rail-module-label"
-          aria-hidden={!expanded}
-          className={`mb-2 flex h-6 shrink-0 items-center overflow-hidden pl-[11px] pr-2 text-[12px] leading-[16px] font-semibold tracking-wide text-[#4F5C67] uppercase transition-opacity duration-100 ${
-            expanded ? 'opacity-100' : 'pointer-events-none select-none opacity-0'
-          }`}
-        >
-          <span className="truncate">{moduleLabel}</span>
-        </div>
+        {topSlot && (
+          <div className={groups.length > 0 || hasExpandedBottomSlot ? 'mb-3 shrink-0' : 'shrink-0'}>
+            {topSlot(expanded, closeMobileOnClick)}
+          </div>
+        )}
 
-        {topSlot && <div className="mb-3 shrink-0">{topSlot(expanded, closeMobileOnClick)}</div>}
-
-        <div className="shrink-0 space-y-3">
-          {groups.map((group, gIdx) => (
-            <div
-              key={group.id}
-              className={gIdx > 0 || topSlot ? 'border-t border-[#D9DEE2] pt-3' : undefined}
-            >
-              {group.label && (
-                <div
-                  aria-hidden={!expanded}
-                  className={`mb-1.5 flex h-5 items-center overflow-hidden pl-[11px] pr-2 text-[12px] leading-[16px] font-semibold tracking-wide text-[#4F5C67] uppercase transition-opacity duration-100 ${
-                    expanded ? 'opacity-100' : 'pointer-events-none select-none opacity-0'
-                  }`}
-                >
-                  <span className="truncate">{group.label}</span>
+        {groups.length > 0 && (
+          <div className="shrink-0 space-y-3">
+            {groups.map((group, gIdx) => (
+              <div
+                key={group.id}
+                className={gIdx > 0 || topSlot ? 'border-t border-[#D9DEE2] pt-3' : undefined}
+              >
+                <div className="flex flex-col gap-1.5">
+                  {group.items.map((item) => renderItem(item, expanded, closeMobileOnClick))}
                 </div>
-              )}
-              <div className="flex flex-col gap-1.5">
-                {group.items.map((item) => renderItem(item, expanded, closeMobileOnClick))}
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
         {hasExpandedBottomSlot && bottomSlot && (
           <div className="mt-3 flex min-h-0 flex-1 flex-col">
@@ -473,54 +474,91 @@ export function ContextualRail({
         )}
       </nav>
 
-      {(projectSettingsPath || (footerItems && footerItems.length > 0) || showSidebarControl) && (
+      {(projectSettingsPath || hasFooterItems || showSidebarControl) && (
         <div
           data-testid="rail-footer-section"
-          className="relative shrink-0 divide-y divide-[#D9DEE2] border-t border-[#D9DEE2] bg-white"
+          className={`relative shrink-0 border-t border-[#D9DEE2] bg-white ${
+            expanded
+              ? `flex items-center ${hasFooterItems ? 'justify-between gap-2' : 'justify-start gap-3'} px-3 py-2`
+              : 'flex flex-col items-center gap-1.5 px-[6px] py-2'
+          }`}
         >
-          {footerItems?.map((item) => (
-            <div key={item.id} className="px-[6px] py-1.5">
-              {renderItem(item, expanded, closeMobileOnClick)}
-            </div>
-          ))}
-
-          {projectSettingsPath && (
-            <div className="px-[6px] py-1.5">
-              <Link
-                to={projectSettingsPath}
-                aria-current={projectSettingsActive ? 'page' : undefined}
-                aria-label={expanded ? undefined : 'Project settings'}
-                data-testid="rail-project-settings"
+          {footerItems?.map((item, idx) => {
+            const Icon = item.icon;
+            const tooltipPlacement = expanded ? (idx === 0 ? 'top-left' : 'top-center') : 'right';
+            const btnClass = `group relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
+              item.active
+                ? 'border-[#D4652F]/40 bg-[#FFF3EB] text-[#A64011]'
+                : 'border-transparent text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]'
+            }`;
+            if (item.to) {
+              return (
+                <Link
+                  key={item.id}
+                  to={item.to}
+                  aria-current={item.active ? 'page' : undefined}
+                  aria-label={item.label}
+                  data-testid={item.testId ?? `rail-item-${item.id}`}
+                  onClick={() => {
+                    if (closeMobileOnClick) setMobileRailOpen(false);
+                  }}
+                  className={btnClass}
+                >
+                  <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden={true} />
+                  {renderCollapsedTooltip(item.label, item.badge, tooltipPlacement)}
+                </Link>
+              );
+            }
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={item.active}
+                aria-label={item.label}
+                data-testid={item.testId ?? `rail-item-${item.id}`}
                 onClick={() => {
+                  item.onClick?.();
                   if (closeMobileOnClick) setMobileRailOpen(false);
                 }}
-                className={`group relative flex h-10 items-center rounded-lg border text-[14px] leading-[20px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
-                  expanded ? 'w-full pr-2.5' : 'w-10'
-                } ${
-                  projectSettingsActive
-                    ? 'border-[#D4652F]/40 bg-[#FFF3EB] font-semibold text-[#A64011]'
-                    : 'border-transparent text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]'
-                }`}
+                className={btnClass}
               >
-                <span className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center">
-                  <Settings
-                    className={`h-4 w-4 shrink-0 ${
-                      projectSettingsActive ? 'text-[#D4652F]' : 'text-[#4F5C67] group-hover:text-[#1B2A4A]'
-                    }`}
-                    aria-hidden="true"
-                  />
-                </span>
-                {expanded ? (
-                  <span className="truncate">Project settings</span>
-                ) : (
-                  renderCollapsedTooltip('Project settings')
-                )}
-              </Link>
-            </div>
+                <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden={true} />
+                {renderCollapsedTooltip(item.label, item.badge, tooltipPlacement)}
+              </button>
+            );
+          })}
+
+          {expanded && projectSettingsPath && (
+            <Link
+              to={projectSettingsPath}
+              aria-current={projectSettingsActive ? 'page' : undefined}
+              aria-label="Project settings"
+              data-testid="rail-project-settings"
+              onClick={() => {
+                if (closeMobileOnClick) setMobileRailOpen(false);
+              }}
+              className={`group relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
+                projectSettingsActive
+                  ? 'border-[#D4652F]/40 bg-[#FFF3EB] text-[#A64011]'
+                  : 'border-transparent text-[#1B2A4A] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]'
+              }`}
+            >
+              <Settings
+                className={`h-[18px] w-[18px] shrink-0 ${
+                  projectSettingsActive ? 'text-[#D4652F]' : 'text-[#1B2A4A]'
+                }`}
+                aria-hidden="true"
+              />
+              {renderCollapsedTooltip(
+                'Project settings',
+                undefined,
+                hasFooterItems ? 'top-center' : 'top-left'
+              )}
+            </Link>
           )}
 
           {showSidebarControl && (
-            <div className="relative px-[6px] py-1.5">
+            <div className="relative flex shrink-0">
               <button
                 ref={controlTriggerRef}
                 type="button"
@@ -528,29 +566,26 @@ export function ContextualRail({
                 aria-haspopup="menu"
                 aria-expanded={controlMenuOpen}
                 aria-controls="vonta-sidebar-control-menu"
-                aria-label={expanded ? undefined : 'Sidebar control'}
+                aria-label="Sidebar control"
                 onClick={() => setControlMenuOpen((prev) => !prev)}
-                className={`group relative flex h-10 items-center rounded-lg border text-left text-[14px] leading-[20px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
-                  expanded ? 'w-full pr-2.5' : 'w-10'
-                } ${
+                className={`group relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
                   controlMenuOpen
-                    ? 'border-[#D4652F]/40 bg-[#FFF3EB] font-semibold text-[#A64011]'
+                    ? 'border-[#D4652F]/40 bg-[#FFF3EB] text-[#A64011]'
                     : 'border-transparent text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]'
                 }`}
               >
-                <span className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center">
-                  <PanelLeft
-                    className={`h-4 w-4 shrink-0 ${
-                      controlMenuOpen ? 'text-[#D4652F]' : 'text-[#4F5C67] group-hover:text-[#1B2A4A]'
-                    }`}
-                    aria-hidden="true"
-                  />
-                </span>
-                {expanded ? (
-                  <span className="truncate">Sidebar control</span>
-                ) : (
-                  !controlMenuOpen && renderCollapsedTooltip('Sidebar control')
-                )}
+                <PanelLeft
+                  className={`h-[18px] w-[18px] shrink-0 ${
+                    controlMenuOpen ? 'text-[#D4652F]' : 'text-[#4F5C67] group-hover:text-[#1B2A4A]'
+                  }`}
+                  aria-hidden="true"
+                />
+                {!controlMenuOpen &&
+                  renderCollapsedTooltip(
+                    'Sidebar control',
+                    undefined,
+                    expanded ? (hasFooterItems ? 'top-right' : 'top-center') : 'right'
+                  )}
               </button>
 
               {controlMenuOpen && (
@@ -561,7 +596,9 @@ export function ContextualRail({
                   aria-label="Sidebar control"
                   data-testid="sidebar-control-menu"
                   onKeyDown={handleControlMenuKeyDown}
-                  className="absolute bottom-[calc(100%+6px)] left-[6px] z-50 w-[224px] rounded-xl border border-[#D9DEE2] bg-white p-1.5 shadow-xl"
+                  className={`absolute bottom-[calc(100%+8px)] z-50 w-[224px] rounded-2xl border border-[#D9DEE2] bg-white p-1.5 shadow-xl ${
+                    expanded && hasFooterItems ? 'right-0' : 'left-0'
+                  }`}
                 >
                   <div className="px-2.5 py-1.5 text-[11px] leading-[16px] font-semibold tracking-wide text-[#4F5C67] uppercase">
                     Sidebar control
@@ -577,7 +614,7 @@ export function ContextualRail({
                           aria-checked={checked}
                           data-testid={`sidebar-mode-${option.mode}`}
                           onClick={() => handleSelectSidebarMode(option.mode)}
-                          className={`flex min-h-[36px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13.5px] leading-[20px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0B63CE] ${
+                          className={`flex min-h-[36px] w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-[13.5px] leading-[20px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0B63CE] ${
                             checked
                               ? 'bg-[#FFF3EB] font-semibold text-[#A64011]'
                               : 'font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -657,7 +694,7 @@ export function ContextualRail({
             aria-hidden="true"
             onClick={() => setMobileRailOpen(false)}
           />
-          <aside className="relative z-10 flex h-full w-[min(280px,86vw)] flex-col border-r border-[#D9DEE2] bg-white shadow-xl">
+          <aside className="relative z-10 flex h-full w-[min(280px,86vw)] flex-col overflow-hidden rounded-r-3xl border-r border-[#D9DEE2] bg-white shadow-xl">
             <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-[#D9DEE2] px-4">
               <span className="text-[16px] leading-[22px] font-semibold text-[#1B2A4A]">
                 {moduleLabel}

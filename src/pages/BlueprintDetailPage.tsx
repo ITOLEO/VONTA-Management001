@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
-  ArrowLeft,
   Box,
   CheckCircle2,
   Download,
@@ -29,6 +28,7 @@ import { ContextualRail } from '../components/ContextualRail';
 import { OverviewBlueprintRailSlot } from '../components/OverviewBlueprintRailSlot';
 import { Button } from '../components/Button';
 import { ActionButton } from '../components/ActionButton';
+import { Breadcrumb } from '../components/Breadcrumb';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import { buildOverviewRailGroups } from '../utils/moduleNavConfig';
 
@@ -194,25 +194,16 @@ export function BlueprintDetailPage({ mode }: BlueprintDetailPageProps) {
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-[1320px]">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-3">
-                <Link
-                  to={routes.overviewPath}
-                  className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#4F5C67] hover:text-[#1B2A4A]"
-                >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  Back to Overview
-                </Link>
-                <span className="text-[#D9DEE2]">/</span>
-                <Link
-                  to={routes.blueprintManagementPath}
-                  className="text-[13px] font-medium text-[#4F5C67] hover:text-[#1B2A4A]"
-                >
-                  Blueprint management
-                </Link>
-              </div>
+              <Breadcrumb
+                items={[
+                  { label: 'Overview', href: routes.overviewPath },
+                  { label: 'Blueprint management', href: routes.blueprintManagementPath },
+                  { label: sheet ? `${sheet.sheetCode} ${sheet.revision}` : 'Drawing' },
+                ]}
+              />
               <Link
                 to={routes.workspacePath}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#A64011] px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-[#8C350E]"
+                className="vonta-btn vonta-btn-primary vonta-btn-sm gap-1.5"
               >
                 <Box className="h-4 w-4" aria-hidden="true" />
                 Open area in 3D
@@ -220,7 +211,7 @@ export function BlueprintDetailPage({ mode }: BlueprintDetailPageProps) {
             </div>
 
             {!sheet ? (
-              <section className="rounded-xl border border-[#D9DEE2] bg-white p-8 text-center">
+              <section className="rounded-3xl border border-[#D9DEE2] bg-white p-8 text-center">
                 <FileWarning className="mx-auto h-8 w-8 text-[#A64011]" aria-hidden="true" />
                 <h1 className="vonta-page-title mt-3 text-[#1B2A4A]">Drawing not found</h1>
                 <p className="mt-1 text-[14px] text-[#4F5C67]">
@@ -228,7 +219,7 @@ export function BlueprintDetailPage({ mode }: BlueprintDetailPageProps) {
                 </p>
                 <Link
                   to={routes.blueprintManagementPath}
-                  className="mt-4 inline-flex min-h-[40px] items-center rounded-lg bg-[#1B2A4A] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#1B2A4A]/90"
+                  className="vonta-btn vonta-btn-navy vonta-btn-md mt-4"
                 >
                   Browse Blueprint management
                 </Link>
@@ -238,7 +229,7 @@ export function BlueprintDetailPage({ mode }: BlueprintDetailPageProps) {
                 {/* Full Blueprint Viewer Card */}
                 <section
                   data-testid="blueprint-detail-viewer"
-                  className={`rounded-xl border border-[#D9DEE2] bg-white ${
+                  className={`overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white ${
                     enlarged ? 'fixed inset-4 z-50 flex flex-col shadow-2xl' : ''
                   }`}
                 >
@@ -281,12 +272,12 @@ export function BlueprintDetailPage({ mode }: BlueprintDetailPageProps) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <div className="inline-flex items-center rounded-lg border border-[#D9DEE2] bg-white">
+                      <div className="inline-flex items-center overflow-hidden rounded-full border border-[#D9DEE2] bg-white">
                         <button
                           type="button"
                           onClick={() => setZoomPercent((z) => Math.max(50, z - 25))}
                           aria-label="Zoom out blueprint"
-                          className="p-2 text-[#4F5C67] hover:text-[#1B2A4A]"
+                          className="px-3 py-2 text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]"
                         >
                           <ZoomOut className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -424,7 +415,7 @@ export function BlueprintDetailPage({ mode }: BlueprintDetailPageProps) {
                     <article
                       key={group.key}
                       data-testid={`transcription-group-${group.key}`}
-                      className="rounded-xl border border-[#D9DEE2] bg-white p-5"
+                      className="rounded-3xl border border-[#D9DEE2] bg-white p-5"
                     >
                       <h2 className="text-[16px] leading-[22px] font-semibold text-[#1B2A4A]">
                         {group.title}

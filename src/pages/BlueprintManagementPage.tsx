@@ -12,7 +12,6 @@ import {
   Layers,
   Plus,
   RefreshCw,
-  Search,
   Upload,
 } from 'lucide-react';
 import { useDemo } from '../context/DemoContext';
@@ -29,6 +28,10 @@ import {
 } from '../domain/blueprintRegister';
 import { buildLiveBlueprintSheets } from '../domain/liveBlueprintAdapter';
 import { Button } from '../components/Button';
+import { SearchField } from '../components/SearchField';
+import { DropdownMenu } from '../components/DropdownMenu';
+import { Breadcrumb } from '../components/Breadcrumb';
+import { FileDropzone } from '../components/FileDropzone';
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { PrivateNavbar } from '../components/PrivateNavbar';
 import { ContextualRail } from '../components/ContextualRail';
@@ -161,9 +164,12 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
   const electricalDept = departments.find((d) => d.slug === 'electrical');
   const plumbingDept = departments.find((d) => d.slug === 'plumbing');
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleDropzoneFile = (file: File | null) => {
+    if (!file) {
+      setUploadFileName('');
+      setUploadPreviewUrl(null);
+      return;
+    }
     setUploadFileName(file.name);
     if (file.type.startsWith('image/')) {
       const reader = new FileReader();
@@ -278,6 +284,13 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-[1360px]">
             {/* Header */}
+            <Breadcrumb
+              className="mb-3"
+              items={[
+                { label: 'Overview', href: routes.overviewPath },
+                { label: 'Blueprint management' },
+              ]}
+            />
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h1 className="vonta-page-title text-[#1B2A4A]">
@@ -320,7 +333,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
               <div
                 role="status"
                 data-testid="blueprint-upload-success"
-                className="mt-4 flex items-center gap-2 rounded-xl border border-[#166534]/30 bg-[#DCFCE7] px-4 py-3 text-[13px] font-medium text-[#166534]"
+                className="mt-4 flex items-center gap-2 rounded-3xl border border-[#166534]/30 bg-[#DCFCE7] px-4 py-3 text-[13px] font-medium text-[#166534]"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{uploadSuccess}</span>
@@ -332,7 +345,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
               <form
                 onSubmit={handleUploadSubmit}
                 data-testid="blueprint-upload-form"
-                className="mt-5 rounded-xl border border-[#D9DEE2] bg-white p-5"
+                className="mt-5 rounded-3xl border border-[#D9DEE2] bg-white p-5"
               >
                 <div className="flex items-center justify-between gap-2 border-b border-[#D9DEE2] pb-3">
                   <div>
@@ -350,7 +363,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                   <div
                     role="alert"
                     data-testid="blueprint-upload-error"
-                    className="mt-3 flex items-start gap-2 rounded-lg border border-[#B42318]/30 bg-[#FEE2E2] px-3 py-2 text-[13px] text-[#991B1B]"
+                    className="mt-3 flex items-start gap-2 rounded-2xl border border-[#B42318]/30 bg-[#FEE2E2] px-3 py-2 text-[13px] text-[#991B1B]"
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{uploadError}</span>
@@ -393,72 +406,95 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="bp-upload-dept"
-                      className="block text-[12px] font-semibold text-[#1B2A4A]"
-                    >
+                    <span className="mb-1 block text-[12px] font-semibold text-[#1B2A4A]">
                       Department mapping *
-                    </label>
-                    <select
-                      id="bp-upload-dept"
-                      data-testid="blueprint-upload-dept-select"
-                      value={uploadMappingMode}
-                      onChange={(e) => setUploadMappingMode(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 py-2 text-[13px] text-[#1B2A4A]"
-                    >
-                      <option value="">Select department (required)…</option>
-                      <option value="combined_ep">
-                        Electrical + Plumbing (Coordinated shared drawing)
-                      </option>
-                      {departments.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name}
-                        </option>
-                      ))}
-                    </select>
+                    </span>
+                    <DropdownMenu
+                      ariaLabel="Department mapping"
+                      testId="blueprint-upload-dept-select"
+                      className="w-full justify-between"
+                      label={
+                        uploadMappingMode === ''
+                          ? 'Select department (required)…'
+                          : uploadMappingMode === 'combined_ep'
+                            ? 'Electrical + Plumbing (Coordinated shared drawing)'
+                            : departments.find((d) => d.id === uploadMappingMode)?.name ??
+                              'Select department (required)…'
+                      }
+                      items={[
+                        {
+                          label: 'Select department (required)…',
+                          active: uploadMappingMode === '',
+                          onSelect: () => setUploadMappingMode(''),
+                        },
+                        {
+                          label: 'Electrical + Plumbing (Coordinated shared drawing)',
+                          active: uploadMappingMode === 'combined_ep',
+                          onSelect: () => setUploadMappingMode('combined_ep'),
+                        },
+                        ...departments.map((d) => ({
+                          label: d.name,
+                          active: uploadMappingMode === d.id,
+                          onSelect: () => setUploadMappingMode(d.id),
+                        })),
+                      ]}
+                    />
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="bp-upload-area"
-                      className="block text-[12px] font-semibold text-[#1B2A4A]"
-                    >
+                    <span className="mb-1 block text-[12px] font-semibold text-[#1B2A4A]">
                       Physical area
-                    </label>
-                    <select
-                      id="bp-upload-area"
-                      value={uploadAreaId}
-                      onChange={(e) => setUploadAreaId(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 py-2 text-[13px] text-[#1B2A4A]"
-                    >
-                      {areaOptions.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </select>
+                    </span>
+                    <DropdownMenu
+                      ariaLabel="Physical area"
+                      className="w-full justify-between"
+                      label={
+                        areaOptions.find((a) => a.id === uploadAreaId)?.name ??
+                        areaOptions[0]?.name ??
+                        'Select area'
+                      }
+                      items={areaOptions.map((a) => ({
+                        label: a.name,
+                        active: uploadAreaId === a.id,
+                        onSelect: () => setUploadAreaId(a.id),
+                      }))}
+                    />
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="bp-upload-class"
-                      className="block text-[12px] font-semibold text-[#1B2A4A]"
-                    >
+                    <span className="mb-1 block text-[12px] font-semibold text-[#1B2A4A]">
                       Sheet classification
-                    </label>
-                    <select
-                      id="bp-upload-class"
-                      value={uploadClass}
-                      onChange={(e) => setUploadClass(e.target.value as BlueprintSheetClassification)}
-                      className="mt-1 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 py-2 text-[13px] text-[#1B2A4A]"
-                    >
-                      <option value="plan">Floor / Layout Plan</option>
-                      <option value="coordination">Coordinated Service Plan</option>
-                      <option value="elevation">Elevation</option>
-                      <option value="section">Section</option>
-                      <option value="schedule">Schedule</option>
-                      <option value="detail">Construction Detail</option>
-                    </select>
+                    </span>
+                    <DropdownMenu
+                      ariaLabel="Sheet classification"
+                      className="w-full justify-between"
+                      label={
+                        (
+                          {
+                            plan: 'Floor / Layout Plan',
+                            coordination: 'Coordinated Service Plan',
+                            elevation: 'Elevation',
+                            section: 'Section',
+                            schedule: 'Schedule',
+                            detail: 'Construction Detail',
+                          } as Record<BlueprintSheetClassification, string>
+                        )[uploadClass]
+                      }
+                      items={(
+                        [
+                          { value: 'plan', label: 'Floor / Layout Plan' },
+                          { value: 'coordination', label: 'Coordinated Service Plan' },
+                          { value: 'elevation', label: 'Elevation' },
+                          { value: 'section', label: 'Section' },
+                          { value: 'schedule', label: 'Schedule' },
+                          { value: 'detail', label: 'Construction Detail' },
+                        ] as const
+                      ).map((opt) => ({
+                        label: opt.label,
+                        active: uploadClass === opt.value,
+                        onSelect: () => setUploadClass(opt.value),
+                      }))}
+                    />
                   </div>
 
                   <div>
@@ -503,23 +539,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                     />
                   </div>
 
-                  <div>
-                    <label
-                      htmlFor="bp-upload-file"
-                      className="block text-[12px] font-semibold text-[#1B2A4A]"
-                    >
-                      Source file (PDF / PNG / JPG)
-                    </label>
-                    <input
-                      id="bp-upload-file"
-                      type="file"
-                      accept=".pdf,image/png,image/jpeg"
-                      onChange={handleFileChange}
-                      className="mt-1 w-full rounded-lg border border-[#D9DEE2] bg-white px-2.5 py-1.5 text-[12px]"
-                    />
-                  </div>
-
-                  <div>
+                  <div className="sm:col-span-2">
                     <label
                       htmlFor="bp-upload-notes"
                       className="block text-[12px] font-semibold text-[#1B2A4A]"
@@ -533,6 +553,21 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                       onChange={(e) => setUploadNotes(e.target.value)}
                       placeholder="Optional revision or coordination note"
                       className="mt-1 w-full rounded-lg border border-[#D9DEE2] px-3 py-2 text-[13px]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <FileDropzone
+                      dense
+                      multiple={false}
+                      maxFiles={1}
+                      compactAt={1}
+                      accept=".pdf,image/png,image/jpeg"
+                      inputId="bp-upload-file"
+                      label="Source file (PDF / PNG / JPG)"
+                      description="Drop, paste, or choose a drawing file from your device"
+                      note="Accepted: .pdf, .png, .jpg"
+                      onFilesChange={(files) => handleDropzoneFile(files[0] ?? null)}
                     />
                   </div>
                 </div>
@@ -560,53 +595,62 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
             {/* Filter Bar */}
             <section
               aria-label="Filter blueprints"
-              className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-[#D9DEE2] bg-white p-3.5"
+              className="mt-5 flex flex-wrap items-center gap-3"
             >
-              <div className="relative min-w-[220px] flex-1">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4F5C67]"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search by code, title, or source file…"
-                  aria-label="Search drawings"
-                  data-testid="bm-search-input"
-                  className="w-full rounded-lg border border-[#D9DEE2] py-2 pl-9 pr-3 text-[13px] text-[#1B2A4A] placeholder:text-[#4F5C67] focus:border-[#A64011] focus:outline-none"
-                />
-              </div>
+              <SearchField
+                label="Search drawings"
+                hideLabel
+                value={query}
+                onValueChange={setQuery}
+                placeholder="Search by code, title, or source file…"
+                aria-label="Search drawings"
+                data-testid="bm-search-input"
+                containerClassName="min-w-[220px] flex-1"
+              />
 
-              <select
-                aria-label="Filter by department"
-                data-testid="bm-dept-filter"
-                value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
-                className="rounded-lg border border-[#D9DEE2] bg-white px-3 py-2 text-[13px] font-medium text-[#1B2A4A]"
-              >
-                <option value="all">All departments</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
+              <DropdownMenu
+                ariaLabel="Filter by department"
+                testId="bm-dept-filter"
+                label={
+                  departmentFilter === 'all'
+                    ? 'All departments'
+                    : departments.find((d) => d.id === departmentFilter)?.name ?? 'All departments'
+                }
+                items={[
+                  {
+                    label: 'All departments',
+                    active: departmentFilter === 'all',
+                    onSelect: () => setDepartmentFilter('all'),
+                  },
+                  ...departments.map((d) => ({
+                    label: d.name,
+                    active: departmentFilter === d.id,
+                    onSelect: () => setDepartmentFilter(d.id),
+                  })),
+                ]}
+              />
 
-              <select
-                aria-label="Filter by area"
-                data-testid="bm-area-filter"
-                value={areaFilter}
-                onChange={(e) => setAreaFilter(e.target.value)}
-                className="rounded-lg border border-[#D9DEE2] bg-white px-3 py-2 text-[13px] font-medium text-[#1B2A4A]"
-              >
-                <option value="all">All areas</option>
-                {areaOptions.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
+              <DropdownMenu
+                ariaLabel="Filter by area"
+                testId="bm-area-filter"
+                label={
+                  areaFilter === 'all'
+                    ? 'All areas'
+                    : areaOptions.find((a) => a.id === areaFilter)?.name ?? 'All areas'
+                }
+                items={[
+                  {
+                    label: 'All areas',
+                    active: areaFilter === 'all',
+                    onSelect: () => setAreaFilter('all'),
+                  },
+                  ...areaOptions.map((a) => ({
+                    label: a.name,
+                    active: areaFilter === a.id,
+                    onSelect: () => setAreaFilter(a.id),
+                  })),
+                ]}
+              />
 
               <span className="text-[12px] font-medium text-[#4F5C67] tabular-nums">
                 Showing {Math.min(visibleCount, filteredSheets.length)} of {filteredSheets.length}
@@ -615,7 +659,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
 
             {/* Paired Source + 3D Model Cards */}
             {filteredSheets.length === 0 ? (
-              <div className="mt-6 rounded-xl border border-dashed border-[#D9DEE2] bg-white p-10 text-center">
+              <div className="mt-6 rounded-3xl border border-dashed border-[#D9DEE2] bg-white p-10 text-center">
                 <FileText className="mx-auto h-8 w-8 text-[#4F5C67]" aria-hidden="true" />
                 <p className="mt-2 text-[15px] font-semibold text-[#1B2A4A]">
                   No matching drawings
@@ -642,7 +686,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                     <article
                       key={sheet.id}
                       data-testid={`bm-card-${sheet.sheetCode.toLowerCase()}`}
-                      className="rounded-xl border border-[#D9DEE2] bg-white p-4"
+                      className="rounded-3xl border border-[#D9DEE2] bg-white p-4"
                     >
                       {/* Compact metadata line */}
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D9DEE2] pb-3">
@@ -696,14 +740,14 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                       {/* Paired Left Source Preview | Right Orbitable 3D Preview or Processing State */}
                       <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
                         {/* Left: Source Preview */}
-                        <div className="flex h-[210px] flex-col overflow-hidden rounded-lg border border-[#D9DEE2] bg-[#F8F9FA]">
-                          <div className="flex items-center justify-between border-b border-[#D9DEE2] bg-white px-3 py-1.5 text-[11px] text-[#4F5C67]">
+                        <div className="flex h-[210px] flex-col">
+                          <div className="flex items-center justify-between gap-2 pb-1.5 text-[11px] text-[#4F5C67]">
                             <span className="truncate font-medium text-[#1B2A4A]">
                               Source: {sheet.sourceFileName} (p.{sheet.pageNumber}/{sheet.totalPages})
                             </span>
                             <span className="shrink-0">{sheet.scaleLabel}</span>
                           </div>
-                          <div className="flex min-h-0 flex-1 items-center justify-center p-2">
+                          <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl bg-[#F4F3EF]/60 p-2">
                             {src ? (
                               <img
                                 src={src}
@@ -733,7 +777,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                               label={`${sheet.sheetCode} ${sheet.areaName}`}
                             />
                           ) : sheet.modelPreviewState === 'orbitable' ? (
-                            <div className="flex h-[210px] flex-col items-center justify-center rounded-lg border border-[#D9DEE2] bg-[#F4F3EF] p-4 text-center">
+                            <div className="flex h-[210px] flex-col items-center justify-center rounded-2xl bg-[#F4F3EF]/60 p-4 text-center">
                               <Layers className="h-6 w-6 text-[#1B2A4A]" aria-hidden="true" />
                               <p className="mt-2 text-[13px] font-semibold text-[#1B2A4A]">
                                 Verified area model linked ({sheet.areaName})
@@ -745,7 +789,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                           ) : sheet.modelPreviewState === 'processing' ? (
                             <div
                               data-testid={`bm-state-processing-${sheet.sheetCode.toLowerCase()}`}
-                              className="flex h-[210px] flex-col items-center justify-center rounded-lg border border-[#D9DEE2] bg-[#F8F9FA] p-5 text-center"
+                              className="flex h-[210px] flex-col items-center justify-center rounded-2xl bg-[#F4F3EF]/60 p-5 text-center"
                             >
                               <Clock className="h-6 w-6 text-[#A64011]" aria-hidden="true" />
                               <p className="mt-2 text-[13px] font-semibold text-[#1B2A4A]">
@@ -763,7 +807,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                           ) : sheet.modelPreviewState === 'needs_review' ? (
                             <div
                               data-testid={`bm-state-review-${sheet.sheetCode.toLowerCase()}`}
-                              className="flex h-[210px] flex-col items-center justify-center rounded-lg border border-[#D4652F]/40 bg-[#FFF3EB]/50 p-5 text-center"
+                              className="flex h-[210px] flex-col items-center justify-center rounded-2xl bg-[#FFF3EB]/55 p-5 text-center"
                             >
                               <AlertCircle className="h-6 w-6 text-[#A64011]" aria-hidden="true" />
                               <p className="mt-2 text-[13px] font-semibold text-[#1B2A4A]">
@@ -787,7 +831,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                           ) : sheet.modelPreviewState === 'failed' ? (
                             <div
                               data-testid={`bm-state-failed-${sheet.sheetCode.toLowerCase()}`}
-                              className="flex h-[210px] flex-col items-center justify-center rounded-lg border border-[#B42318]/40 bg-[#FEE2E2]/40 p-5 text-center"
+                              className="flex h-[210px] flex-col items-center justify-center rounded-2xl bg-[#FEE2E2]/45 p-5 text-center"
                             >
                               <AlertCircle className="h-6 w-6 text-[#B42318]" aria-hidden="true" />
                               <p className="mt-2 text-[13px] font-semibold text-[#991B1B]">
@@ -809,7 +853,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                               )}
                             </div>
                           ) : (
-                            <div className="flex h-[210px] flex-col items-center justify-center rounded-lg border border-[#D9DEE2] bg-[#F8F9FA] p-5 text-center">
+                            <div className="flex h-[210px] flex-col items-center justify-center rounded-2xl bg-[#F4F3EF]/60 p-5 text-center">
                               <FileText className="h-6 w-6 text-[#4F5C67]" aria-hidden="true" />
                               <p className="mt-2 text-[13px] font-semibold text-[#1B2A4A]">
                                 Reference-only drawing

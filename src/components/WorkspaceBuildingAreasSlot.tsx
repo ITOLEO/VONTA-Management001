@@ -108,7 +108,7 @@ export const WorkspaceBuildingAreasSlot: React.FC<WorkspaceBuildingAreasSlotProp
                   data-testid={`sidebar-area-${area.id}`}
                   aria-pressed={active}
                   onClick={() => handleSelect(area.id)}
-                  className={`flex w-full flex-col rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                  className={`flex w-full flex-col rounded-xl border px-2.5 py-2 text-left transition-colors ${
                     active
                       ? 'border-[#D4652F]/40 bg-[#FFF3EB] text-[#1B2A4A]'
                       : 'border-transparent text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]'
@@ -143,7 +143,7 @@ export const WorkspaceBuildingAreasSlot: React.FC<WorkspaceBuildingAreasSlotProp
                 onAddAreaClick();
                 if (closeMobileOnClick) onCloseMobile?.();
               }}
-              className="mt-1 flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#D4652F]/60 bg-[#FFF8F4] px-2.5 py-1.5 text-[13px] font-semibold text-[#A64011] hover:bg-[#FFF0E6]"
+              className="mt-1 flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#D4652F]/60 bg-[#FFF8F4] px-2.5 py-1.5 text-[13px] font-semibold text-[#A64011] hover:bg-[#FFF0E6]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Add area</span>

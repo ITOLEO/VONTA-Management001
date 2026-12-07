@@ -21,6 +21,11 @@ import { MaterialsSection } from '../components/MaterialsSection';
 import { EvidenceSection } from '../components/EvidenceSection';
 import { ColorPickerControl } from '../components/ColorPickerControl';
 import { Button } from '../components/Button';
+import { ChipGroup } from '../components/ChipGroup';
+import { Breadcrumb } from '../components/Breadcrumb';
+import { StatusExplanationPopover } from '../components/Popover';
+import { useToast } from '../context/ToastContext';
+import { pinStatusToExplanationKey, resolveStatusExplanation } from '../utils/feedbackPrimitives';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import { buildPinDepartmentRailGroups } from '../utils/moduleNavConfig';
 
@@ -45,6 +50,7 @@ export function PinDetailPage() {
     updatePinStatus,
   } = useDemo();
   const addendum = useDemoAddendum();
+  const { showToast } = useToast();
 
   const [manualColorOpen, setManualColorOpen] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -86,14 +92,14 @@ export function PinDetailPage() {
           <div className="mt-6 flex items-center justify-center gap-3">
             <Link
               to={routes.pinListPath}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
+              className="vonta-btn vonta-btn-secondary vonta-btn-md gap-1.5"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               PIN list
             </Link>
             <Link
               to={routes.workspacePath}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+              className="vonta-btn vonta-btn-primary vonta-btn-md gap-1.5"
             >
               Open Workspace
             </Link>
@@ -120,9 +126,22 @@ export function PinDetailPage() {
     });
     if (!res.ok) {
       setStatusError(res.error);
+      showToast({
+        id: 'pin-status-update',
+        title: 'Status change blocked',
+        description: res.error,
+        tone: 'danger',
+      });
       return;
     }
-    setStatusMessage(`Pin status updated to ${formatStatusLabel(nextStatus)}.`);
+    const label = formatStatusLabel(nextStatus);
+    setStatusMessage(`Pin status updated to ${label}.`);
+    showToast({
+      id: 'pin-status-update',
+      title: 'Pin status updated',
+      description: `${pin.title} moved to ${label}.`,
+      tone: 'success',
+    });
   };
 
   return (
@@ -138,30 +157,20 @@ export function PinDetailPage() {
 
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-[1200px]">
-            {/* Back Links & Demo Provenance */}
+            {/* Breadcrumb Navigation */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  to={routes.pinListPath}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 text-[14px] leading-[20px] font-medium text-[#4F5C67] hover:text-[#1B2A4A]"
-                >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  PIN
-                </Link>
-                <span aria-hidden="true" className="text-[#D9DEE2]">
-                  /
-                </span>
-                <Link
-                  to={locateIn3DUrl}
-                  className="inline-flex min-h-[40px] items-center text-[14px] leading-[20px] font-medium text-[#4F5C67] hover:text-[#1B2A4A]"
-                >
-                  Workspace
-                </Link>
-              </div>
+              <Breadcrumb
+                items={[
+                  { label: 'Overview', href: routes.overviewPath },
+                  { label: 'PIN', href: routes.pinListPath },
+                  { label: 'Workspace', href: locateIn3DUrl },
+                  { label: pin.title },
+                ]}
+              />
             </div>
 
             {/* Header Card */}
-            <section className="rounded-xl border border-[#D9DEE2] bg-white p-6">
+            <section className="rounded-3xl border border-[#D9DEE2] bg-white p-6">
               <div className="flex flex-col justify-between gap-5 md:flex-row md:items-start">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2.5">
@@ -194,21 +203,21 @@ export function PinDetailPage() {
                 <div className="flex shrink-0 flex-wrap items-center gap-2.5">
                   <Link
                     to={routes.modulePath('store-requests')}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#D9DEE2] bg-white px-3.5 py-2 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
+                    className="vonta-btn vonta-btn-secondary vonta-btn-md gap-1.5 whitespace-nowrap"
                   >
                     <ClipboardList className="h-4 w-4 text-[#4F5C67]" aria-hidden="true" />
                     Store Requests (SR)
                   </Link>
                   <Link
                     to={routes.modulePath('purchase-requests')}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#D9DEE2] bg-white px-3.5 py-2 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
+                    className="vonta-btn vonta-btn-secondary vonta-btn-md gap-1.5 whitespace-nowrap"
                   >
                     <FileSpreadsheet className="h-4 w-4 text-[#4F5C67]" aria-hidden="true" />
                     Purchase Requests (PR)
                   </Link>
                   <Link
                     to={locateIn3DUrl}
-                    className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-lg bg-[#A64011] px-5 py-2.5 text-[14px] leading-[20px] font-semibold text-white transition-colors hover:bg-[#8C350E]"
+                    className="vonta-btn vonta-btn-primary vonta-btn-md gap-2 whitespace-nowrap"
                   >
                     <MapPin className="h-4 w-4" aria-hidden="true" />
                     Locate in 3D
@@ -253,14 +262,14 @@ export function PinDetailPage() {
             {/* Main Content Grid: Materials + Before/After Evidence + Status / Color / Timeline */}
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
               <div className="space-y-6 lg:col-span-8">
-                <div className="rounded-xl border border-[#D9DEE2] bg-white p-6">
+                <div className="rounded-3xl border border-[#D9DEE2] bg-white p-6">
                   <MaterialsSection
                     pin={pin}
                     onAddMaterial={(input) => addMaterial(pin.id, input)}
                   />
                 </div>
 
-                <div className="rounded-xl border border-[#D9DEE2] bg-white p-6">
+                <div className="rounded-3xl border border-[#D9DEE2] bg-white p-6">
                   <EvidenceSection
                     pin={pin}
                     onAttachEvidence={(input) => attachEvidence(pin.id, input)}
@@ -270,38 +279,45 @@ export function PinDetailPage() {
               </div>
 
               <aside className="space-y-6 lg:col-span-4">
-                <section className="rounded-xl border border-[#D9DEE2] bg-white p-6">
-                  <h2 className="text-[18px] leading-[24px] font-semibold text-[#1B2A4A]">
-                    Work & QC status
-                  </h2>
+                <section className="rounded-3xl border border-[#D9DEE2] bg-white p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-[18px] leading-[24px] font-semibold text-[#1B2A4A]">
+                      Work & QC status
+                    </h2>
+                    <StatusExplanationPopover
+                      {...resolveStatusExplanation(
+                        pinStatusToExplanationKey(formatStatusLabel(pin.status))
+                      )}
+                      triggerTestId="pin-status-why-trigger"
+                      testId="pin-status-why-popover"
+                      align="end"
+                    />
+                  </div>
 
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {STATUS_ACTIONS.map((action) => {
-                      const active = pin.status === action.status;
-                      return (
-                        <button
-                          key={action.status}
-                          type="button"
-                          data-testid={`pin-detail-status-${action.status}`}
-                          aria-pressed={active}
-                          onClick={() => handleStatusTransition(action.status)}
-                          className={`rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors ${
-                            active
-                              ? 'border-[#1B2A4A] bg-[#1B2A4A] text-white'
-                              : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
-                          }`}
-                        >
-                          {action.label}
-                        </button>
-                      );
-                    })}
+                  <div className="mt-3">
+                    <ChipGroup
+                      label="Work and QC status"
+                      multiple={false}
+                      allowDeselect={false}
+                      size="sm"
+                      value={[pin.status]}
+                      onValueChange={(next) => {
+                        const target = next[0] as PinWorkStatus | undefined;
+                        if (target) handleStatusTransition(target);
+                      }}
+                      options={STATUS_ACTIONS.map((action) => ({
+                        value: action.status,
+                        label: action.label,
+                        testId: `pin-detail-status-${action.status}`,
+                      }))}
+                    />
                   </div>
 
                   {statusError && (
                     <div
                       role="alert"
                       data-testid="pin-detail-status-error"
-                      className="mt-3 flex items-start gap-2 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-2.5 text-[12px] font-medium text-[#B42318]"
+                      className="mt-3 flex items-start gap-2 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-2.5 text-[12px] font-medium text-[#B42318]"
                     >
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>{statusError}</span>
@@ -311,7 +327,7 @@ export function PinDetailPage() {
                   {statusMessage && (
                     <div
                       role="status"
-                      className="mt-3 flex items-center gap-2 rounded-lg border border-[#166534]/30 bg-[#DCFCE7]/60 p-2.5 text-[12px] font-medium text-[#166534]"
+                      className="mt-3 flex items-center gap-2 rounded-2xl border border-[#166534]/30 bg-[#DCFCE7]/60 p-2.5 text-[12px] font-medium text-[#166534]"
                     >
                       <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>{statusMessage}</span>
@@ -340,32 +356,33 @@ export function PinDetailPage() {
                         </span>
                       </dt>
                       <dd className="mt-2 space-y-2.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {departments.slice(0, 6).map((dept) => {
-                            const active =
-                              !pin.pinColorOverride &&
-                              dept.name.toLowerCase() === pin.department.toLowerCase();
-                            return (
-                              <button
-                                key={dept.id}
-                                type="button"
-                                data-testid={`pin-detail-dept-color-${dept.slug}`}
-                                onClick={() => updatePinColor(pin.id, dept.defaultPinColor, false)}
-                                className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[12px] font-medium transition-colors ${
-                                  active
-                                    ? 'border-[#1B2A4A] bg-[#F4F3EF] text-[#1B2A4A]'
-                                    : 'border-[#D9DEE2] bg-white text-[#4F5C67] hover:bg-[#F4F3EF]'
-                                }`}
-                              >
-                                <span
-                                  className="h-3 w-3 rounded-full"
-                                  style={{ backgroundColor: dept.defaultPinColor }}
-                                />
-                                <span>{dept.name}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
+                        <ChipGroup
+                          label="Department Pin marker colors"
+                          multiple={false}
+                          allowDeselect={false}
+                          size="sm"
+                          value={
+                            !pin.pinColorOverride && pinDepartment ? [pinDepartment.id] : []
+                          }
+                          onValueChange={(next) => {
+                            const picked = departments.find((d) => d.id === next[0]);
+                            if (picked) {
+                              updatePinColor(pin.id, picked.defaultPinColor, false);
+                              showToast({
+                                id: 'pin-color-updated',
+                                title: 'Pin color updated',
+                                description: `Using ${picked.name} default marker color.`,
+                                tone: 'success',
+                              });
+                            }
+                          }}
+                          options={departments.slice(0, 6).map((dept) => ({
+                            value: dept.id,
+                            label: dept.name,
+                            dotColor: dept.defaultPinColor,
+                            testId: `pin-detail-dept-color-${dept.slug}`,
+                          }))}
+                        />
 
                         <div className="flex flex-wrap items-center gap-2">
                           <Button
@@ -378,15 +395,22 @@ export function PinDetailPage() {
                             {manualColorOpen ? 'Hide manual color' : 'Manual color'}
                           </Button>
                           {pin.pinColorOverride && pinDepartment && (
-                            <button
+                            <Button
                               type="button"
-                              onClick={() =>
-                                updatePinColor(pin.id, pinDepartment.defaultPinColor, false)
-                              }
-                              className="text-[12px] font-medium text-[#A64011] hover:underline"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                updatePinColor(pin.id, pinDepartment.defaultPinColor, false);
+                                showToast({
+                                  id: 'pin-color-updated',
+                                  title: 'Pin color reset',
+                                  description: `Restored ${pinDepartment.name} default marker color.`,
+                                  tone: 'success',
+                                });
+                              }}
                             >
                               Reset to {pinDepartment.name} default
-                            </button>
+                            </Button>
                           )}
                         </div>
 
@@ -395,7 +419,15 @@ export function PinDetailPage() {
                             compact
                             label="Manual Pin override color"
                             value={effectiveColor}
-                            onChange={(hex) => updatePinColor(pin.id, hex, true)}
+                            onChange={(hex) => {
+                              updatePinColor(pin.id, hex, true);
+                              showToast({
+                                id: 'pin-color-updated',
+                                title: 'Custom Pin color saved',
+                                description: `Marker color set to ${hex}.`,
+                                tone: 'success',
+                              });
+                            }}
                           />
                         )}
                       </dd>
@@ -410,18 +442,18 @@ export function PinDetailPage() {
                 </section>
 
                 {/* Record-level Pin status history (replaces retired Project Settings History link) */}
-                <section className="rounded-xl border border-[#D9DEE2] bg-white p-6">
+                <section className="rounded-3xl border border-[#D9DEE2] bg-white p-6">
                   <h2 className="text-[16px] leading-[22px] font-semibold text-[#1B2A4A]">
                     Pin record timeline
                   </h2>
-                  <ol className="mt-3 space-y-2.5 text-[13px]">
+                  <ol className="mt-3 divide-y divide-[#E6E8EB] border-t border-[#E6E8EB] text-[13px]">
                     {(pin.statusHistory && pin.statusHistory.length > 0
                       ? pin.statusHistory
                       : [{ status: pin.status, at: pin.createdAt, actor: pin.assigneeName }]
                     ).map((entry, idx) => (
                       <li
                         key={`${entry.status}-${entry.at}-${idx}`}
-                        className="rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/35 px-3 py-2"
+                        className="py-2.5 last:pb-0"
                       >
                         <div className="font-semibold text-[#1B2A4A]">
                           {formatStatusLabel(entry.status)}

@@ -4,16 +4,29 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Search, X as Xmark } from 'lucide-react';
 import { motionTokens } from '../utils/userMenuMotion';
 
-export interface SearchFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
+export interface SearchFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> {
   label: string;
   value: string;
   onValueChange: (value: string) => void;
   hideLabel?: boolean;
+  size?: 'sm' | 'md';
+  clearAriaLabel?: string;
   containerClassName?: string;
 }
 
 export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(function SearchField(
-  { label, value, onValueChange, id, className, hideLabel = false, containerClassName, ...props },
+  {
+    label,
+    value,
+    onValueChange,
+    id,
+    className,
+    hideLabel = false,
+    size = 'md',
+    clearAriaLabel = 'Clear search',
+    containerClassName,
+    ...props
+  },
   ref
 ) {
   const generated = useId();
@@ -34,7 +47,15 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
   }
 
   return (
-    <div className={['vonta-sf-field', containerClassName].filter(Boolean).join(' ')}>
+    <div
+      className={[
+        'vonta-sf-field',
+        size === 'sm' ? 'vonta-sf-field-sm' : '',
+        containerClassName,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       <label
         htmlFor={controlId}
         className={hideLabel ? 'sr-only' : 'vonta-sf-label'}
@@ -42,7 +63,12 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
         {label}
       </label>
       <div className="vonta-sf-shell" data-filled={value ? 'true' : undefined}>
-        <Search className="vonta-sf-search-icon" width={16} height={16} aria-hidden="true" />
+        <Search
+          className="vonta-sf-search-icon"
+          width={size === 'sm' ? 14 : 16}
+          height={size === 'sm' ? 14 : 16}
+          aria-hidden="true"
+        />
         <input
           {...props}
           ref={setRefs}
@@ -61,7 +87,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
                 type="button"
                 tabIndex={0}
                 onClick={clear}
-                aria-label="Clear search"
+                aria-label={clearAriaLabel}
                 className="vonta-sf-clear-btn"
                 initial={
                   reduced
@@ -103,7 +129,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
                       }
                 }
               >
-                <Xmark width={14} height={14} aria-hidden="true" />
+                <Xmark width={size === 'sm' ? 12 : 14} height={size === 'sm' ? 12 : 14} aria-hidden="true" />
               </motion.button>
             ) : null}
           </AnimatePresence>

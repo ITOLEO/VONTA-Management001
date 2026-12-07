@@ -114,22 +114,6 @@ export function DemoAccessPage() {
   const [enteringRole, setEnteringRole] = useState<DemoRole | null>(null);
   const [exiting, setExiting] = useState(false);
   const [enterError, setEnterError] = useState<string | null>(null);
-  const [dbReady, setDbReady] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch('/api/demo/status', { signal: controller.signal, cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!controller.signal.aborted && data) {
-          setDbReady(Boolean(data.migrationReady && data.architectActive));
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setDbReady(false);
-      });
-    return () => controller.abort();
-  }, []);
 
   async function handleEnterWorkspace(role: DemoRole, activated: boolean) {
     if (!activated || enteringRole) return;
@@ -146,7 +130,6 @@ export function DemoAccessPage() {
         code?: string;
       };
       if (!response.ok) {
-        setDbReady(false);
         setEnterError(
           body.message ||
             'Architect demo could not be opened. Run the Supabase SQL migration first.',
@@ -257,11 +240,7 @@ export function DemoAccessPage() {
                       </span>
                       {isActivated ? (
                         <span className="shrink-0 whitespace-nowrap font-semibold text-[#A64011] dark:text-[#F0824B]">
-                          {isEntering
-                            ? 'Opening…'
-                            : dbReady === false
-                              ? 'SQL pending'
-                              : 'Open'}
+                          {isEntering ? 'Opening…' : 'Open'}
                         </span>
                       ) : (
                         <span className="shrink-0 whitespace-nowrap font-medium text-[#7B8794] dark:text-slate-500">

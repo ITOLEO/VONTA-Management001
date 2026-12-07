@@ -797,6 +797,7 @@ export default function VontaAiBridgeSection() {
 
       {/* Vonta AI Showcase Section: receives pinned VONTA wordmark left-aligned above window */}
       <section id="vonta-ai" className="vt-how vt-vonta-ai-section" aria-label="VONTA AI Agent">
+        <div className="vt-vonta-ai-grid-bg" aria-hidden="true" />
         <div className="vt-inner">
           <div ref={aiHeadRef} className="vt-vonta-ai-head mx-auto w-full max-w-[1320px]">
             <h2 className="vt-vonta-ai-heading" aria-label="VONTA AI Agent">

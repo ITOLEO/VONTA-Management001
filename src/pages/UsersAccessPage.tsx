@@ -1,12 +1,15 @@
 import { LiveTeamDirectory } from '../components/LiveTeamDirectory';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Search, UserPlus, Users } from 'lucide-react';
+import { UserPlus, Users } from 'lucide-react';
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { PrivateNavbar } from '../components/PrivateNavbar';
 import { ContextualRail } from '../components/ContextualRail';
 import { InviteMemberModal } from '../components/InviteMemberModal';
 import { Button } from '../components/Button';
+import { Breadcrumb } from '../components/Breadcrumb';
+import { SearchField } from '../components/SearchField';
+import { DropdownMenu } from '../components/DropdownMenu';
 import { useDemo } from '../context/DemoContext';
 import { useDemoAddendum } from '../context/DemoAddendumContext';
 import { usePrivateProjects } from '../context/PrivateProjectsContext';
@@ -123,6 +126,13 @@ export const DemoUsersAccessPage: React.FC = () => {
             {/* Header */}
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
+                <Breadcrumb
+                  items={[
+                    { label: 'Overview', href: routes.overviewPath },
+                    { label: 'Team' },
+                  ]}
+                  className="mb-2"
+                />
                 <h1 className="vonta-page-title text-[#1B2A4A]">Team</h1>
                 <p className="mt-1 text-[14px] text-[#4F5C67]">
                   Active project members for {state.project.name}. Attendance % reflects finalized
@@ -147,7 +157,7 @@ export const DemoUsersAccessPage: React.FC = () => {
               <div
                 role="status"
                 data-testid="team-action-notice"
-                className={`rounded-xl border px-4 py-2.5 text-[13px] font-medium ${
+                className={`rounded-2xl border px-4 py-2.5 text-[13px] font-medium ${
                   notice.kind === 'ok'
                     ? 'border-emerald-300 bg-[#ECFDF3] text-emerald-900'
                     : 'border-red-300 bg-[#FEF2F2] text-red-800'
@@ -160,53 +170,86 @@ export const DemoUsersAccessPage: React.FC = () => {
             {/* Filters above full-width table */}
             <section
               aria-label="Filter team members"
-              className="flex flex-wrap items-center gap-3 rounded-xl border border-[#D9DEE2] bg-white p-3.5"
+              className="flex flex-wrap items-center gap-3 rounded-3xl border border-[#D9DEE2] bg-white p-3.5"
             >
-              <div className="relative min-w-[200px] flex-1">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4F5C67]"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search member name or profession…"
-                  aria-label="Search team members"
-                  className="w-full rounded-lg border border-[#D9DEE2] py-2 pl-9 pr-3 text-[13px] text-[#1B2A4A] focus:border-[#A64011] focus:outline-none"
-                />
-              </div>
+              <SearchField
+                label="Search team members"
+                hideLabel
+                value={searchQuery}
+                onValueChange={setSearchQuery}
+                placeholder="Search member name or profession…"
+                aria-label="Search team members"
+                containerClassName="min-w-[200px] flex-1"
+              />
 
-              <select
-                aria-label="Department"
-                data-testid="team-dept-filter"
-                value={deptFilter}
-                onChange={(e) => setDeptFilter(e.target.value)}
-                className="rounded-lg border border-[#D9DEE2] bg-white px-3 py-2 text-[13px] font-medium text-[#1B2A4A]"
-              >
-                <option value="all">Department: All</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.name}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
+              <DropdownMenu
+                ariaLabel="Department"
+                testId="team-dept-filter"
+                label={deptFilter === 'all' ? 'Department: All' : deptFilter}
+                items={[
+                  {
+                    label: 'Department: All',
+                    active: deptFilter === 'all',
+                    onSelect: () => setDeptFilter('all'),
+                  },
+                  ...departments.map((d) => ({
+                    label: d.name,
+                    active: deptFilter === d.name,
+                    onSelect: () => setDeptFilter(d.name),
+                  })),
+                ]}
+              />
 
-              <select
-                aria-label="Profession"
-                data-testid="team-profession-filter"
-                value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value)}
-                className="rounded-lg border border-[#D9DEE2] bg-white px-3 py-2 text-[13px] font-medium text-[#1B2A4A]"
-              >
-                <option value="all">Profession: All</option>
-                <option value="owner">Owner</option>
-                <option value="contractor">Contractor</option>
-                <option value="architect">Architect</option>
-                <option value="foreman">Foreman</option>
-                <option value="worker">Worker</option>
-                {hasAccountingMember && <option value="accounting">Accounting</option>}
-              </select>
+              <DropdownMenu
+                ariaLabel="Profession"
+                testId="team-profession-filter"
+                label={
+                  roleFilter === 'all'
+                    ? 'Profession: All'
+                    : roleFilter.charAt(0).toUpperCase() + roleFilter.slice(1)
+                }
+                items={[
+                  {
+                    label: 'Profession: All',
+                    active: roleFilter === 'all',
+                    onSelect: () => setRoleFilter('all'),
+                  },
+                  {
+                    label: 'Owner',
+                    active: roleFilter === 'owner',
+                    onSelect: () => setRoleFilter('owner'),
+                  },
+                  {
+                    label: 'Contractor',
+                    active: roleFilter === 'contractor',
+                    onSelect: () => setRoleFilter('contractor'),
+                  },
+                  {
+                    label: 'Architect',
+                    active: roleFilter === 'architect',
+                    onSelect: () => setRoleFilter('architect'),
+                  },
+                  {
+                    label: 'Foreman',
+                    active: roleFilter === 'foreman',
+                    onSelect: () => setRoleFilter('foreman'),
+                  },
+                  {
+                    label: 'Worker',
+                    active: roleFilter === 'worker',
+                    onSelect: () => setRoleFilter('worker'),
+                  },
+                  ...(hasAccountingMember
+                    ? [
+                        {
+                          label: 'Accounting',
+                          active: roleFilter === 'accounting',
+                          onSelect: () => setRoleFilter('accounting'),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
 
               <span className="text-[12px] font-medium text-[#4F5C67] tabular-nums">
                 {filteredMembers.length} member{filteredMembers.length === 1 ? '' : 's'} · Period:
@@ -215,7 +258,7 @@ export const DemoUsersAccessPage: React.FC = () => {
             </section>
 
             {/* Full-Width Four-Column Team Table */}
-            <div className="overflow-x-auto rounded-xl border border-[#D9DEE2] bg-white">
+            <div className="overflow-x-auto rounded-3xl border border-[#D9DEE2] bg-white">
               <div className="max-h-[560px] overflow-y-auto">
                 <table
                   data-testid="team-four-column-table"
@@ -273,25 +316,42 @@ export const DemoUsersAccessPage: React.FC = () => {
                             {/* Col 2: Role (inline Worker/Foreman toggle for eligible standard workers) */}
                             <td className="px-5 py-3 align-middle">
                               {canToggle ? (
-                                <select
-                                  aria-label={`Role for ${m.displayName}`}
-                                  data-testid={`team-role-select-${m.userId}`}
-                                  value={m.hasMandorGrant ? 'foreman' : 'worker'}
-                                  onChange={(e) => {
-                                    const res = addendum.toggleMemberForemanRole(
-                                      m.userId,
-                                      e.target.value === 'foreman'
-                                    );
-                                    setNotice({
-                                      kind: res.ok ? 'ok' : 'err',
-                                      text: res.message,
-                                    });
-                                  }}
-                                  className="rounded-lg border border-[#D9DEE2] bg-white px-2.5 py-1.5 text-[13px] font-medium text-[#1B2A4A] focus:border-[#A64011] focus:outline-none"
-                                >
-                                  <option value="worker">Worker</option>
-                                  <option value="foreman">Foreman</option>
-                                </select>
+                                <DropdownMenu
+                                  size="sm"
+                                  ariaLabel={`Role for ${m.displayName}`}
+                                  testId={`team-role-select-${m.userId}`}
+                                  label={m.hasMandorGrant ? 'Foreman' : 'Worker'}
+                                  items={[
+                                    {
+                                      label: 'Worker',
+                                      active: !m.hasMandorGrant,
+                                      onSelect: () => {
+                                        const res = addendum.toggleMemberForemanRole(
+                                          m.userId,
+                                          false
+                                        );
+                                        setNotice({
+                                          kind: res.ok ? 'ok' : 'err',
+                                          text: res.message,
+                                        });
+                                      },
+                                    },
+                                    {
+                                      label: 'Foreman',
+                                      active: Boolean(m.hasMandorGrant),
+                                      onSelect: () => {
+                                        const res = addendum.toggleMemberForemanRole(
+                                          m.userId,
+                                          true
+                                        );
+                                        setNotice({
+                                          kind: res.ok ? 'ok' : 'err',
+                                          text: res.message,
+                                        });
+                                      },
+                                    },
+                                  ]}
+                                />
                               ) : (
                                 <span
                                   data-testid={`team-role-badge-${m.userId}`}
@@ -364,6 +424,6 @@ export const PrivateUsersAccessPage: React.FC = () => {
   const railGroups=useMemo(()=>buildTeamRailGroups(routes,'team'),[routes]);
   return <div className="min-h-dvh bg-white text-[#1B2A4A]"><PrivateNavbar inProjectContext projectId={projectId} projectName={project?.name} hasContextualRail/>
     <div className="flex"><ContextualRail moduleLabel="Team" groups={railGroups} projectSettingsPath={routes.settingsPath}/>
-      <main className="min-w-0 flex-1 p-6">{project?<LiveTeamDirectory key={projectId} project={project}/>:<p role="status">{activeProjectError?.message||'Loading project…'}</p>}</main>
+      <main className="min-w-0 flex-1 p-6">{project?<><Breadcrumb items={[{ label: 'Overview', href: routes.overviewPath }, { label: 'Team' }]} className="mb-2" /><LiveTeamDirectory key={projectId} project={project}/></>:<p role="status">{activeProjectError?.message||'Loading project…'}</p>}</main>
     </div></div>;
 };

@@ -13,6 +13,8 @@ import { OverviewKpiRow } from '../components/OverviewKpiRow';
 import { BlueprintLightboxModal } from '../components/BlueprintLightboxModal';
 import { DepartmentDashboardSection } from '../components/DepartmentDashboardSection';
 import { BudgetDashboardSection } from '../components/BudgetDashboardSection';
+import { StatusExplanationPopover } from '../components/Popover';
+import { resolveStatusExplanation } from '../utils/feedbackPrimitives';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import { buildOverviewRailGroups } from '../utils/moduleNavConfig';
 import { buildDemoOverviewKpis } from '../utils/overviewKpis';
@@ -125,7 +127,7 @@ export function ProjectOverviewPage() {
             {storageWarning && (
               <div
                 role="status"
-                className="mb-4 rounded-lg border border-[#D4652F]/40 bg-white px-4 py-2.5 text-[13px] leading-[18px] text-[#1B2A4A]"
+                className="mb-4 rounded-2xl border border-[#D4652F]/40 bg-white px-4 py-2.5 text-[13px] leading-[18px] text-[#1B2A4A]"
               >
                 {storageWarning}
               </div>
@@ -134,13 +136,20 @@ export function ProjectOverviewPage() {
             {/* Upper Band: Left Context & Open Workspace | Right Whole-Building Summary + Department Strip */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(300px,350px)_minmax(0,1fr)] lg:items-stretch xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]">
               <div className="flex min-w-0 flex-col gap-5">
-                <section className="flex flex-1 flex-col justify-between rounded-xl border border-[#D9DEE2] bg-white p-6">
+                <section className="flex flex-1 flex-col justify-between rounded-3xl border border-[#D9DEE2] bg-white p-6">
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] leading-[18px]">
                       <span className="font-semibold text-[#1B2A4A]">
                         {state.project.roleLabel} · {state.project.sheetCode}{' '}
                         {state.project.sheetRevision}
                       </span>
+                      <StatusExplanationPopover
+                        {...resolveStatusExplanation('overview-verification')}
+                        triggerLabel="Why this check?"
+                        triggerTestId="overview-verification-why-trigger"
+                        testId="overview-verification-why-popover"
+                        align="end"
+                      />
                     </div>
 
                     <h1 className="vonta-page-title mt-2 text-[#1B2A4A]">

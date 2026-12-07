@@ -23,6 +23,8 @@ export interface DropdownMenuProps {
   align?: 'start' | 'center' | 'end';
   ariaLabel?: string;
   testId?: string;
+  size?: 'sm' | 'md';
+  disabled?: boolean;
   className?: string;
 }
 
@@ -108,6 +110,8 @@ export function DropdownMenu({
   align = 'start',
   ariaLabel,
   testId,
+  size = 'md',
+  disabled = false,
   className,
 }: DropdownMenuProps) {
   const reduced = useReducedMotion();
@@ -148,8 +152,15 @@ export function DropdownMenu({
       }}
     >
       <DropdownPrimitive.Trigger
-        className={['vonta-dm-trigger', className].filter(Boolean).join(' ')}
+        className={[
+          'vonta-dm-trigger',
+          size === 'sm' ? 'vonta-dm-trigger-sm' : '',
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         type="button"
+        disabled={disabled}
         aria-label={ariaLabel}
         data-testid={testId}
       >
@@ -159,7 +170,12 @@ export function DropdownMenu({
           </span>
         )}
         <TriggerLabel text={label} />
-        <ChevronDown className="vonta-dm-chevron" size={15} strokeWidth={1.8} aria-hidden="true" />
+        <ChevronDown
+          className="vonta-dm-chevron"
+          size={size === 'sm' ? 14 : 15}
+          strokeWidth={1.8}
+          aria-hidden="true"
+        />
       </DropdownPrimitive.Trigger>
 
       <DropdownPrimitive.Portal>
@@ -193,7 +209,7 @@ export function DropdownMenu({
           />
 
           {items.map((item, index) => (
-            <Fragment key={item.label}>
+            <Fragment key={`${item.label}-${index}`}>
               {item.separatorBefore && <DropdownPrimitive.Separator className="vonta-dm-separator" />}
               <DropdownPrimitive.Item
                 className={[

@@ -5,11 +5,9 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
-  Calendar,
   Columns3,
   List as ListIcon,
   MapPin,
-  Search,
   X,
 } from 'lucide-react';
 import { useDemo } from '../context/DemoContext';
@@ -32,8 +30,17 @@ import type { PinWorkStatus, SpatialPin } from '../domain/types';
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { ContextualRail } from '../components/ContextualRail';
 import { Button } from '../components/Button';
+import SegmentedControl from '../components/SegmentedControl';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/Tabs';
+import { Breadcrumb } from '../components/Breadcrumb';
+import { SearchField } from '../components/SearchField';
+import { DropdownMenu } from '../components/DropdownMenu';
+import { ChipGroup } from '../components/ChipGroup';
+import { DateRangePicker } from '../components/DateRangePicker';
+import { formatIsoRangePair, parseIsoRangePair } from '../utils/datePickerHelpers';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import { buildPinDepartmentRailGroups } from '../utils/moduleNavConfig';
+import { useToast } from '../context/ToastContext';
 
 type PinStatusFilter = 'all' | PinWorkStatus;
 type PinViewMode = 'list' | 'kanban';
@@ -58,6 +65,7 @@ export function WorkListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { state, model, departments, updatePinStatus } = useDemo();
   const addendum = useDemoAddendum();
+  const { showToast } = useToast();
 
   const [query, setQuery] = useState('');
   const [updatedFrom, setUpdatedFrom] = useState('');
@@ -231,11 +239,22 @@ export function WorkListPage() {
     });
     if (!res.ok) {
       setTransitionError(`${pin.id} (${pin.title}): ${res.error}`);
+      showToast({
+        id: 'kanban-move-result',
+        title: 'Status change blocked',
+        description: `${pin.id}: ${res.error}`,
+        tone: 'danger',
+      });
       return;
     }
-    setTransitionNotice(
-      `Moved ${pin.id} (${pin.title}) to ${formatStatusLabel(targetStatus)}.`
-    );
+    const label = formatStatusLabel(targetStatus);
+    setTransitionNotice(`Moved ${pin.id} (${pin.title}) to ${label}.`);
+    showToast({
+      id: 'kanban-move-result',
+      title: 'Pin moved',
+      description: `${pin.title} moved to ${label}.`,
+      tone: 'success',
+    });
   };
 
   const pinRailGroups = useMemo(() => {
@@ -283,9 +302,25 @@ export function WorkListPage() {
         />
 
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="w-full">
+          <Tabs
+            value={viewMode}
+            onValueChange={(next) => handleViewModeChange(next as PinViewMode)}
+            className="w-full"
+          >
             <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#D9DEE2] pb-5">
               <div>
+                <Breadcrumb
+                  items={[
+                    { label: 'Overview', href: routes.overviewPath },
+                    ...(activeDepartment
+                      ? [
+                          { label: 'PIN', href: routes.pinListPath },
+                          { label: activeDepartment.name },
+                        ]
+                      : [{ label: 'PIN' }]),
+                  ]}
+                  className="mb-2"
+                />
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h1 className="vonta-page-title text-[#1B2A4A]">PIN</h1>
                   {activeDepartment && (
@@ -309,40 +344,16 @@ export function WorkListPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                <div
-                  role="group"
-                  aria-label="PIN display mode"
-                  className="inline-flex rounded-lg border border-[#D9DEE2] bg-white p-1"
-                >
-                  <button
-                    type="button"
-                    data-testid="pin-view-list"
-                    aria-pressed={viewMode === 'list'}
-                    onClick={() => handleViewModeChange('list')}
-                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors ${
-                      viewMode === 'list'
-                        ? 'bg-[#1B2A4A] text-white'
-                        : 'text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]'
-                    }`}
-                  >
+                <TabsList aria-label="PIN display mode">
+                  <TabsTrigger value="list" testId="pin-view-list">
                     <ListIcon className="h-4 w-4" aria-hidden="true" />
-                    List
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="pin-view-kanban"
-                    aria-pressed={viewMode === 'kanban'}
-                    onClick={() => handleViewModeChange('kanban')}
-                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors ${
-                      viewMode === 'kanban'
-                        ? 'bg-[#1B2A4A] text-white'
-                        : 'text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]'
-                    }`}
-                  >
+                    <span>List</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="kanban" testId="pin-view-kanban">
                     <Columns3 className="h-4 w-4" aria-hidden="true" />
-                    Kanban
-                  </button>
-                </div>
+                    <span>Kanban</span>
+                  </TabsTrigger>
+                </TabsList>
 
                 <Link
                   to={routes.workspacePath}
@@ -356,59 +367,42 @@ export function WorkListPage() {
             {/* Filter Toolbar: Status row + independent Material exceptions + Search + Room + Updated date */}
             <div className="mt-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <div
-                    role="tablist"
-                    aria-label="Filter Pins by status"
-                    className="flex flex-wrap items-center gap-1.5"
-                  >
-                    {STATUS_TABS.map((tab) => {
-                      const active = activeStatus === tab.key;
-                      return (
-                        <button
-                          key={tab.key}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          data-testid={`pin-status-tab-${tab.key}`}
-                          onClick={() => setStatusFilter(tab.key)}
-                          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] leading-[18px] font-medium transition-colors ${
-                            active
-                              ? 'border-[#1B2A4A] bg-[#1B2A4A] text-white'
-                              : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
-                          }`}
-                        >
-                          <span>{tab.label}</span>
-                          <span
-                            className={`text-[12px] tabular-nums ${
-                              active ? 'text-white/80' : 'text-[#4F5C67]'
-                            }`}
-                          >
-                            ({countForStatus(tab.key)})
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <SegmentedControl
+                    label="Filter Pins by status"
+                    value={activeStatus}
+                    onValueChange={(next) => setStatusFilter(next as PinStatusFilter)}
+                    options={STATUS_TABS.map((tab) => ({
+                      value: tab.key,
+                      label: tab.label,
+                      testId: `pin-status-tab-${tab.key}`,
+                      accessory: (
+                        <span className="text-[11.5px] opacity-75 tabular-nums">
+                          ({countForStatus(tab.key)})
+                        </span>
+                      ),
+                    }))}
+                  />
 
                   {/* Independent Material exceptions toggle */}
-                  <button
-                    type="button"
-                    data-testid="pin-filter-material-exceptions"
-                    aria-pressed={materialExceptionOnly}
-                    onClick={toggleMaterialExceptions}
-                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] leading-[18px] font-semibold transition-colors ${
-                      materialExceptionOnly
-                        ? 'border-[#A64011] bg-[#FFF3EB] text-[#A64011]'
-                        : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
-                    }`}
-                  >
-                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Material exceptions</span>
-                    <span className="text-[12px] tabular-nums opacity-80">
-                      ({statusCounts.materialExceptions})
-                    </span>
-                  </button>
+                  <ChipGroup
+                    label="Filter Pins by material exceptions"
+                    multiple
+                    size="md"
+                    value={materialExceptionOnly ? ['material_exceptions'] : []}
+                    onValueChange={(next) => {
+                      const want = next.includes('material_exceptions');
+                      if (want !== materialExceptionOnly) toggleMaterialExceptions();
+                    }}
+                    options={[
+                      {
+                        value: 'material_exceptions',
+                        label: `Material exceptions (${statusCounts.materialExceptions})`,
+                        icon: <AlertTriangle className="h-3.5 w-3.5 opacity-85" aria-hidden="true" />,
+                        testId: 'pin-filter-material-exceptions',
+                      },
+                    ]}
+                  />
                 </div>
 
                 <div
@@ -421,78 +415,57 @@ export function WorkListPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
-                  <Search
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4F5C67]"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search Pin title, ID, room, worker..."
-                    aria-label="Search Pins"
-                    className="h-10 w-full rounded-lg border border-[#D9DEE2] bg-white pl-9 pr-8 text-[14px] text-[#1B2A4A]"
-                  />
-                  {query && (
-                    <button
-                      type="button"
-                      onClick={() => setQuery('')}
-                      aria-label="Clear Pin search"
-                      className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-[#4F5C67] hover:bg-[#F4F3EF]"
-                    >
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
+                <SearchField
+                  label="Search Pins"
+                  hideLabel
+                  value={query}
+                  onValueChange={setQuery}
+                  placeholder="Search Pin title, ID, room, worker..."
+                  aria-label="Search Pins"
+                  clearAriaLabel="Clear Pin search"
+                  containerClassName="min-w-[220px] flex-1 sm:max-w-sm"
+                />
 
-                <div>
-                  <label htmlFor="pin-room-filter" className="sr-only">
-                    Filter by room
-                  </label>
-                  <select
-                    id="pin-room-filter"
-                    value={activeRoomParam}
-                    onChange={(e) => setRoomFilter(e.target.value)}
-                    className="h-10 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[13px] font-medium text-[#1B2A4A]"
-                  >
-                    <option value="">All rooms</option>
-                    {roomOptions.map((room) => (
-                      <option key={room.id} value={room.id}>
-                        {room.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <DropdownMenu
+                  ariaLabel="Filter by room"
+                  testId="pin-room-filter"
+                  label={
+                    activeRoomParam
+                      ? roomOptions.find((r) => r.id === activeRoomParam)?.name ?? 'All rooms'
+                      : 'All rooms'
+                  }
+                  items={[
+                    {
+                      label: 'All rooms',
+                      active: activeRoomParam === '',
+                      onSelect: () => setRoomFilter(''),
+                    },
+                    ...roomOptions.map((room) => ({
+                      label: room.name,
+                      active: activeRoomParam === room.id,
+                      onSelect: () => setRoomFilter(room.id),
+                    })),
+                  ]}
+                />
 
                 {/* Project-local Updated date range filter */}
-                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-2.5 py-1">
-                  <Calendar className="h-3.5 w-3.5 text-[#4F5C67]" aria-hidden="true" />
-                  <span className="text-[12px] font-semibold text-[#4F5C67]">Updated</span>
-                  <label htmlFor="pin-updated-from" className="sr-only">
-                    Updated from date
-                  </label>
-                  <input
-                    id="pin-updated-from"
-                    data-testid="pin-updated-from"
-                    type="date"
-                    value={updatedFrom}
-                    onChange={(e) => setUpdatedFrom(e.target.value)}
-                    className="h-8 rounded border border-[#D9DEE2] px-2 text-[12px] text-[#1B2A4A]"
-                  />
-                  <span className="text-[12px] text-[#4F5C67]">to</span>
-                  <label htmlFor="pin-updated-to" className="sr-only">
-                    Updated to date
-                  </label>
-                  <input
-                    id="pin-updated-to"
-                    data-testid="pin-updated-to"
-                    type="date"
-                    value={updatedTo}
-                    onChange={(e) => setUpdatedTo(e.target.value)}
-                    className="h-8 rounded border border-[#D9DEE2] px-2 text-[12px] text-[#1B2A4A]"
-                  />
-                </div>
+                <DateRangePicker
+                  label="Updated date range"
+                  placeholder="Updated dates"
+                  size="md"
+                  clearable
+                  value={parseIsoRangePair(updatedFrom, updatedTo)}
+                  onChange={(range) => {
+                    const { from, to } = formatIsoRangePair(range);
+                    setUpdatedFrom(from);
+                    setUpdatedTo(to);
+                  }}
+                  onClear={() => {
+                    setUpdatedFrom('');
+                    setUpdatedTo('');
+                  }}
+                  testId="pin-updated-range"
+                />
 
                 {hasActiveFilter && (
                   <Button
@@ -513,7 +486,7 @@ export function WorkListPage() {
               <div
                 role="alert"
                 data-testid="pin-kanban-error"
-                className="mt-4 flex items-start justify-between gap-3 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] px-4 py-3 text-[13px] font-medium text-[#B42318]"
+                className="mt-4 flex items-start justify-between gap-3 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] px-4 py-3 text-[13px] font-medium text-[#B42318]"
               >
                 <div className="flex items-start gap-2">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -534,7 +507,7 @@ export function WorkListPage() {
               <div
                 role="status"
                 data-testid="pin-kanban-notice"
-                className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-[#166534]/30 bg-[#DCFCE7]/60 px-4 py-2.5 text-[13px] font-medium text-[#166534]"
+                className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-[#166534]/30 bg-[#DCFCE7]/60 px-4 py-2.5 text-[13px] font-medium text-[#166534]"
               >
                 <span>{transitionNotice}</span>
                 <button
@@ -549,11 +522,11 @@ export function WorkListPage() {
             )}
 
             {/* LIST VIEW */}
-            {viewMode === 'list' ? (
+            <TabsContent value="list" className="mt-5">
               <section
                 data-testid="pin-list-view"
                 aria-label="PIN list"
-                className="mt-5 border-t border-b border-[#D9DEE2] bg-white"
+                className="overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white"
               >
                 {filteredPins.length === 0 ? (
                   <div
@@ -697,7 +670,7 @@ export function WorkListPage() {
                               </Link>
                               <Link
                                 to={routes.pinDetailPath(pin.slug)}
-                                className="inline-flex min-h-[36px] items-center whitespace-nowrap rounded-full bg-[#1B2A4A] px-3.5 py-1.5 text-[13px] leading-[18px] font-semibold text-white transition-colors hover:bg-[#1B2A4A]/90"
+                                className="vonta-btn vonta-btn-navy vonta-btn-sm"
                               >
                                 Detail
                               </Link>
@@ -709,15 +682,17 @@ export function WorkListPage() {
                   </div>
                 )}
               </section>
-            ) : (
-              /* 4-COLUMN KANBAN VIEW */
-              <div className="mt-5 space-y-4">
+            </TabsContent>
+
+            {/* 4-COLUMN KANBAN VIEW */}
+            <TabsContent value="kanban" className="mt-5">
+              <div className="space-y-4">
                 {filteredPins.length === 0 && hasActiveFilter && (
                   <div
                     role="status"
                     aria-live="polite"
                     data-testid="pin-kanban-empty-banner"
-                    className="flex flex-wrap items-center justify-between gap-3 border-y border-[#D9DEE2] bg-white px-4 py-3 text-[13px] text-[#4F5C67]"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D9DEE2] bg-white px-4 py-3 text-[13px] text-[#4F5C67]"
                   >
                     <div>
                       <span className="font-semibold text-[#1B2A4A]">
@@ -758,9 +733,9 @@ export function WorkListPage() {
                         const pin = state.pins.find((p) => p.id === droppedPinId);
                         if (pin) handleMovePinStatus(pin, col.status);
                       }}
-                      className="flex min-h-[320px] flex-col border-t-2 border-[#D9DEE2] bg-[#FAF9F6] px-3 py-3"
+                      className="flex min-h-[320px] flex-col"
                     >
-                      <div className="flex items-center justify-between border-b border-[#E6E8EB] pb-2.5">
+                      <div className="flex items-center justify-between border-b border-[#D9DEE2] pb-2.5">
                         <h2 className="text-[14px] font-bold text-[#1B2A4A]">{col.label}</h2>
                         <span
                           data-testid={`pin-kanban-count-${col.status}`}
@@ -771,7 +746,7 @@ export function WorkListPage() {
                       </div>
 
                       {col.pins.length === 0 ? (
-                        <div className="mt-3 flex flex-1 items-center justify-center border border-dashed border-[#D9DEE2] bg-white/60 px-3 py-8 text-center text-[13px] text-[#4F5C67]">
+                        <div className="mt-3 flex flex-1 items-center justify-center rounded-2xl border border-dashed border-[#D9DEE2] px-3 py-8 text-center text-[13px] text-[#4F5C67]">
                           No Pins in {col.label}
                         </div>
                       ) : (
@@ -795,7 +770,7 @@ export function WorkListPage() {
                                 }}
                                 onDragEnd={() => setDraggingPinId(null)}
                                 data-testid={`pin-kanban-card-${pin.id}`}
-                                className="rounded-lg border border-[#E6E8EB] bg-white p-3.5 transition-colors hover:border-[#1B2A4A]/40"
+                                className="rounded-2xl border border-[#D9DEE2] bg-white p-3.5 transition-colors hover:border-[#1B2A4A]/40"
                               >
                                 <div className="flex items-start gap-2">
                                   <span
@@ -855,7 +830,7 @@ export function WorkListPage() {
                                         type="button"
                                         data-testid={`kanban-move-${pin.id}-to-${target.status}`}
                                         onClick={() => handleMovePinStatus(pin, target.status)}
-                                        className="inline-flex items-center gap-0.5 rounded border border-[#D9DEE2] bg-white px-2 py-0.5 text-[11px] font-medium text-[#1B2A4A] hover:bg-[#1B2A4A] hover:text-white"
+                                        className="inline-flex items-center gap-1 rounded-full border border-[#D9DEE2] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#1B2A4A] hover:text-white"
                                         title={`Move ${pin.id} to ${target.label}`}
                                       >
                                         <ArrowRight className="h-2.5 w-2.5" aria-hidden="true" />
@@ -873,8 +848,8 @@ export function WorkListPage() {
                   ))}
                 </section>
               </div>
-            )}
-          </div>
+            </TabsContent>
+          </Tabs>
         </main>
       </div>
     </div>

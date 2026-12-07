@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { usePrivateProjects } from '../context/PrivateProjectsContext';
+import { useToast } from '../context/ToastContext';
 import { ApiClientError, privateApi } from '../data/privateApi';
 import {
   canEditProjectSettings,
@@ -52,11 +53,28 @@ export function PrivateProjectsPage() {
   } = usePrivateProjects();
 
   const [inviteNotice,setInviteNotice]=useState('');
+  const { showToast } = useToast();
   async function acceptInvite(id:string) {
     if(!supabase)return;
     const {error}=await supabase.rpc('vonta_accept_invite',{mid:id});
-    if(error){setInviteNotice(error.message);return;}
-    setInviteNotice('Invitation accepted.');await refreshDirectory();
+    if(error){
+      setInviteNotice(error.message);
+      showToast({
+        id: 'invite-accept',
+        title: 'Could not accept invitation',
+        description: error.message,
+        tone: 'danger',
+      });
+      return;
+    }
+    setInviteNotice('Invitation accepted.');
+    showToast({
+      id: 'invite-accept',
+      title: 'Invitation accepted',
+      description: 'Project added to your active directory.',
+      tone: 'success',
+    });
+    await refreshDirectory();
   }
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -132,8 +150,15 @@ export function PrivateProjectsPage() {
         typedProjectName: payload.typedProjectName,
         expectedVersion: deleteTarget.version,
       });
+      const deletedName = deleteTarget.name;
       removeProjectFromCache(deleteTarget.id);
       setDeleteTarget(null);
+      showToast({
+        id: 'project-deleted',
+        title: 'Project deleted',
+        description: `${deletedName} was removed from active projects.`,
+        tone: 'info',
+      });
     } catch (err) {
       setDeleteError(
         err instanceof ApiClientError ? err.message : 'Failed to delete project. Try again.'
@@ -224,7 +249,7 @@ export function PrivateProjectsPage() {
                 <div
                   role="group"
                   aria-label="Project view layout"
-                  className="inline-flex h-10 items-center rounded-lg border border-[#D9DEE2] bg-white p-0.5"
+                  className="inline-flex h-10 items-center gap-0.5 rounded-full border border-[#D9DEE2] bg-white p-1"
                 >
                   <button
                     type="button"
@@ -232,7 +257,7 @@ export function PrivateProjectsPage() {
                     aria-pressed={viewMode === 'grid'}
                     aria-label="Grid view"
                     data-testid="view-toggle-grid"
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
                       viewMode === 'grid'
                         ? 'bg-[#FFF3EB] text-[#A64011]'
                         : 'text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]'
@@ -246,7 +271,7 @@ export function PrivateProjectsPage() {
                     aria-pressed={viewMode === 'list'}
                     aria-label="List view"
                     data-testid="view-toggle-list"
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
                       viewMode === 'list'
                         ? 'bg-[#FFF3EB] text-[#A64011]'
                         : 'text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]'
@@ -273,7 +298,7 @@ export function PrivateProjectsPage() {
                 role="region"
                 aria-label="Select a project for User Management"
                 data-testid="directory-user-mgmt-chooser"
-                className="mt-5 rounded-xl border border-[#D4652F]/45 bg-white p-5"
+                className="mt-5 rounded-3xl border border-[#D4652F]/45 bg-white p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-2.5">
@@ -311,7 +336,7 @@ export function PrivateProjectsPage() {
                           setUserMgmtChooserOpen(false);
                           navigate(`/projects/${proj.id}/users`);
                         }}
-                        className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/70 px-3.5 py-2 text-[14px] font-medium text-[#1B2A4A] transition-colors hover:border-[#D4652F] hover:bg-[#FFF3EB]"
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/70 px-3.5 py-2 text-[14px] font-medium text-[#1B2A4A] transition-colors hover:border-[#D4652F] hover:bg-[#FFF3EB]"
                       >
                         <span>{proj.name}</span>
                         <span className="text-[13px] text-[#4F5C67]">
@@ -330,7 +355,7 @@ export function PrivateProjectsPage() {
               <div
                 role="status"
                 data-testid="resume-draft-banner"
-                className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4652F]/40 bg-white px-5 py-3.5"
+                className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#D4652F]/40 bg-white px-5 py-3.5"
               >
                 <div className="text-[14px] leading-[20px]">
                   <span className="font-semibold text-[#A64011]">Draft in progress:</span>{' '}
@@ -339,7 +364,7 @@ export function PrivateProjectsPage() {
                 </div>
                 <Link
                   to="/projects/new"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D4652F] bg-[#FFF3EB] px-3.5 py-1.5 text-[14px] font-semibold text-[#A64011] hover:bg-[#D4652F]/15"
+                  className="vonta-btn vonta-btn-secondary vonta-btn-sm gap-1.5 border-[#D4652F] bg-[#FFF3EB] text-[#A64011] hover:bg-[#D4652F]/15"
                 >
                   Resume draft
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -352,7 +377,7 @@ export function PrivateProjectsPage() {
               <section
                 aria-label="Pending project invitations"
                 data-testid="pending-invitations-section"
-                className="mt-5 rounded-xl border border-[#D9DEE2] bg-white p-5"
+                className="mt-5 rounded-3xl border border-[#D9DEE2] bg-white p-5"
               >
                 <div className="flex items-center gap-2 text-[15px] leading-[22px] font-semibold text-[#1B2A4A]">
                   <Mail className="h-4 w-4 text-[#D4652F]" aria-hidden="true" />
@@ -387,7 +412,7 @@ export function PrivateProjectsPage() {
             {directoryError && (
               <div
                 role="alert"
-                className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#B42318]/35 bg-[#FEF3F2] px-5 py-4 text-[14px] text-[#B42318]"
+                className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#B42318]/35 bg-[#FEF3F2] px-5 py-4 text-[14px] text-[#B42318]"
               >
                 <div className="flex items-center gap-2.5">
                   <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -406,13 +431,13 @@ export function PrivateProjectsPage() {
 
             {/* Directory Body */}
             {directoryLoading ? (
-              <div className="mt-6 rounded-xl border border-[#D9DEE2] bg-white px-6 py-12 text-center text-[15px] text-[#4F5C67]">
+              <div className="mt-6 rounded-3xl border border-[#D9DEE2] bg-white px-6 py-12 text-center text-[15px] text-[#4F5C67]">
                 Loading authorized projects…
               </div>
             ) : projects.length === 0 ? (
               <section
                 data-testid="empty-projects-directory"
-                className="mt-6 rounded-xl border border-[#D9DEE2] bg-white px-6 py-14 text-center"
+                className="mt-6 rounded-3xl border border-[#D9DEE2] bg-white px-6 py-14 text-center"
               >
                 <FolderOpen className="mx-auto h-7 w-7 text-[#4F5C67]" aria-hidden="true" />
                 <h2 className="mt-3 text-[18px] leading-[24px] font-semibold text-[#1B2A4A]">
@@ -431,7 +456,7 @@ export function PrivateProjectsPage() {
                 </Link>
               </section>
             ) : filtered.length === 0 ? (
-              <section className="mt-6 rounded-xl border border-[#D9DEE2] bg-white px-6 py-12 text-center">
+              <section className="mt-6 rounded-3xl border border-[#D9DEE2] bg-white px-6 py-12 text-center">
                 <h2 className="text-[18px] leading-[24px] font-semibold text-[#1B2A4A]">
                   No matching projects
                 </h2>
@@ -463,7 +488,7 @@ export function PrivateProjectsPage() {
                     <article
                       key={proj.id}
                       data-testid={`project-card-${proj.id}`}
-                      className="relative flex flex-col justify-between rounded-xl border border-[#D9DEE2] bg-white p-5 transition-colors hover:border-[#1B2A4A]/45"
+                      className="relative flex flex-col justify-between rounded-3xl border border-[#D9DEE2] bg-white p-5 transition-colors hover:border-[#1B2A4A]/45"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
@@ -509,7 +534,7 @@ export function PrivateProjectsPage() {
                                 <div
                                   role="menu"
                                   aria-label={`Actions for ${proj.name}`}
-                                  className="absolute right-0 top-full z-30 mt-1 w-48 rounded-xl border border-[#D9DEE2] bg-white p-1.5 shadow-lg"
+                                  className="absolute right-0 top-full z-30 mt-1 w-48 rounded-2xl border border-[#D9DEE2] bg-white p-1.5 shadow-lg"
                                 >
                                   <Link
                                     to={settingsPath}
@@ -584,7 +609,7 @@ export function PrivateProjectsPage() {
                 })}
               </div>
             ) : (
-              <div className="mt-6 overflow-hidden rounded-xl border border-[#D9DEE2] bg-white">
+              <div className="mt-6 overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white">
                 <ul className="divide-y divide-[#D9DEE2]">
                   {filtered.map((proj) => {
                     const isContractor = canEditProjectSettings(proj.membership.role);
@@ -639,7 +664,7 @@ export function PrivateProjectsPage() {
                             <Link
                               to={settingsPath}
                               aria-label={`Edit ${proj.name}`}
-                              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#D9DEE2] bg-white text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]"
+                              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#D9DEE2] bg-white text-[#4F5C67] transition-colors hover:bg-[#F4F3EF] hover:text-[#1B2A4A]"
                             >
                               <Settings className="h-4 w-4" aria-hidden="true" />
                             </Link>

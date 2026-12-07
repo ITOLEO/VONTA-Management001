@@ -183,11 +183,11 @@ export function PrivateNavbar({
     <header
       ref={navContainerRef}
       data-testid="vonta-top-bar"
-      className="sticky top-0 z-30 shrink-0 border-b border-[#D9DEE2] bg-white"
+      className="sticky top-0 z-40 shrink-0 border-b border-[#D9DEE2] bg-white"
     >
       <div className="flex h-[60px] w-full items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-4 lg:px-4">
         {/* Left: Mobile Rail Trigger + VONTA + Project Switcher or Section Label */}
-        <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1 sm:flex-initial sm:gap-2">
           {hasContextualRail && (
             <button
               type="button"
@@ -209,24 +209,24 @@ export function PrivateNavbar({
             data-testid="vonta-navbar-logo"
             className="inline-flex shrink-0 items-center rounded py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
           >
-            <VontaWordmark className="h-[18px] w-auto sm:h-[20px]" alt="VONTA" />
+            <VontaWordmark className="h-[16px] w-auto sm:h-[20px]" alt="VONTA" />
           </Link>
 
           {inProjectContext && routes ? (
             <>
-              <span aria-hidden="true" className="text-[#D9DEE2]">
+              <span aria-hidden="true" className="shrink-0 text-[#D9DEE2]">
                 /
               </span>
-              <div className="relative min-w-0">
+              <div className="relative min-w-0 flex-1 sm:flex-initial">
                 <button
                   type="button"
                   onClick={() => toggleMenu('project')}
                   aria-expanded={openMenu === 'project'}
                   aria-haspopup="menu"
                   data-testid="project-switcher-trigger"
-                  className="inline-flex min-h-[36px] max-w-[92px] items-center gap-1 rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/60 px-2 py-1 text-[13px] leading-[18px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] sm:max-w-[120px] sm:gap-1.5 sm:text-[13.5px] md:min-h-[36px] md:px-2.5 xl:max-w-[144px] 2xl:max-w-[185px]"
+                  className="inline-flex min-h-[36px] max-w-full items-center gap-1 overflow-hidden rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/60 px-2 py-1 text-[13px] leading-[18px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] sm:max-w-[120px] sm:gap-1.5 sm:text-[13.5px] md:min-h-[36px] md:px-2.5 xl:max-w-[144px] 2xl:max-w-[185px]"
                 >
-                  <span className="truncate">{effectiveProjectName}</span>
+                  <span className="min-w-0 truncate">{effectiveProjectName}</span>
                   <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#4F5C67]" aria-hidden="true" />
                 </button>
 
@@ -234,7 +234,7 @@ export function PrivateNavbar({
                   <div
                     role="menu"
                     aria-label="Project switcher"
-                    className="absolute left-0 top-full z-40 mt-1.5 w-72 rounded-xl border border-[#D9DEE2] bg-white p-2 shadow-lg"
+                    className="absolute left-0 top-full z-40 mt-1.5 w-72 rounded-2xl border border-[#D9DEE2] bg-white p-2 shadow-lg"
                   >
                     <div className="px-2.5 py-1.5 text-[13px] leading-[18px] text-[#4F5C67]">
                       Authorized projects
@@ -247,7 +247,7 @@ export function PrivateNavbar({
                             key={p.id}
                             to={`/projects/${p.id}`}
                             role="menuitem"
-                            className={`block rounded-lg px-2.5 py-2 text-left transition-colors ${
+                            className={`block rounded-xl px-2.5 py-2 text-left transition-colors ${
                               isCurrent ? 'bg-[#F4F3EF]' : 'hover:bg-[#F4F3EF]/70'
                             }`}
                           >
@@ -267,7 +267,7 @@ export function PrivateNavbar({
                     <Link
                       to="/projects"
                       role="menuitem"
-                      className="flex min-h-[42px] items-center gap-2 rounded-lg px-2.5 py-1.5 text-[14px] leading-[20px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF] md:min-h-[38px]"
+                      className="flex min-h-[42px] items-center gap-2 rounded-xl px-2.5 py-1.5 text-[14px] leading-[20px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF] md:min-h-[38px]"
                     >
                       <FolderKanban className="h-4 w-4 text-[#4F5C67]" aria-hidden="true" />
                       All projects
@@ -353,14 +353,14 @@ export function PrivateNavbar({
                 <div
                   role="menu"
                   aria-label="Warehouse"
-                  className="absolute left-0 top-full z-40 mt-0.5 w-52 rounded-xl border border-[#D9DEE2] bg-white p-1.5 shadow-lg"
+                  className="absolute left-0 top-full z-40 mt-0.5 w-52 rounded-2xl border border-[#D9DEE2] bg-white p-1.5 shadow-lg"
                 >
                   {warehouseItems.map((item) => (
                     <Link
                       key={item.to}
                       to={item.to}
                       role="menuitem"
-                      className="flex min-h-[38px] items-center rounded-lg px-3 py-1.5 text-[14px] leading-[20px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
+                      className="flex min-h-[38px] items-center rounded-xl px-3 py-1.5 text-[14px] leading-[20px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
                     >
                       {item.label}
                     </Link>
@@ -416,12 +416,12 @@ export function PrivateNavbar({
                 <div
                   role="menu"
                   aria-label="More project modules"
-                  className="absolute right-0 top-full z-40 mt-0.5 w-48 rounded-xl border border-[#D9DEE2] bg-white p-1.5 shadow-lg"
+                  className="absolute right-0 top-full z-40 mt-0.5 w-48 rounded-2xl border border-[#D9DEE2] bg-white p-1.5 shadow-lg"
                 >
                   <Link
                     to={routes.teamPath}
                     role="menuitem"
-                    className={`flex min-h-[38px] items-center rounded-lg px-3 py-1.5 text-[14px] font-medium ${
+                    className={`flex min-h-[38px] items-center rounded-xl px-3 py-1.5 text-[14px] font-medium ${
                       isTeamActive
                         ? 'bg-[#FFF3EB] text-[#A64011]'
                         : 'text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -432,7 +432,7 @@ export function PrivateNavbar({
                   <Link
                     to={routes.attendancePath}
                     role="menuitem"
-                    className={`flex min-h-[38px] items-center rounded-lg px-3 py-1.5 text-[14px] font-medium ${
+                    className={`flex min-h-[38px] items-center rounded-xl px-3 py-1.5 text-[14px] font-medium ${
                       isAttendanceActive
                         ? 'bg-[#FFF3EB] text-[#A64011]'
                         : 'text-[#1B2A4A] hover:bg-[#F4F3EF]'

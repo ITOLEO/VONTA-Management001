@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { RotateCcw, X } from 'lucide-react';
 import { Button } from './Button';
+import { Dialog, DialogContent, DialogFooter } from './Dialog';
 
 interface ResetDemoModalProps {
   open: boolean;
@@ -13,66 +13,34 @@ export function ResetDemoModal({ open, onCancel, onConfirm }: ResetDemoModalProp
 
   useEffect(() => {
     if (!open) return;
-    cancelBtnRef.current?.focus();
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onCancel]);
-
-  if (!open) return null;
+    const frame = window.requestAnimationFrame(() => {
+      cancelBtnRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B2A4A]/45 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="reset-demo-title"
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onCancel();
+      }}
     >
-      <div className="w-full max-w-md rounded-xl border border-[#D9DEE2] bg-white p-6 shadow-xl">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <RotateCcw className="h-5 w-5 text-[#A64011]" aria-hidden="true" />
-            <h2 id="reset-demo-title" className="text-[18px] leading-[24px] font-semibold text-[#1B2A4A]">
-              Reset Contractor Demo?
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onCancel}
-            aria-label="Close reset dialog"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <p className="mt-3 text-[15px] leading-[22px] text-[#4F5C67]">
-          This restores Paviliun Kerja (A-03 R00) back to the two initial demo Spatial Pins
-          (A03-PIN-01 and A03-PIN-02), removing any added Pins, material lines, simulated Before/After
-          photos, or locally loaded blueprint images.
-        </p>
-
-        <div className="mt-6 flex items-center justify-end gap-3">
-          <Button
-            ref={cancelBtnRef}
-            variant="secondary"
-            onClick={onCancel}
-          >
+      <DialogContent
+        title="Reset Contractor Demo?"
+        description="This restores Paviliun Kerja (A-03 R00) back to the two initial demo Spatial Pins (A03-PIN-01 and A03-PIN-02), removing any added Pins, material lines, simulated Before/After photos, or locally loaded blueprint images."
+        size="md"
+        testId="reset-demo-modal"
+      >
+        <DialogFooter className="mt-2">
+          <Button ref={cancelBtnRef} variant="secondary" onClick={onCancel}>
             Cancel
           </Button>
-          <Button
-            variant="primary"
-            onClick={onConfirm}
-          >
+          <Button variant="primary" onClick={onConfirm}>
             Confirm Reset
           </Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

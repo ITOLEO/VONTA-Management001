@@ -18,6 +18,7 @@ import {
   type PrivateDrawingScope,
   type PrivateSurfaceAnnotation,
 } from '../utils/privateDrawingStore';
+import { isRecordingShortcutActive, useShortcuts } from '../context/ShortcutsContext';
 
 const RULER_CYCLE: ReadonlyArray<DrawingToolType> = [
   'ruler_straight',
@@ -73,6 +74,7 @@ export function usePrivateAnnotations({
   setDeleteMode,
   onToolActivated,
 }: UsePrivateAnnotationsOptions): UsePrivateAnnotationsReturn {
+  const { matchesAction } = useShortcuts();
   const [historyState, setHistoryState] = useState<AnnotationHistoryState>(() =>
     createInitialAnnotationHistoryState('')
   );
@@ -196,7 +198,7 @@ export function usePrivateAnnotations({
     [historyState.annotations, historyState.selectedAnnotationId]
   );
 
-  // Keyboard shortcuts: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Delete/Backspace, and compact tool keys
+  // User-configurable keyboard shortcuts: Undo/Redo, Delete/Backspace, and 3D drawing tools
   useEffect(() => {
     if (!canDraw || !stableScope) return;
 
@@ -211,34 +213,31 @@ export function usePrivateAnnotations({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (isRecordingShortcutActive()) return;
       if (isTextEntryTarget(e.target)) return;
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
 
       const keyLower = e.key.toLowerCase();
 
-      // Undo / Redo: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y
-      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
-        if (keyLower === 'z') {
-          e.preventDefault();
-          if (e.shiftKey) {
-            void redoAnnotation();
-          } else {
-            void undoAnnotation();
-          }
-          return;
-        }
-        if (keyLower === 'y' && !e.shiftKey) {
-          e.preventDefault();
-          void redoAnnotation();
-          return;
-        }
+      // Redo checked before Undo so Shift+Mod+Z does not match Mod+Z
+      if (
+        matchesAction(e, 'wsRedo') ||
+        ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && keyLower === 'y')
+      ) {
+        e.preventDefault();
+        void redoAnnotation();
         return;
       }
 
-      if (e.altKey) return;
+      if (matchesAction(e, 'wsUndo')) {
+        e.preventDefault();
+        void undoAnnotation();
+        return;
+      }
 
       // Delete / Backspace deletes the currently selected owned annotation
-      if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'Delete' || e.key === 'Backspace')) {
         const currentSelected = controllerRef.current?.getState().selectedAnnotationId;
         if (currentSelected && isCursorModeTool(activeTool) && !deleteMode) {
           e.preventDefault();
@@ -255,33 +254,33 @@ export function usePrivateAnnotations({
         return;
       }
 
-      // Single-key Photoshop-style tool rail shortcuts
-      if (keyLower === 'v') {
+      // User-configurable 3D tool rail shortcuts
+      if (matchesAction(e, 'wsToolCursor')) {
         e.preventDefault();
         activateToolFromKey('cursor', false);
-      } else if (keyLower === 'p') {
+      } else if (matchesAction(e, 'wsToolPencil')) {
         e.preventDefault();
         activateToolFromKey('pencil', false);
-      } else if (keyLower === 'm') {
+      } else if (matchesAction(e, 'wsToolMarker')) {
         e.preventDefault();
         activateToolFromKey('marker', false);
-      } else if (keyLower === 'b') {
+      } else if (matchesAction(e, 'wsToolBrush')) {
         e.preventDefault();
         activateToolFromKey('brush', false);
-      } else if (keyLower === 'r') {
+      } else if (matchesAction(e, 'wsToolRuler')) {
         e.preventDefault();
         const idx = RULER_CYCLE.indexOf(activeTool);
         const nextRuler = RULER_CYCLE[(idx + 1) % RULER_CYCLE.length];
         activateToolFromKey(idx >= 0 ? nextRuler : 'ruler_straight', false);
-      } else if (keyLower === 'u') {
+      } else if (matchesAction(e, 'wsToolShape')) {
         e.preventDefault();
         const idx = SHAPE_CYCLE.indexOf(activeTool);
         const nextShape = SHAPE_CYCLE[(idx + 1) % SHAPE_CYCLE.length];
         activateToolFromKey(idx >= 0 ? nextShape : 'line', false);
-      } else if (keyLower === 'e') {
+      } else if (matchesAction(e, 'wsToolEraser')) {
         e.preventDefault();
         activateToolFromKey('eraser', true);
-      } else if (keyLower === 'g') {
+      } else if (matchesAction(e, 'wsToolWallFill')) {
         e.preventDefault();
         activateToolFromKey('wall_fill', false);
       }
@@ -294,6 +293,7 @@ export function usePrivateAnnotations({
     stableScope,
     activeTool,
     deleteMode,
+    matchesAction,
     setActiveTool,
     setDeleteMode,
     onToolActivated,

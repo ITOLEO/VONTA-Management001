@@ -43,7 +43,11 @@ import {
   type DrawingToolType,
   type PrivateSurfaceAnnotation,
 } from '../utils/privateDrawingStore';
+import { DropdownMenu } from './DropdownMenu';
 import { ColorPickerControl } from './ColorPickerControl';
+import { ScrubInput } from './ScrubInput';
+import { useShortcuts } from '../context/ShortcutsContext';
+import type { ShortcutActionId } from '../utils/shortcutRegistry';
 
 interface WorkspaceDrawingToolbarProps {
   canDraw: boolean;
@@ -157,41 +161,43 @@ const LINE_STYLE_OPTIONS: ReadonlyArray<{ id: DrawingLineStyle; label: string; p
 
 function toolMeta(
   tool: DrawingToolType,
-  deleteMode: boolean
+  deleteMode: boolean,
+  getShortcutLabel: (id: ShortcutActionId) => string
 ): { label: string; shortcut: string } {
-  if (deleteMode || tool === 'eraser') return { label: 'Eraser', shortcut: 'E' };
+  const key = (id: ShortcutActionId, fallback: string) => getShortcutLabel(id) || fallback;
+  if (deleteMode || tool === 'eraser') return { label: 'Eraser', shortcut: key('wsToolEraser', 'E') };
   switch (tool) {
     case 'cursor':
     case 'pan':
-      return { label: 'Cursor', shortcut: 'V' };
+      return { label: 'Cursor', shortcut: key('wsToolCursor', 'V') };
     case 'pencil':
-      return { label: 'Pencil', shortcut: 'P' };
+      return { label: 'Pencil', shortcut: key('wsToolPencil', 'P') };
     case 'marker':
-      return { label: 'Marker', shortcut: 'M' };
+      return { label: 'Marker', shortcut: key('wsToolMarker', 'M') };
     case 'brush':
-      return { label: 'Brush', shortcut: 'B' };
+      return { label: 'Brush', shortcut: key('wsToolBrush', 'B') };
     case 'ruler_straight':
-      return { label: 'Straight ruler', shortcut: 'R' };
+      return { label: 'Straight ruler', shortcut: key('wsToolRuler', 'R') };
     case 'ruler_right_angle':
-      return { label: 'Right-angle ruler', shortcut: 'R' };
+      return { label: 'Right-angle ruler', shortcut: key('wsToolRuler', 'R') };
     case 'ruler_angle':
-      return { label: 'Angle ruler', shortcut: 'R' };
+      return { label: 'Angle ruler', shortcut: key('wsToolRuler', 'R') };
     case 'line':
-      return { label: 'Line', shortcut: 'U' };
+      return { label: 'Line', shortcut: key('wsToolShape', 'U') };
     case 'arrow':
-      return { label: 'Arrow', shortcut: 'U' };
+      return { label: 'Arrow', shortcut: key('wsToolShape', 'U') };
     case 'circle':
-      return { label: 'Circle', shortcut: 'U' };
+      return { label: 'Circle', shortcut: key('wsToolShape', 'U') };
     case 'ellipse':
-      return { label: 'Ellipse', shortcut: 'U' };
+      return { label: 'Ellipse', shortcut: key('wsToolShape', 'U') };
     case 'square':
-      return { label: 'Square', shortcut: 'U' };
+      return { label: 'Square', shortcut: key('wsToolShape', 'U') };
     case 'rectangle':
-      return { label: 'Rectangle', shortcut: 'U' };
+      return { label: 'Rectangle', shortcut: key('wsToolShape', 'U') };
     case 'wall_fill':
-      return { label: 'Wall fill', shortcut: 'G' };
+      return { label: 'Wall fill', shortcut: key('wsToolWallFill', 'G') };
     default:
-      return { label: 'Cursor', shortcut: 'V' };
+      return { label: 'Cursor', shortcut: key('wsToolCursor', 'V') };
   }
 }
 
@@ -237,13 +243,25 @@ export function WorkspaceDrawingToolbar({
   onUndo,
   onRedo,
 }: WorkspaceDrawingToolbarProps) {
+  const { getShortcutLabel } = useShortcuts();
   const [openGroup, setOpenGroup] = useState<ToolGroupId | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const railRef = useRef<HTMLDivElement | null>(null);
 
+  const cursorKey = getShortcutLabel('wsToolCursor') || 'V';
+  const pencilKey = getShortcutLabel('wsToolPencil') || 'P';
+  const markerKey = getShortcutLabel('wsToolMarker') || 'M';
+  const brushKey = getShortcutLabel('wsToolBrush') || 'B';
+  const rulerKey = getShortcutLabel('wsToolRuler') || 'R';
+  const shapeKey = getShortcutLabel('wsToolShape') || 'U';
+  const eraserKey = getShortcutLabel('wsToolEraser') || 'E';
+  const wallFillKey = getShortcutLabel('wsToolWallFill') || 'G';
+  const undoKey = getShortcutLabel('wsUndo') || 'Ctrl+Z';
+  const redoKey = getShortcutLabel('wsRedo') || 'Ctrl+Shift+Z';
+
   const effectiveWidthPx = strokeWidthPx ?? strokeWidthKeyToPx(strokeWidth);
   const isDrawingActive = !isCursorModeTool(activeTool) || deleteMode;
-  const activeMeta = toolMeta(activeTool, deleteMode);
+  const activeMeta = toolMeta(activeTool, deleteMode, getShortcutLabel);
 
   const stopDrawing = () => {
     if (deleteMode) onToggleDeleteMode();
@@ -329,40 +347,40 @@ export function WorkspaceDrawingToolbar({
   }> = [
     {
       id: 'cursor',
-      label: 'Cursor (V)',
-      shortcutHint: 'V',
+      label: `Cursor (${cursorKey})`,
+      shortcutHint: cursorKey,
       active: !isDrawingActive,
       hasFlyout: false,
       icon: <MousePointer2 className="h-4 w-4" aria-hidden="true" />,
     },
     {
       id: 'freehand',
-      label: 'Freehand — Pencil (P), Marker (M), Brush (B)',
-      shortcutHint: 'P/M/B',
+      label: `Freehand — Pencil (${pencilKey}), Marker (${markerKey}), Brush (${brushKey})`,
+      shortcutHint: `${pencilKey}/${markerKey}/${brushKey}`,
       active: isFreehandActive,
       hasFlyout: true,
       icon: <ActiveFreehandIcon className="h-4 w-4" aria-hidden="true" />,
     },
     {
       id: 'rulers',
-      label: 'Rulers — Straight, Right-angle, Angle (R)',
-      shortcutHint: 'R',
+      label: `Rulers — Straight, Right-angle, Angle (${rulerKey})`,
+      shortcutHint: rulerKey,
       active: isRulerActive,
       hasFlyout: true,
       icon: <ActiveRulerIcon className="h-4 w-4" aria-hidden="true" />,
     },
     {
       id: 'shapes',
-      label: 'Shapes — Line, Arrow, Circle, Ellipse, Square, Rectangle (U)',
-      shortcutHint: 'U',
+      label: `Shapes — Line, Arrow, Circle, Ellipse, Square, Rectangle (${shapeKey})`,
+      shortcutHint: shapeKey,
       active: isShapeActive,
       hasFlyout: true,
       icon: <ActiveShapeIcon className="h-4 w-4" aria-hidden="true" />,
     },
     {
       id: 'edit',
-      label: 'Edit — Eraser (E), Wall fill (G), Clear',
-      shortcutHint: 'E/G',
+      label: `Edit — Eraser (${eraserKey}), Wall fill (${wallFillKey}), Clear`,
+      shortcutHint: `${eraserKey}/${wallFillKey}`,
       active: isEditActive,
       hasFlyout: true,
       icon: <ActiveEditIcon className="h-4 w-4" aria-hidden="true" />,
@@ -402,7 +420,7 @@ export function WorkspaceDrawingToolbar({
       className="pointer-events-auto relative flex items-start gap-2"
     >
       {/* Compact Photoshop-Style Vertical Tool Rail */}
-      <div className="flex flex-col items-center gap-1 rounded-xl border border-[#D9DEE2] bg-white/95 p-1.5 shadow-sm backdrop-blur">
+      <div className="flex flex-col items-center gap-1 rounded-2xl border border-[#D9DEE2] bg-white/95 p-1.5 shadow-sm backdrop-blur">
         {/* Explicit red prohibition Stop drawing button when drawing is active */}
         {isDrawingActive && (
           <button
@@ -466,7 +484,7 @@ export function WorkspaceDrawingToolbar({
           data-testid="drawing-undo-btn"
           disabled={!canUndo}
           onClick={() => onUndo?.()}
-          title={canUndo ? `Undo local edit (${undoCount}) · Ctrl+Z` : 'Nothing to undo (Ctrl+Z)'}
+          title={canUndo ? `Undo local edit (${undoCount}) · ${undoKey}` : `Nothing to undo (${undoKey})`}
           aria-label="Undo local edit"
           className={`inline-flex h-8 w-9 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
             canUndo
@@ -483,7 +501,7 @@ export function WorkspaceDrawingToolbar({
           disabled={!canRedo}
           onClick={() => onRedo?.()}
           title={
-            canRedo ? `Redo local edit (${redoCount}) · Ctrl+Shift+Z` : 'Nothing to redo (Ctrl+Shift+Z)'
+            canRedo ? `Redo local edit (${redoCount}) · ${redoKey}` : `Nothing to redo (${redoKey})`
           }
           aria-label="Redo local edit"
           className={`inline-flex h-8 w-9 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
@@ -532,7 +550,7 @@ export function WorkspaceDrawingToolbar({
         {/* Compact Active Tool & Keyboard Shortcut Indicator */}
         <div
           data-testid="active-drawing-indicator"
-          className="flex items-center gap-2 rounded-xl border border-[#D9DEE2] bg-white/95 px-2.5 py-1.5 text-[12px] shadow-sm backdrop-blur"
+          className="flex items-center gap-2 rounded-2xl border border-[#D9DEE2] bg-white/95 px-2.5 py-1.5 text-[12px] shadow-sm backdrop-blur"
         >
           <span
             className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -571,7 +589,7 @@ export function WorkspaceDrawingToolbar({
           <div
             data-testid="selected-annotation-bar"
             role="status"
-            className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-600/40 bg-zinc-950 px-3 py-1.5 text-[12px] text-white shadow-md"
+            className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-600/40 bg-zinc-950 px-3 py-1.5 text-[12px] text-white shadow-md"
           >
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-full ring-2 ring-emerald-400"
@@ -611,7 +629,7 @@ export function WorkspaceDrawingToolbar({
             data-testid={`drawing-popover-${openGroup}`}
             role="dialog"
             aria-label={`${openGroup} tools`}
-            className="max-h-[calc(100dvh-190px)] w-[min(290px,calc(100vw-88px))] overflow-y-auto rounded-xl border border-[#D9DEE2] bg-white p-3 shadow-lg"
+            className="max-h-[calc(100dvh-190px)] w-[min(290px,calc(100vw-88px))] overflow-y-auto rounded-2xl border border-[#D9DEE2] bg-white p-3 shadow-lg"
           >
             <div className="mb-2 flex items-center justify-between border-b border-[#D9DEE2] pb-2">
               <span className="text-[12px] font-semibold uppercase tracking-wide text-[#4F5C67]">
@@ -647,7 +665,7 @@ export function WorkspaceDrawingToolbar({
                   data-testid="drawing-tool-cursor"
                   aria-pressed={!isDrawingActive}
                   onClick={stopDrawing}
-                  className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-[13px] font-medium ${
+                  className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[13px] font-medium ${
                     !isDrawingActive
                       ? 'border-[#1B2A4A] bg-[#1B2A4A] text-white'
                       : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -671,7 +689,7 @@ export function WorkspaceDrawingToolbar({
                       !isDrawingActive ? 'bg-white/15 text-white' : 'bg-[#F4F3EF] text-[#1B2A4A]'
                     }`}
                   >
-                    V
+                    {cursorKey}
                   </kbd>
                 </button>
 
@@ -679,7 +697,7 @@ export function WorkspaceDrawingToolbar({
                   type="button"
                   data-testid="drawing-stop-popover-btn"
                   onClick={stopDrawing}
-                  className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-[#B42318]/40 bg-[#FEF3F2] px-3 py-2 text-left text-[13px] font-semibold text-[#B42318] hover:bg-[#FEE4E2]"
+                  className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl border border-[#B42318]/40 bg-[#FEF3F2] px-3 py-2 text-left text-[13px] font-semibold text-[#B42318] hover:bg-[#FEE4E2]"
                 >
                   <div className="flex items-center gap-2">
                     <Ban className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -710,7 +728,7 @@ export function WorkspaceDrawingToolbar({
                       data-testid={`drawing-tool-${item.id}`}
                       aria-pressed={active}
                       onClick={() => handleChooseTool(item.id)}
-                      className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-[13px] font-medium transition-colors ${
+                      className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[13px] font-medium transition-colors ${
                         active
                           ? 'border-[#1B2A4A] bg-[#1B2A4A] text-white'
                           : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -732,7 +750,7 @@ export function WorkspaceDrawingToolbar({
                           active ? 'bg-white/15 text-white' : 'bg-[#F4F3EF] text-[#1B2A4A]'
                         }`}
                       >
-                        {item.shortcut}
+                        {item.id === 'pencil' ? pencilKey : item.id === 'marker' ? markerKey : brushKey}
                       </kbd>
                     </button>
                   );
@@ -747,7 +765,7 @@ export function WorkspaceDrawingToolbar({
                   <div
                     role="status"
                     data-testid="ruler-uncalibrated-warning"
-                    className="flex items-start gap-2 rounded-lg border border-[#D4652F]/40 bg-[#FFF3EB] p-2 text-[11px] text-[#A64011]"
+                    className="flex items-start gap-2 rounded-xl border border-[#D4652F]/40 bg-[#FFF3EB] p-2 text-[11px] text-[#A64011]"
                   >
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>
@@ -768,7 +786,7 @@ export function WorkspaceDrawingToolbar({
                         data-testid={`drawing-tool-${item.id}`}
                         aria-pressed={active}
                         onClick={() => handleChooseTool(item.id)}
-                        className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-[13px] font-medium transition-colors ${
+                        className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[13px] font-medium transition-colors ${
                           active
                             ? 'border-[#1B2A4A] bg-[#1B2A4A] text-white'
                             : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -792,7 +810,7 @@ export function WorkspaceDrawingToolbar({
                             active ? 'bg-white/15 text-white' : 'bg-[#F4F3EF] text-[#1B2A4A]'
                           }`}
                         >
-                          {item.shortcut}
+                          {rulerKey}
                         </kbd>
                       </button>
                     );
@@ -815,7 +833,7 @@ export function WorkspaceDrawingToolbar({
                         data-testid={`drawing-tool-${item.id}`}
                         aria-pressed={active}
                         onClick={() => handleChooseTool(item.id)}
-                        className={`flex min-h-[38px] items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-[13px] font-medium transition-colors ${
+                        className={`flex min-h-[38px] items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[13px] font-medium transition-colors ${
                           active
                             ? 'border-[#1B2A4A] bg-[#1B2A4A] text-white'
                             : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -830,7 +848,7 @@ export function WorkspaceDrawingToolbar({
                 <div className="flex items-center justify-between text-[11px] text-[#4F5C67]">
                   <span>Cycle shapes shortcut</span>
                   <kbd className="rounded bg-[#F4F3EF] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#1B2A4A]">
-                    U
+                    {shapeKey}
                   </kbd>
                 </div>
               </div>
@@ -850,7 +868,7 @@ export function WorkspaceDrawingToolbar({
                     onSelectTool('eraser');
                     setOpenGroup(null);
                   }}
-                  className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-[13px] font-medium ${
+                  className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[13px] font-medium ${
                     deleteMode || activeTool === 'eraser'
                       ? 'border-[#B42318] bg-[#B42318] text-white'
                       : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -878,7 +896,7 @@ export function WorkspaceDrawingToolbar({
                         : 'bg-[#F4F3EF] text-[#1B2A4A]'
                     }`}
                   >
-                    E
+                    {eraserKey}
                   </kbd>
                 </button>
 
@@ -887,7 +905,7 @@ export function WorkspaceDrawingToolbar({
                   data-testid="drawing-tool-wall_fill"
                   aria-pressed={activeTool === 'wall_fill' && !deleteMode}
                   onClick={() => handleChooseTool('wall_fill')}
-                  className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-[13px] font-medium ${
+                  className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[13px] font-medium ${
                     activeTool === 'wall_fill' && !deleteMode
                       ? 'border-[#1B2A4A] bg-[#1B2A4A] text-white'
                       : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -915,14 +933,14 @@ export function WorkspaceDrawingToolbar({
                         : 'bg-[#F4F3EF] text-[#1B2A4A]'
                     }`}
                   >
-                    G
+                    {wallFillKey}
                   </kbd>
                 </button>
 
                 <div className="border-t border-[#D9DEE2] pt-2">
                   {annotationCount > 0 ? (
                     confirmClear ? (
-                      <div className="flex items-center justify-between gap-2 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] px-2.5 py-2 text-[12px]">
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-[#B42318]/35 bg-[#FEF3F2] px-2.5 py-2 text-[12px]">
                         <span className="font-medium text-[#B42318]">
                           Clear {annotationCount} local marks?
                         </span>
@@ -953,7 +971,7 @@ export function WorkspaceDrawingToolbar({
                         type="button"
                         data-testid="drawing-clear-all-btn"
                         onClick={() => setConfirmClear(true)}
-                        className="flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#B42318]/35 bg-white px-3 text-[12px] font-medium text-[#B42318] hover:bg-[#FEF3F2]"
+                        className="flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#B42318]/35 bg-white px-3 text-[12px] font-medium text-[#B42318] hover:bg-[#FEF3F2]"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Clear own marks ({annotationCount})
@@ -979,38 +997,40 @@ export function WorkspaceDrawingToolbar({
                     Stroke width ({MIN_STROKE_WIDTH_PX}–{MAX_STROKE_WIDTH_PX} px)
                   </label>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <input
-                      id="drawing-stroke-width-input"
-                      data-testid="drawing-stroke-width-numeric"
-                      type="number"
-                      min={MIN_STROKE_WIDTH_PX}
-                      max={MAX_STROKE_WIDTH_PX}
-                      value={effectiveWidthPx}
-                      onChange={(e) => handleWidthChange(Number(e.target.value))}
-                      className="h-9 w-20 rounded-lg border border-[#D9DEE2] bg-white px-2.5 text-[13px] font-semibold tabular-nums text-[#1B2A4A]"
-                    />
-                    <select
-                      aria-label="Stroke width preset"
-                      data-testid="drawing-stroke-width-preset"
-                      value={
+                    <div className="w-[104px] shrink-0">
+                      <ScrubInput
+                        id="drawing-stroke-width-input"
+                        testId="drawing-stroke-width-numeric"
+                        label="W"
+                        ariaLabel="Stroke width in pixels"
+                        min={MIN_STROKE_WIDTH_PX}
+                        max={MAX_STROKE_WIDTH_PX}
+                        step={1}
+                        defaultValue={4}
+                        unit="px"
+                        track
+                        value={effectiveWidthPx}
+                        onChange={(next) => handleWidthChange(next)}
+                      />
+                    </div>
+                    <DropdownMenu
+                      size="sm"
+                      ariaLabel="Stroke width preset"
+                      testId="drawing-stroke-width-preset"
+                      className="flex-1 justify-between"
+                      label={
                         STROKE_WIDTH_PRESETS.includes(
                           effectiveWidthPx as (typeof STROKE_WIDTH_PRESETS)[number]
                         )
-                          ? String(effectiveWidthPx)
-                          : ''
+                          ? `${effectiveWidthPx} px`
+                          : `Custom (${effectiveWidthPx} px)`
                       }
-                      onChange={(e) => {
-                        if (e.target.value) handleWidthChange(Number(e.target.value));
-                      }}
-                      className="h-9 flex-1 rounded-lg border border-[#D9DEE2] bg-white px-2 text-[13px] text-[#1B2A4A]"
-                    >
-                      <option value="">Custom ({effectiveWidthPx} px)</option>
-                      {STROKE_WIDTH_PRESETS.map((presetPx) => (
-                        <option key={presetPx} value={presetPx}>
-                          {presetPx} px
-                        </option>
-                      ))}
-                    </select>
+                      items={STROKE_WIDTH_PRESETS.map((presetPx) => ({
+                        label: `${presetPx} px`,
+                        active: effectiveWidthPx === presetPx,
+                        onSelect: () => handleWidthChange(presetPx),
+                      }))}
+                    />
                   </div>
                 </div>
 
@@ -1028,7 +1048,7 @@ export function WorkspaceDrawingToolbar({
                           data-testid={`drawing-line-style-${opt.id}`}
                           aria-pressed={active}
                           onClick={() => onSelectLineStyle?.(opt.id)}
-                          className={`flex flex-col items-center gap-1 rounded-lg border px-2 py-2 text-[12px] font-medium transition-colors ${
+                          className={`flex flex-col items-center gap-1 rounded-xl border px-2 py-2 text-[12px] font-medium transition-colors ${
                             active
                               ? 'border-[#1B2A4A] bg-[#1B2A4A] text-white'
                               : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -1070,7 +1090,7 @@ export function WorkspaceDrawingToolbar({
           <div
             role="status"
             data-testid="drawing-storage-warning"
-            className="flex max-w-[300px] items-start gap-2 rounded-lg border border-[#D4652F]/40 bg-white px-3 py-2 text-[12px] text-[#A64011] shadow-sm"
+            className="flex max-w-[300px] items-start gap-2 rounded-2xl border border-[#D4652F]/40 bg-white px-3 py-2 text-[12px] text-[#A64011] shadow-sm"
           >
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>
@@ -1084,7 +1104,7 @@ export function WorkspaceDrawingToolbar({
           <div
             role="status"
             data-testid="drawing-rejected-notice"
-            className="max-w-[300px] rounded-lg border border-[#D4652F]/40 bg-white px-3 py-2 text-[12px] font-medium text-[#1B2A4A] shadow-sm"
+            className="max-w-[300px] rounded-2xl border border-[#D4652F]/40 bg-white px-3 py-2 text-[12px] font-medium text-[#1B2A4A] shadow-sm"
           >
             {rejectedNotice}
           </div>

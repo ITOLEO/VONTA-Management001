@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { Camera, Trash2, Upload } from 'lucide-react';
+import { Trash2, Upload } from 'lucide-react';
 import type { EvidencePhoto, SpatialPin } from '../domain/types';
 import { readFileAsDataUrl } from '../data/demoRepository';
 import { Button } from './Button';
+import { FileDropzone } from './FileDropzone';
 
 interface EvidenceSectionProps {
   pin: SpatialPin;
@@ -48,7 +49,7 @@ function EvidenceSlotCard({
   };
 
   return (
-    <div className="rounded-xl border border-[#D9DEE2] bg-white p-3.5">
+    <div>
       <div className="flex items-center justify-between gap-2">
         <div className="text-[14px] leading-[20px] font-semibold text-[#1B2A4A]">
           {labelText} photo
@@ -70,7 +71,7 @@ function EvidenceSlotCard({
 
       {photo ? (
         <div className="mt-2.5">
-          <div className="overflow-hidden rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]">
+          <div className="overflow-hidden rounded-xl border border-[#D9DEE2] bg-[#F4F3EF]">
             <img
               src={photo.dataUrl}
               alt={`${labelText} evidence for ${pinId} (${photo.fileName})`}
@@ -109,21 +110,20 @@ function EvidenceSlotCard({
           </div>
         </div>
       ) : (
-        <div className="mt-2.5 flex flex-col items-center justify-center rounded-lg border border-dashed border-[#D9DEE2] bg-[#F4F3EF]/50 px-3 py-6 text-center">
-          <Camera className="h-5 w-5 text-[#4F5C67]" aria-hidden="true" />
-          <p className="mt-2 text-[13px] leading-[18px] text-[#4F5C67]">
-            No {labelText.toLowerCase()} photo uploaded for Cycle {cycleNumber}.
-          </p>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => inputRef.current?.click()}
-            className="mt-3"
-          >
-            <Upload className="h-4 w-4" aria-hidden="true" />
-            {ctaText}
-          </Button>
+        <div className="mt-2.5">
+          <FileDropzone
+            dense
+            multiple={false}
+            maxFiles={1}
+            showList={false}
+            accept="image/*"
+            label={ctaText}
+            description={`No ${labelText.toLowerCase()} photo uploaded for Cycle ${cycleNumber}.`}
+            note="Drop, paste, or choose PNG, JPG, or WebP"
+            onFilesChange={(files) => {
+              if (files[0]) onSelectFile(slot, files[0]);
+            }}
+          />
         </div>
       )}
     </div>
@@ -185,7 +185,13 @@ export function EvidenceSection({
         </p>
       )}
 
-      <div className={compact ? 'mt-3 grid grid-cols-1 gap-3' : 'mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2'}>
+      <div
+        className={
+          compact
+            ? 'mt-4 grid grid-cols-1 gap-4 border-t border-[#E6E8EB] pt-4'
+            : 'mt-4 grid grid-cols-1 gap-5 border-t border-[#E6E8EB] pt-4 sm:grid-cols-2'
+        }
+      >
         <EvidenceSlotCard
           pinId={pin.id}
           cycleNumber={pin.cycleNumber}

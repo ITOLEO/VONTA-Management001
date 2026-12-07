@@ -352,7 +352,7 @@ export function ColorPickerControl({
       </div>
 
       {eyedropperNotice && (
-        <p className="rounded-md border border-[#D9DEE2] bg-[#F4F3EF]/70 px-2 py-1 text-[11px] text-[#4F5C67]">
+        <p className="rounded-xl border border-[#D9DEE2] bg-[#F4F3EF]/70 px-2.5 py-1.5 text-[11px] text-[#4F5C67]">
           {eyedropperNotice}
         </p>
       )}
@@ -360,7 +360,7 @@ export function ColorPickerControl({
       {fallbackSamplerOpen && (
         <div
           data-testid={`${testIdPrefix}-fallback-sampler`}
-          className="rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/50 p-2"
+          className="rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/50 p-2.5"
         >
           <div className="mb-1 text-[11px] font-medium text-[#4F5C67]">
             Local palette sampler

@@ -35,19 +35,10 @@ export const ProjectClock: React.FC<ProjectClockProps> = ({
     <div
       data-testid="project-live-clock"
       data-timezone={safeZone}
-      aria-label={`Project time (${safeZone}): ${formatted.weekday}, ${formatted.dateLabel} ${formatted.timeWithSeconds} (${formatted.offsetLabel})`}
-      title={`Project time (${safeZone}): ${formatted.weekday}, ${formatted.dateLabel} ${formatted.timeWithSeconds} (${formatted.offsetLabel})`}
+      aria-label={`Project time (${safeZone}): ${formatted.timeWithSeconds} (${formatted.offsetLabel})`}
+      title={`Project time (${safeZone}): ${formatted.timeWithSeconds} (${formatted.offsetLabel})`}
       className={`hidden md:inline-flex shrink-0 items-center gap-1.5 text-[13px] leading-[20px] text-[#1B2A4A] tabular-nums select-none ${className}`}
     >
-      <span
-        data-testid="project-live-clock-date"
-        className="hidden xl:inline whitespace-nowrap font-medium text-[#4F5C67]"
-      >
-        {formatted.weekday}, {formatted.dateLabel}
-      </span>
-      <span className="hidden xl:inline text-[#D9DEE2]" aria-hidden="true">
-        ·
-      </span>
       <span
         data-testid="project-live-clock-time"
         className="inline-block min-w-[66px] text-center whitespace-nowrap text-[14px] leading-[20px] font-semibold tracking-tight text-[#1B2A4A] tabular-nums"

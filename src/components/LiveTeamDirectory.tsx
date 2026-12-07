@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabaseClient';
 import { formatRoleLabel, type AuthorizedProject, type ProjectRole } from '../domain/accountTypes';
 import { canInviteToProject } from '../domain/teamInvitations';
 import { Button } from './Button';
+import { DropdownMenu } from './DropdownMenu';
 
 interface TeamRow {
   id: string;
@@ -18,6 +19,7 @@ export function LiveTeamDirectory({ project }: { project: AuthorizedProject }) {
   const [pending, setPending] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [inviteRole, setInviteRole] = useState<ProjectRole>('worker');
   useEffect(() => {
     let current = true;
     setLoaded(false);
@@ -68,18 +70,22 @@ export function LiveTeamDirectory({ project }: { project: AuthorizedProject }) {
               Verified email
               <input type="email" name="email" required />
             </label>
-            <label>
-              Project role
-              <select name="role" defaultValue="worker">
-                {(['worker', 'accounting', 'architect', 'contractor', 'owner'] as const).map(
-                  (role) => (
-                    <option key={role} value={role}>
-                      {formatRoleLabel(role)}
-                    </option>
-                  ),
+            <div className="grid gap-[0.3rem] text-[0.9rem]">
+              <span>Project role</span>
+              <DropdownMenu
+                ariaLabel="Project role"
+                className="w-full justify-between"
+                label={formatRoleLabel(inviteRole)}
+                items={(['worker', 'accounting', 'architect', 'contractor', 'owner'] as const).map(
+                  (role) => ({
+                    label: formatRoleLabel(role),
+                    active: inviteRole === role,
+                    onSelect: () => setInviteRole(role),
+                  })
                 )}
-              </select>
-            </label>
+              />
+              <input type="hidden" name="role" value={inviteRole} />
+            </div>
             <Button type="submit" variant="primary" loading={pending}>
               {pending ? 'Issuing…' : 'Issue invitation'}
             </Button>

@@ -3,6 +3,9 @@ import { supabase } from '../lib/supabaseClient';
 import { useAuth } from '../context/AuthContext';
 import { BudgetDashboardSection } from '../components/BudgetDashboardSection';
 import { Button } from '../components/Button';
+import { DropdownMenu } from '../components/DropdownMenu';
+import { DatePicker } from '../components/DatePicker';
+import { formatIsoDateLocal, parseIsoDateLocal } from '../utils/datePickerHelpers';
 import type { AuthorizedProject } from '../domain/accountTypes';
 import { isProjectLead } from '../domain/accountTypes';
 import type { ProjectDepartment } from '../domain/departmentCatalog';
@@ -103,6 +106,8 @@ export function LiveBudget({
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [entryKind, setEntryKind] = useState<'allocation' | 'charge'>('allocation');
+  const [entryDepartmentId, setEntryDepartmentId] = useState('');
   const requestId = useRef('');
   const today = new Intl.DateTimeFormat('en-CA', {
     timeZone: project.timezone,
@@ -110,6 +115,7 @@ export function LiveBudget({
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
+  const [entryDate, setEntryDate] = useState(today);
   useEffect(() => {
     let current = true;
     setData(null);
@@ -164,6 +170,7 @@ export function LiveBudget({
         throw new Error('The entry could not be saved. Check your project access and retry.');
       requestId.current = '';
       form.reset();
+      setEntryDate(today);
       setRevision((n) => n + 1);
       setMessage('Entry posted to the department ledger.');
     } catch (e) {
@@ -175,6 +182,7 @@ export function LiveBudget({
   if (!visible)
     return editable ? <p>Budget access is limited to the project finance team and owner.</p> : null;
   const current = data?.ledger.projectId === project.id ? data : null;
+  const activeEntryDepartmentId = entryDepartmentId || current?.departments[0]?.id || '';
   return (
     <section>
       {message && (
@@ -212,27 +220,59 @@ export function LiveBudget({
             >
               <h2>Post a budget entry</h2>
               <fieldset disabled={pending}>
-                <label>
-                  Entry type
-                  <select name="kind">
-                    <option value="allocation">Additional allocation</option>
-                    <option value="charge">Posted spend</option>
-                  </select>
-                </label>
-                <label>
-                  Department
-                  <select name="department" required>
-                    {current.departments.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Entry date
-                  <input type="date" name="date" defaultValue={today} required />
-                </label>
+                <div className="grid gap-[0.3rem] text-[0.9rem]">
+                  <span>Entry type</span>
+                  <DropdownMenu
+                    ariaLabel="Entry type"
+                    className="w-full justify-between"
+                    label={
+                      entryKind === 'charge' ? 'Posted spend' : 'Additional allocation'
+                    }
+                    items={[
+                      {
+                        label: 'Additional allocation',
+                        active: entryKind === 'allocation',
+                        onSelect: () => setEntryKind('allocation'),
+                      },
+                      {
+                        label: 'Posted spend',
+                        active: entryKind === 'charge',
+                        onSelect: () => setEntryKind('charge'),
+                      },
+                    ]}
+                  />
+                  <input type="hidden" name="kind" value={entryKind} />
+                </div>
+                <div className="grid gap-[0.3rem] text-[0.9rem]">
+                  <span>Department</span>
+                  <DropdownMenu
+                    ariaLabel="Department"
+                    className="w-full justify-between"
+                    label={
+                      current.departments.find((d) => d.id === activeEntryDepartmentId)?.name ??
+                      current.departments[0]?.name ??
+                      'Select department'
+                    }
+                    items={current.departments.map((d) => ({
+                      label: d.name,
+                      active: activeEntryDepartmentId === d.id,
+                      onSelect: () => setEntryDepartmentId(d.id),
+                    }))}
+                  />
+                  <input type="hidden" name="department" value={activeEntryDepartmentId} />
+                </div>
+                <DatePicker
+                  size="sm"
+                  label="Entry date"
+                  name="date"
+                  required
+                  allowClear={false}
+                  showToday
+                  value={parseIsoDateLocal(entryDate)}
+                  onChange={(d) => {
+                    if (d) setEntryDate(formatIsoDateLocal(d));
+                  }}
+                />
                 <label>
                   Amount (IDR)
                   <input type="number" name="amount" min="1" step="1" required />

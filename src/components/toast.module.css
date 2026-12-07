@@ -1,0 +1,174 @@
+.viewport {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 75;
+  transform: translateX(-50%);
+  width: min(392px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.itemFrame {
+  width: 100%;
+  overflow: visible;
+}
+
+.itemSlot {
+  padding-top: 8px;
+}
+
+.toast {
+  --toast-bg: #ffffff;
+  --toast-border: #d9dee2;
+  --toast-ink: #1b2a4a;
+  --toast-muted: #52606b;
+  --toast-close-hover: #f4f3ef;
+  --toast-shadow:
+    0 18px 40px -10px rgba(17, 27, 46, 0.2),
+    0 4px 12px -2px rgba(17, 27, 46, 0.08);
+  --toast-success-bg: rgba(16, 185, 129, 0.14);
+  --toast-success-border: rgba(16, 185, 129, 0.34);
+  --toast-success-ink: #059669;
+  --toast-info-bg: rgba(27, 42, 74, 0.08);
+  --toast-info-border: rgba(27, 42, 74, 0.22);
+  --toast-info-ink: #1b2a4a;
+  --toast-warn-bg: rgba(217, 119, 6, 0.12);
+  --toast-warn-border: rgba(217, 119, 6, 0.32);
+  --toast-warn-ink: #b45309;
+  --toast-danger-bg: rgba(180, 35, 24, 0.12);
+  --toast-danger-border: rgba(180, 35, 24, 0.3);
+  --toast-danger-ink: #b42318;
+
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 18px;
+  border: 1px solid var(--toast-border);
+  background-color: var(--toast-bg);
+  color: var(--toast-ink);
+  box-shadow: var(--toast-shadow);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  font-family: var(--font-sans);
+}
+
+.toast:active {
+  cursor: grabbing;
+}
+
+:global(html[data-theme="dark"]) .toast {
+  --toast-bg: #151c26;
+  --toast-border: #2d3b4e;
+  --toast-ink: #f1f5f9;
+  --toast-muted: #a9b7c6;
+  --toast-close-hover: #202b3b;
+  --toast-shadow:
+    0 22px 48px -12px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(255, 255, 255, 0.05);
+  --toast-success-bg: rgba(16, 185, 129, 0.15);
+  --toast-success-border: rgba(52, 211, 153, 0.34);
+  --toast-success-ink: #34d399;
+  --toast-info-bg: rgba(148, 163, 184, 0.14);
+  --toast-info-border: rgba(148, 163, 184, 0.3);
+  --toast-info-ink: #cbd5e1;
+  --toast-warn-bg: rgba(251, 191, 36, 0.14);
+  --toast-warn-border: rgba(251, 191, 36, 0.34);
+  --toast-warn-ink: #fbbf24;
+  --toast-danger-bg: rgba(248, 113, 113, 0.14);
+  --toast-danger-border: rgba(248, 113, 113, 0.34);
+  --toast-danger-ink: #fca5a5;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  border-radius: 9999px;
+  border: 1px solid var(--toast-success-border);
+  background-color: var(--toast-success-bg);
+  color: var(--toast-success-ink);
+}
+
+.badgeInfo {
+  border-color: var(--toast-info-border);
+  background-color: var(--toast-info-bg);
+  color: var(--toast-info-ink);
+}
+
+.badgeWarning {
+  border-color: var(--toast-warn-border);
+  background-color: var(--toast-warn-bg);
+  color: var(--toast-warn-ink);
+}
+
+.badgeDanger {
+  border-color: var(--toast-danger-border);
+  background-color: var(--toast-danger-bg);
+  color: var(--toast-danger-ink);
+}
+
+.copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.012em;
+  color: var(--toast-ink);
+}
+
+.description {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--toast-muted);
+}
+
+.closeBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  margin: -2px -4px 0 0;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--toast-muted);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms ease;
+}
+
+.closeBtn:hover {
+  background-color: var(--toast-close-hover);
+  color: var(--toast-ink);
+}
+
+.closeBtn:active {
+  transform: scale(0.92);
+}
+
+.closeBtn:focus-visible {
+  outline: 2px solid var(--vonta-focus, #0b63ce);
+  outline-offset: 2px;
+}

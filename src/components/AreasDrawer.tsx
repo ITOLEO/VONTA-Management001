@@ -81,7 +81,7 @@ export function AreasDrawer({
             if (closeOnSelect) onOpenChange(false);
           }}
           aria-pressed={activeAreaId === 'all'}
-          className={`w-full rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
+          className={`w-full rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
             activeAreaId === 'all'
               ? 'border-[#D4652F] bg-[#D4652F]/8'
               : 'border-[#D9DEE2] bg-white hover:bg-[#F4F3EF]'
@@ -125,7 +125,7 @@ export function AreasDrawer({
                     if (closeOnSelect) onOpenChange(false);
                   }}
                   aria-pressed={isSelected}
-                  className={`w-full rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
+                  className={`w-full rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
                     isSelected
                       ? 'border-[#D4652F] bg-[#D4652F]/8'
                       : 'border-[#D9DEE2] bg-white hover:bg-[#F4F3EF]'
@@ -176,7 +176,7 @@ export function AreasDrawer({
                   setShowAddNotice((v) => !v);
                 }
               }}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#D9DEE2] bg-white px-3 py-2 text-[14px] leading-[20px] font-medium text-[#1B2A4A] transition-colors hover:border-[#A64011] hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#D9DEE2] bg-white px-3 py-2 text-[14px] leading-[20px] font-medium text-[#1B2A4A] transition-colors hover:border-[#A64011] hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
             >
               <Plus className="h-4 w-4 text-[#A64011]" aria-hidden="true" />
               Add area
@@ -185,7 +185,7 @@ export function AreasDrawer({
             {!onAddAreaClick && showAddNotice && (
               <div
                 role="status"
-                className="mt-2 rounded-xl border border-[#D4652F]/40 bg-[#F4F3EF]/80 p-3 text-[13px] leading-[18px] text-[#1B2A4A]"
+                className="mt-2 rounded-2xl border border-[#D4652F]/40 bg-[#F4F3EF]/80 p-3 text-[13px] leading-[18px] text-[#1B2A4A]"
               >
                 <div className="flex items-start gap-2">
                   <AlertCircle
@@ -210,7 +210,7 @@ export function AreasDrawer({
         <Link
           to={settingsPath}
           data-testid="rail-project-settings"
-          className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/50 px-3 py-2 text-[14px] leading-[20px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
+          className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-[#D9DEE2] bg-[#F4F3EF]/50 px-3 py-2 text-[14px] leading-[20px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
         >
           <Settings className="h-4 w-4 shrink-0 text-[#4F5C67]" aria-hidden="true" />
           <span>Project settings</span>
@@ -314,7 +314,7 @@ export function AreasDrawer({
               setShowAddNotice(false);
             }}
           />
-          <aside className="relative z-10 flex h-full w-[min(280px,85vw)] flex-col border-r border-[#D9DEE2] bg-white shadow-xl">
+          <aside className="relative z-10 flex h-full w-[min(280px,85vw)] flex-col overflow-hidden rounded-r-3xl border-r border-[#D9DEE2] bg-white shadow-xl">
             <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#D9DEE2] px-4">
               <h2
                 id="mobile-blueprint-rail-heading"

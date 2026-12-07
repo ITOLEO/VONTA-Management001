@@ -95,13 +95,13 @@ export function AuditHistoryList({
       )}
 
       {loading ? (
-        <div className="rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/50 px-4 py-8 text-center text-[14px] text-[#4F5C67]">
+        <div className="rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/50 px-4 py-8 text-center text-[14px] text-[#4F5C67]">
           Loading history…
         </div>
       ) : error ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] px-4 py-3 text-[14px] text-[#B42318]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] px-4 py-3 text-[14px] text-[#B42318]"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -121,7 +121,7 @@ export function AuditHistoryList({
       ) : events.length === 0 ? (
         <div
           data-testid="audit-history-empty"
-          className="rounded-lg border border-dashed border-[#D9DEE2] bg-[#F4F3EF]/40 px-5 py-8 text-center"
+          className="rounded-2xl border border-dashed border-[#D9DEE2] bg-[#F4F3EF]/40 px-5 py-8 text-center"
         >
           <History className="mx-auto h-5 w-5 text-[#4F5C67]" aria-hidden="true" />
           <div className="mt-2 text-[15px] leading-[22px] font-semibold text-[#1B2A4A]">
@@ -134,7 +134,7 @@ export function AuditHistoryList({
       ) : (
         <ul
           data-testid="audit-history-list"
-          className="divide-y divide-[#D9DEE2] rounded-lg border border-[#D9DEE2] bg-white"
+          className="overflow-hidden divide-y divide-[#D9DEE2] rounded-2xl border border-[#D9DEE2] bg-white"
         >
           {events.map((ev) => {
             const diffRows = formatDiffEntries(ev.beforeSummary, ev.afterSummary);
@@ -176,7 +176,7 @@ export function AuditHistoryList({
                 )}
 
                 {diffRows.length > 0 && (
-                  <dl className="mt-2.5 grid grid-cols-1 gap-1.5 rounded-lg bg-[#F4F3EF]/70 px-3 py-2 text-[13px] leading-[18px] sm:grid-cols-2">
+                  <dl className="mt-2.5 grid grid-cols-1 gap-1.5 rounded-xl bg-[#F4F3EF]/70 px-3 py-2 text-[13px] leading-[18px] sm:grid-cols-2">
                     {diffRows.map((row) => (
                       <div key={row.field} className="min-w-0">
                         <dt className="text-[#4F5C67]">{row.field}</dt>

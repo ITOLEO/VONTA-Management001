@@ -4,18 +4,14 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
   Box,
-  Calendar,
   Columns3,
   Crosshair,
   Focus,
-  Info,
   Layers,
   List as ListIcon,
   MapPin,
   Plus,
-  Search,
   ShieldAlert,
   X,
 } from 'lucide-react';
@@ -23,6 +19,7 @@ import { useAuth } from '../context/AuthContext';
 import { VontaWordmark } from '../components/VontaWordmark';
 import { usePrivateProjects } from '../context/PrivateProjectsContext';
 import { useLayoutShell } from '../context/LayoutShellContext';
+import { useToast } from '../context/ToastContext';
 import { ApiClientError, privateApi } from '../data/privateApi';
 import {
   canEditProjectSettings,
@@ -37,11 +34,17 @@ import {
 } from '../domain/attendanceEngine';
 import type { AreaDefinition, LayerKey, RoomId, SurfaceHitCandidate } from '../domain/types';
 import { PrivateNavbar } from '../components/PrivateNavbar';
-import { ContextualRail, type RailNavItem } from '../components/ContextualRail';
+import { ContextualRail } from '../components/ContextualRail';
 import { WorkspaceBuildingAreasSlot } from '../components/WorkspaceBuildingAreasSlot';
 import { WorkspaceDrawingToolbar } from '../components/WorkspaceDrawingToolbar';
 import { WorkspaceOutputActions } from '../components/WorkspaceOutputActions';
 import { WorkspaceCompassWidget } from '../components/WorkspaceCompassWidget';
+import {
+  DEFAULT_WORKSPACE_ADJUSTMENTS,
+  WorkspaceTransformInspector,
+  type WorkspaceViewportAdjustments,
+} from '../components/WorkspaceTransformInspector';
+import type { CameraPoseTelemetry } from '../utils/cameraInspectorSync';
 import { RoomsPicker } from '../components/RoomsPicker';
 import { DepartmentPicker } from '../components/DepartmentPicker';
 import { WorkspaceLayersPicker } from '../components/WorkspaceLayersPicker';
@@ -53,8 +56,18 @@ import {
 import { AddRoomBoundaryModal } from '../components/AddRoomBoundaryModal';
 import { BlueprintReviewStudio } from '../components/BlueprintReviewStudio';
 import { Button } from '../components/Button';
+import { Dialog, DialogContent } from '../components/Dialog';
+import SegmentedControl from '../components/SegmentedControl';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/Tabs';
+import { Breadcrumb } from '../components/Breadcrumb';
+import { SearchField } from '../components/SearchField';
+import { DropdownMenu } from '../components/DropdownMenu';
+import { ChipGroup } from '../components/ChipGroup';
+import { DateRangePicker } from '../components/DateRangePicker';
+import { formatIsoRangePair, parseIsoRangePair } from '../utils/datePickerHelpers';
 import { getProjectRoutes } from '../utils/projectRoutes';
-import type { DrawingLineStyle } from '../domain/workspaceMath';
+import { isTextEntryTarget, type DrawingLineStyle } from '../domain/workspaceMath';
+import { isRecordingShortcutActive, useShortcuts } from '../context/ShortcutsContext';
 import {
   buildWorkspaceGeometryLayerCatalog,
   isAllPinsFilterClear,
@@ -138,14 +151,14 @@ function ForbiddenView({ message }: { message: string }) {
       <main className="mx-auto max-w-[600px] flex-1 px-4 py-16">
         <section
           data-testid="project-forbidden-state"
-          className="rounded-xl border border-[#D9DEE2] bg-white p-8 text-center"
+          className="rounded-3xl border border-[#D9DEE2] bg-white p-8 text-center"
         >
           <ShieldAlert className="mx-auto h-8 w-8 text-[#B42318]" aria-hidden="true" />
           <h1 className="mt-3 text-[26px] leading-[32px] font-bold">Access forbidden</h1>
           <p className="mt-2 text-[15px] leading-[22px] text-[#4F5C67]">{message}</p>
           <Link
             to="/projects"
-            className="mt-6 inline-flex min-h-[44px] items-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+            className="vonta-btn vonta-btn-primary vonta-btn-md mt-6"
           >
             Back to Projects
           </Link>
@@ -168,6 +181,8 @@ export function PrivateSpatialWorkspacePage() {
   const navigate = useNavigate();
   const { accessToken, user, profile } = useAuth();
   const { setMobileRailOpen } = useLayoutShell();
+  const { showToast } = useToast();
+  const { matchesAction } = useShortcuts();
   const requestedOverview = searchParams.get('overview') === '1';
 
   useEffect(() => {
@@ -180,7 +195,6 @@ export function PrivateSpatialWorkspacePage() {
   const viewportRef = useRef<SpatialViewportHandle | null>(null);
 
   const [pinListOpen, setPinListOpen] = useState(false);
-  const [modelInfoOpen, setModelInfoOpen] = useState(false);
   const [activeAreaId, setActiveAreaId] = useState<string>('');
   const [activeRoomId, setActiveRoomId] = useState<RoomId | null>(null);
   const [activeDepartmentFilter, setActiveDepartmentFilter] = useState<string | null>(null);
@@ -196,6 +210,44 @@ export function PrivateSpatialWorkspacePage() {
   const [cameraCommand, setCameraCommand] = useState<CameraFocusCommand | null>(null);
   const [cameraAzimuthDeg, setCameraAzimuthDeg] = useState(0);
   const [showGroundCompass, setShowGroundCompass] = useState(false);
+  const [viewportAdjustments, setViewportAdjustments] =
+    useState<WorkspaceViewportAdjustments>(DEFAULT_WORKSPACE_ADJUSTMENTS);
+  const [cameraDefaults, setCameraDefaults] = useState<CameraPoseTelemetry | null>(null);
+
+  const handleCameraPoseChange = useCallback(
+    (pose: CameraPoseTelemetry, defaults: CameraPoseTelemetry) => {
+      setCameraDefaults((prev) =>
+        prev &&
+        prev.x === defaults.x &&
+        prev.y === defaults.y &&
+        prev.z === defaults.z &&
+        prev.yawDeg === defaults.yawDeg &&
+        prev.fovDeg === defaults.fovDeg
+          ? prev
+          : defaults
+      );
+      setViewportAdjustments((prev) => {
+        if (
+          prev.offsetX === pose.x &&
+          prev.offsetY === pose.y &&
+          prev.offsetZ === pose.z &&
+          prev.yawDeg === pose.yawDeg &&
+          prev.fovDeg === pose.fovDeg
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          offsetX: pose.x,
+          offsetY: pose.y,
+          offsetZ: pose.z,
+          yawDeg: pose.yawDeg,
+          fovDeg: pose.fovDeg,
+        };
+      });
+    },
+    []
+  );
   const [layers, setLayers] = useState<Record<LayerKey, boolean>>(DEFAULT_LAYERS);
 
   // Private device-local 3D drawing tool preferences (separate from server-saved Pin color)
@@ -336,13 +388,80 @@ export function PrivateSpatialWorkspacePage() {
     layers,
   });
 
-  const triggerCamera = (
-    kind: CameraFocusCommand['kind'],
-    roomId?: RoomId,
-    pin?: typeof selectedPin
-  ) => {
-    setCameraCommand({ id: Date.now(), kind, roomId, pin: pin ?? undefined });
-  };
+  const triggerCamera = useCallback(
+    (
+      kind: CameraFocusCommand['kind'],
+      roomId?: RoomId,
+      pin?: typeof selectedPin
+    ) => {
+      setCameraCommand({ id: Date.now(), kind, roomId, pin: pin ?? undefined });
+    },
+    []
+  );
+
+  // Live 3D Workspace viewport shortcuts configured in Settings > Controls
+  useEffect(() => {
+    const onWorkspaceKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (isRecordingShortcutActive()) return;
+      if (isTextEntryTarget(event.target)) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+
+      if (matchesAction(event, 'wsAddPin')) {
+        event.preventDefault();
+        setCreateMode((prev) => {
+          const next = !prev;
+          if (next) {
+            setActiveDrawingTool('cursor');
+            setDrawingDeleteMode(false);
+            setPendingHit(null);
+            setVoidClickNotice(false);
+            setSelectedPinId(null);
+            setSelectedElementId(null);
+            setRoomsPickerOpen(false);
+            setDepartmentPickerOpen(false);
+            setLayersPickerOpen(false);
+          } else {
+            setPendingHit(null);
+            setVoidClickNotice(false);
+          }
+          return next;
+        });
+        return;
+      }
+
+      if (matchesAction(event, 'wsResetView')) {
+        event.preventDefault();
+        setViewportAdjustments(DEFAULT_WORKSPACE_ADJUSTMENTS);
+        triggerCamera('overall');
+        return;
+      }
+
+      if (matchesAction(event, 'wsToggleRooms')) {
+        event.preventDefault();
+        setRoomsPickerOpen((prev) => !prev);
+        setDepartmentPickerOpen(false);
+        setLayersPickerOpen(false);
+        return;
+      }
+
+      if (matchesAction(event, 'wsToggleLayers')) {
+        event.preventDefault();
+        setLayersPickerOpen((prev) => !prev);
+        setRoomsPickerOpen(false);
+        setDepartmentPickerOpen(false);
+        return;
+      }
+
+      if (matchesAction(event, 'wsToggleCompass')) {
+        event.preventDefault();
+        setShowGroundCompass((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', onWorkspaceKeyDown);
+    return () => window.removeEventListener('keydown', onWorkspaceKeyDown);
+  }, [matchesAction, triggerCamera]);
 
   const handleResetAllPinFilters = () => {
     const reset = resetWorkspacePinFilters({
@@ -411,6 +530,11 @@ export function PrivateSpatialWorkspacePage() {
       setPendingHit(null);
       setCreateMode(false);
       setSelectedPinId(res.pin.id);
+      showToast({
+        title: 'Pin saved on surface',
+        description: `${res.pin.title} anchored on ${pendingHit.elementName}.`,
+        tone: 'success',
+      });
     } catch (err) {
       setPinError(err instanceof ApiClientError ? err.message : 'Could not save work Pin.');
     } finally {
@@ -527,35 +651,6 @@ export function PrivateSpatialWorkspacePage() {
     return activeAreaPins.filter((p) => p.roomId === activeRoomId);
   }, [activeAreaPins, activeRoomId]);
 
-  const workspaceFooterItems = useMemo<RailNavItem[]>(
-    () => [
-      {
-        id: 'pin-list',
-        label: 'Pin list',
-        icon: MapPin,
-        active: pinListOpen,
-        badge: drawerPins.length,
-        testId: 'rail-item-pin-list',
-        onClick: () => {
-          setPinListOpen((v) => !v);
-          setModelInfoOpen(false);
-        },
-      },
-      {
-        id: 'model-info',
-        label: 'Model info',
-        icon: Info,
-        active: modelInfoOpen,
-        testId: 'rail-item-model-info',
-        onClick: () => {
-          setModelInfoOpen((v) => !v);
-          setPinListOpen(false);
-        },
-      },
-    ],
-    [drawerPins.length, pinListOpen, modelInfoOpen]
-  );
-
   const privateInspectorOpen = Boolean(pendingHit || selectedPin || selectedElement);
   const privateInspectorRef = useRef<HTMLElement | null>(null);
   const privateInspectorOpenerRef = useRef<HTMLElement | null>(null);
@@ -579,9 +674,7 @@ export function PrivateSpatialWorkspacePage() {
     if (!privateInspectorOpen && wasOpen) {
       const opener = privateInspectorOpenerRef.current;
       privateInspectorOpenerRef.current = null;
-      const fallback =
-        document.querySelector<HTMLElement>('[data-testid="rail-item-pin-list"]') ??
-        document.querySelector<HTMLElement>('[data-testid="workspace-new-pin-btn"]');
+      const fallback = document.querySelector<HTMLElement>('[data-testid="workspace-new-pin-btn"]');
       const target = opener && opener.isConnected ? opener : fallback;
       if (target) {
         window.requestAnimationFrame(() => target.focus({ preventScroll: true }));
@@ -634,7 +727,7 @@ export function PrivateSpatialWorkspacePage() {
                 onAddAreaClick={() => setAddAreaModalOpen(true)}
               />
             )}
-            footerItems={workspaceFooterItems}
+            footerItems={undefined}
             projectSettingsPath={routes.settingsPath}
           />
         )}
@@ -676,7 +769,7 @@ export function PrivateSpatialWorkspacePage() {
                   <div
                     role="status"
                     data-testid="unverified-placement-notice"
-                    className="flex items-start gap-2.5 rounded-xl border border-[#D4652F]/40 bg-white px-4 py-3 text-[13px] text-[#1B2A4A]"
+                    className="flex items-start gap-2.5 rounded-2xl border border-[#D4652F]/40 bg-white px-4 py-3 text-[13px] text-[#1B2A4A]"
                   >
                     <AlertTriangle
                       className="mt-0.5 h-4 w-4 shrink-0 text-[#A64011]"
@@ -690,7 +783,7 @@ export function PrivateSpatialWorkspacePage() {
                 )}
 
                 {projectAreas.length === 0 ? (
-                  <div className="rounded-xl border border-[#D9DEE2] bg-white p-10 text-center">
+                  <div className="rounded-3xl border border-[#D9DEE2] bg-white p-10 text-center">
                     <Layers className="mx-auto h-7 w-7 text-[#4F5C67]" aria-hidden="true" />
                     <h2 className="mt-3 text-[18px] font-semibold text-[#1B2A4A]">
                       No building areas yet
@@ -711,7 +804,7 @@ export function PrivateSpatialWorkspacePage() {
                       )}
                       <Link
                         to={`/projects/${project.id}`}
-                        className="inline-flex min-h-[44px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
+                        className="vonta-btn vonta-btn-secondary vonta-btn-md"
                       >
                         Back to Overview
                       </Link>
@@ -730,7 +823,7 @@ export function PrivateSpatialWorkspacePage() {
                           type="button"
                           onClick={() => handleSelectArea(area.id)}
                           data-testid={`all-areas-card-${area.id}`}
-                          className="flex flex-col justify-between rounded-xl border border-[#D9DEE2] bg-white p-5 text-left transition-colors hover:border-[#A64011]"
+                          className="flex flex-col justify-between rounded-3xl border border-[#D9DEE2] bg-white p-5 text-left transition-colors hover:border-[#A64011]"
                         >
                           <div>
                             <div className="flex items-center justify-between gap-2 text-[12px]">
@@ -770,7 +863,7 @@ export function PrivateSpatialWorkspacePage() {
           ) : !activeModelVersion ? (
             /* Selected area has no published 3D model yet */
             <div className="flex flex-1 items-center justify-center p-6">
-              <div className="max-w-md rounded-xl border border-[#D9DEE2] bg-white p-8 text-center">
+              <div className="max-w-md rounded-3xl border border-[#D9DEE2] bg-white p-8 text-center">
                 <Box className="mx-auto h-7 w-7 text-[#D4652F]" aria-hidden="true" />
                 <h1 className="vonta-page-title mt-3 text-[#1B2A4A]">
                   {activeArea ? `${activeArea.name} · No published model` : 'No published 3D model'}
@@ -792,7 +885,7 @@ export function PrivateSpatialWorkspacePage() {
                   )}
                   <Link
                     to={`/projects/${project.id}`}
-                    className="inline-flex min-h-[44px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
+                    className="vonta-btn vonta-btn-secondary vonta-btn-md"
                   >
                     Project overview
                   </Link>
@@ -850,7 +943,9 @@ export function PrivateSpatialWorkspacePage() {
                   isModelCalibrated={true}
                   northAngleDeg={null}
                   showGroundCompass={showGroundCompass}
+                  viewportAdjustments={viewportAdjustments}
                   onCameraAzimuthChange={setCameraAzimuthDeg}
+                  onCameraPoseChange={handleCameraPoseChange}
                   onSelectAnnotation={handleSelectAnnotation}
                   onCreateAnnotation={handleCreateAnnotation}
                   onDeleteAnnotation={handleDeleteAnnotation}
@@ -980,7 +1075,7 @@ export function PrivateSpatialWorkspacePage() {
                 {pinListOpen && (
                   <section
                     aria-label="Pin list"
-                    className="absolute bottom-20 left-3 top-[68px] z-30 flex w-[min(320px,calc(100%-24px))] flex-col overflow-hidden rounded-xl border border-[#D9DEE2] bg-white shadow-lg"
+                    className="absolute bottom-20 left-3 top-[68px] z-30 flex w-[min(320px,calc(100%-24px))] flex-col overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white shadow-lg"
                   >
                     <div className="flex items-center justify-between border-b border-[#D9DEE2] px-4 py-3">
                       <h2 className="text-[16px] font-semibold text-[#1B2A4A]">
@@ -992,7 +1087,7 @@ export function PrivateSpatialWorkspacePage() {
                           data-testid="pin-list-filter-all"
                           aria-pressed={isAllPinFilterClear}
                           onClick={handleResetAllPinFilters}
-                          className={`inline-flex min-h-[32px] items-center rounded-lg border px-2 text-[12px] font-semibold ${
+                          className={`inline-flex min-h-[32px] items-center rounded-full border px-3 text-[12px] font-semibold transition-colors ${
                             isAllPinFilterClear
                               ? 'border-[#1B2A4A] bg-[#1B2A4A] text-white'
                               : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -1012,7 +1107,7 @@ export function PrivateSpatialWorkspacePage() {
                     </div>
                     <div className="flex-1 overflow-y-auto p-3">
                       {drawerPins.length === 0 ? (
-                        <p className="rounded-lg border border-dashed border-[#D9DEE2] p-4 text-center text-[13px] text-[#4F5C67]">
+                        <p className="rounded-2xl border border-dashed border-[#D9DEE2] p-4 text-center text-[13px] text-[#4F5C67]">
                           No Pins placed in this view yet.
                         </p>
                       ) : (
@@ -1026,7 +1121,7 @@ export function PrivateSpatialWorkspacePage() {
                                   setSelectedElementId(null);
                                   setPinListOpen(false);
                                 }}
-                                className={`w-full rounded-lg border p-3 text-left transition-colors ${
+                                className={`w-full rounded-2xl border p-3 text-left transition-colors ${
                                   selectedPinId === pin.id
                                     ? 'border-[#D4652F] bg-[#FFF3EB]'
                                     : 'border-[#D9DEE2] bg-white hover:bg-[#F4F3EF]'
@@ -1051,55 +1146,10 @@ export function PrivateSpatialWorkspacePage() {
                   </section>
                 )}
 
-                {/* Model Info Panel (toggled from left contextual rail) */}
-                {modelInfoOpen && (
-                  <section
-                    aria-label="Model info"
-                    className="absolute right-3 top-3 z-30 w-[min(360px,calc(100%-24px))] rounded-xl border border-[#D9DEE2] bg-white p-4 shadow-lg"
-                  >
-                    <div className="flex items-center justify-between border-b border-[#D9DEE2] pb-2.5">
-                      <h2 className="text-[16px] font-semibold text-[#1B2A4A]">Model info</h2>
-                      <button
-                        type="button"
-                        onClick={() => setModelInfoOpen(false)}
-                        aria-label="Close Model info"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#4F5C67] hover:bg-[#F4F3EF]"
-                      >
-                        <X className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                    <dl className="mt-3 divide-y divide-[#D9DEE2] text-[13px]">
-                      <div className="flex justify-between py-2">
-                        <dt className="text-[#4F5C67]">Area</dt>
-                        <dd className="font-medium text-[#1B2A4A]">{activeArea?.name}</dd>
-                      </div>
-                      <div className="flex justify-between py-2">
-                        <dt className="text-[#4F5C67]">Blueprint</dt>
-                        <dd className="font-medium text-[#1B2A4A]">
-                          {activeModelVersion.sheetCode} {activeModelVersion.revision}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between py-2">
-                        <dt className="text-[#4F5C67]">Published version</dt>
-                        <dd className="font-medium text-[#1B2A4A]">
-                          v{activeModelVersion.versionNumber}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between py-2">
-                        <dt className="text-[#4F5C67]">Footprint</dt>
-                        <dd className="font-medium text-[#1B2A4A] tabular-nums">
-                          {activeModelVersion.geometry.footprintWidthMm.toLocaleString()} ×{' '}
-                          {activeModelVersion.geometry.footprintDepthMm.toLocaleString()} mm
-                        </dd>
-                      </div>
-                    </dl>
-                  </section>
-                )}
-
                 {voidClickNotice && createMode && (
                   <div
                     role="status"
-                    className="absolute left-1/2 top-16 z-20 -translate-x-1/2 rounded-lg border border-[#D4652F] bg-white px-4 py-2 text-[13px] font-medium text-[#1B2A4A] shadow-md"
+                    className="absolute left-1/2 top-16 z-20 -translate-x-1/2 rounded-2xl border border-[#D4652F] bg-white px-4 py-2 text-[13px] font-medium text-[#1B2A4A] shadow-md"
                   >
                     Click directly on a wall, floor, or opening surface to place a Pin.
                   </div>
@@ -1109,7 +1159,7 @@ export function PrivateSpatialWorkspacePage() {
                   <div
                     role="status"
                     data-testid="private-workspace-layer-notice"
-                    className="pointer-events-auto absolute bottom-20 left-1/2 z-20 flex w-[min(460px,calc(100%-24px))] -translate-x-1/2 items-center justify-between gap-3 rounded-lg border border-[#D9DEE2] bg-white px-3.5 py-2 text-[12px] text-[#1B2A4A] shadow-md"
+                    className="pointer-events-auto absolute bottom-20 left-1/2 z-20 flex w-[min(460px,calc(100%-24px))] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-[#D9DEE2] bg-white px-3.5 py-2 text-[12px] text-[#1B2A4A] shadow-md"
                   >
                     <span>{layerNotice}</span>
                     <button
@@ -1129,7 +1179,7 @@ export function PrivateSpatialWorkspacePage() {
                     role="toolbar"
                     aria-label="Camera, rooms, Pin filters, and 3D layers controls"
                     data-testid="workspace-bottom-dock"
-                    className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#D9DEE2] bg-white/95 p-1.5 shadow-lg backdrop-blur"
+                    className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-[#D9DEE2] bg-white/95 p-1.5 shadow-lg backdrop-blur"
                   >
                     <button
                       type="button"
@@ -1138,7 +1188,7 @@ export function PrivateSpatialWorkspacePage() {
                         setActiveRoomId(null);
                         triggerCamera('overall');
                       }}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF]"
                     >
                       <Box className="h-4 w-4 text-[#4F5C67]" aria-hidden="true" />
                       Overall View
@@ -1263,6 +1313,34 @@ export function PrivateSpatialWorkspacePage() {
                     </Button>
                   </div>
                 </div>
+
+                {/* Bottom-Right Upward-Expanding 3D Inspector */}
+                <div className="pointer-events-none absolute bottom-[84px] right-3 z-20 flex flex-col items-end lg:bottom-4 lg:right-4">
+                  <WorkspaceTransformInspector
+                    value={viewportAdjustments}
+                    cameraDefaults={cameraDefaults}
+                    onChange={setViewportAdjustments}
+                    onAxisChange={(axis, nextVal) => {
+                      viewportRef.current?.setInspectorCameraAxis(axis, nextVal);
+                    }}
+                    onYawChange={(nextYawDeg) => {
+                      viewportRef.current?.setInspectorCameraYaw(nextYawDeg);
+                    }}
+                    onReset={() => {
+                      setViewportAdjustments({
+                        ...DEFAULT_WORKSPACE_ADJUSTMENTS,
+                        offsetX: cameraDefaults?.x ?? DEFAULT_WORKSPACE_ADJUSTMENTS.offsetX,
+                        offsetY: cameraDefaults?.y ?? DEFAULT_WORKSPACE_ADJUSTMENTS.offsetY,
+                        offsetZ: cameraDefaults?.z ?? DEFAULT_WORKSPACE_ADJUSTMENTS.offsetZ,
+                        yawDeg: cameraDefaults?.yawDeg ?? DEFAULT_WORKSPACE_ADJUSTMENTS.yawDeg,
+                        fovDeg: cameraDefaults?.fovDeg ?? DEFAULT_WORKSPACE_ADJUSTMENTS.fovDeg,
+                      });
+                      setCameraCommand({ kind: 'overall', id: Date.now() });
+                    }}
+                    expandDirection="up"
+                    defaultOpen={false}
+                  />
+                </div>
               </div>
 
               {/* Right Contextual Overlay Side Card (New Pin Form / Selected Pin / Selected Element) */}
@@ -1272,7 +1350,7 @@ export function PrivateSpatialWorkspacePage() {
                   tabIndex={-1}
                   aria-label="Workspace Inspector"
                   data-testid="private-workspace-right-inspector"
-                  className="fixed inset-x-0 bottom-0 z-30 max-h-[76dvh] overflow-y-auto rounded-t-2xl border-t border-[#D9DEE2] bg-white p-5 shadow-xl outline-none md:absolute md:inset-y-0 md:right-0 md:left-auto md:bottom-auto md:z-30 md:h-full md:max-h-none md:w-[360px] md:rounded-none md:border-l md:border-t-0 md:shadow-2xl"
+                  className="fixed inset-x-0 bottom-0 z-30 max-h-[76dvh] overflow-y-auto rounded-t-3xl border-t border-[#D9DEE2] bg-white p-5 shadow-xl outline-none md:absolute md:inset-y-0 md:right-0 md:left-auto md:bottom-auto md:z-30 md:h-full md:max-h-none md:w-[360px] md:rounded-none md:rounded-l-3xl md:border-l md:border-t-0 md:shadow-2xl"
                 >
                   {pendingHit ? (
                     <form onSubmit={handleCreatePinSubmit} className="space-y-4">
@@ -1394,7 +1472,7 @@ export function PrivateSpatialWorkspacePage() {
                         {selectedPin.description}
                       </p>
 
-                      <dl className="divide-y divide-[#D9DEE2] rounded-lg border border-[#D9DEE2] text-[13px]">
+                      <dl className="divide-y divide-[#D9DEE2] rounded-2xl border border-[#D9DEE2] text-[13px]">
                         <div className="flex justify-between px-3 py-2">
                           <dt className="text-[#4F5C67]">Assigned worker</dt>
                           <dd className="font-medium text-[#1B2A4A]">
@@ -1418,7 +1496,7 @@ export function PrivateSpatialWorkspacePage() {
 
                       <Link
                         to={`/projects/${project.id}/work/${selectedPin.id}`}
-                        className="inline-flex min-h-[42px] w-full items-center justify-center rounded-lg bg-[#1B2A4A] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#1B2A4A]/90"
+                        className="vonta-btn vonta-btn-navy vonta-btn-md w-full"
                       >
                         Open Pin detail
                       </Link>
@@ -1460,24 +1538,19 @@ export function PrivateSpatialWorkspacePage() {
       </div>
 
       {/* Add Area & Blueprint Modal */}
-      {addAreaModalOpen && project && accessToken && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B2A4A]/55 p-4"
-          role="dialog"
-          aria-modal="true"
+      <Dialog
+        open={Boolean(addAreaModalOpen && project && accessToken)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setAddAreaModalOpen(false);
+        }}
+      >
+        <DialogContent
+          title="Add building area"
+          size="xl"
           aria-label="Add area and blueprint"
+          className="!bg-[#F4F3EF]"
         >
-          <div className="max-h-[92dvh] w-full max-w-5xl overflow-y-auto rounded-xl border border-[#D9DEE2] bg-[#F4F3EF] p-5 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-[20px] font-bold text-[#1B2A4A]">Add building area</h2>
-              <button
-                type="button"
-                onClick={() => setAddAreaModalOpen(false)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#D9DEE2] bg-white text-[#4F5C67] hover:text-[#1B2A4A]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
+          {project && accessToken && (
             <BlueprintReviewStudio
               accessToken={accessToken}
               project={project}
@@ -1487,12 +1560,17 @@ export function PrivateSpatialWorkspacePage() {
                 syncProjectInCache(res.project);
                 setActiveAreaId(res.modelVersion.areaId);
                 setAddAreaModalOpen(false);
+                showToast({
+                  title: 'Building area published',
+                  description: `${res.modelVersion.sheetCode} ${res.modelVersion.revision} is now live in the Workspace.`,
+                  tone: 'success',
+                });
               }}
               onCancel={() => setAddAreaModalOpen(false)}
             />
-          </div>
-        </div>
-      )}
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Add Closed-Boundary Room Modal */}
       {project && accessToken && activeArea && activeModelVersion && (
@@ -1515,6 +1593,7 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
   const { project: projectId = '', slug = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const { project, loading, error } = useGuardedPrivateProject(projectId);
+  const { showToast } = useToast();
   const routes = useMemo(() => getProjectRoutes('/projects', projectId), [projectId]);
 
   const [query, setQuery] = useState('');
@@ -1729,16 +1808,32 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
             {loading ? (
               <p className="text-[15px] text-[#4F5C67]">Loading…</p>
             ) : project ? (
-              <div>
+              <Tabs
+                value={viewMode}
+                onValueChange={(next) => handleViewModeChange(next as 'list' | 'kanban')}
+              >
                 <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#D9DEE2] pb-5">
                   <div>
-                    <Link
-                      to={isPinDetail ? routes.pinListPath : routes.overviewPath}
-                      className="inline-flex items-center gap-1 text-[13px] font-medium text-[#4F5C67] hover:text-[#1B2A4A]"
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                      {isPinDetail ? 'All project Pins' : 'Back to Overview'}
-                    </Link>
+                    <Breadcrumb
+                      items={
+                        isPinDetail
+                          ? [
+                              { label: 'Overview', href: routes.overviewPath },
+                              { label: 'PIN', href: routes.pinListPath },
+                              { label: matchedPin?.title ?? `Pin · ${slug}` },
+                            ]
+                          : [
+                              { label: 'Overview', href: routes.overviewPath },
+                              ...(activeDepartment
+                                ? [
+                                    { label: 'PIN', href: routes.pinListPath },
+                                    { label: activeDepartment.name },
+                                  ]
+                                : [{ label: 'PIN' }]),
+                            ]
+                      }
+                      className="mb-2"
+                    />
                     <div className="mt-1 flex flex-wrap items-center gap-2.5">
                       <h1 className="vonta-page-title text-[#1B2A4A]">
                         {isPinDetail ? (matchedPin?.title ?? `Pin · ${slug}`) : 'PIN'}
@@ -1766,44 +1861,20 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5">
                     {!isPinDetail && (
-                      <div
-                        role="group"
-                        aria-label="PIN display mode"
-                        className="inline-flex rounded-lg border border-[#D9DEE2] bg-white p-1"
-                      >
-                        <button
-                          type="button"
-                          data-testid="private-pin-view-list"
-                          onClick={() => handleViewModeChange('list')}
-                          aria-pressed={viewMode === 'list'}
-                          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors ${
-                            viewMode === 'list'
-                              ? 'bg-[#1B2A4A] text-white'
-                              : 'text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]'
-                          }`}
-                        >
+                      <TabsList aria-label="PIN display mode">
+                        <TabsTrigger value="list" testId="private-pin-view-list">
                           <ListIcon className="h-4 w-4" aria-hidden="true" />
-                          List
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="private-pin-view-kanban"
-                          onClick={() => handleViewModeChange('kanban')}
-                          aria-pressed={viewMode === 'kanban'}
-                          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors ${
-                            viewMode === 'kanban'
-                              ? 'bg-[#1B2A4A] text-white'
-                              : 'text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]'
-                          }`}
-                        >
+                          <span>List</span>
+                        </TabsTrigger>
+                        <TabsTrigger value="kanban" testId="private-pin-view-kanban">
                           <Columns3 className="h-4 w-4" aria-hidden="true" />
-                          Kanban
-                        </button>
-                      </div>
+                          <span>Kanban</span>
+                        </TabsTrigger>
+                      </TabsList>
                     )}
                     <Link
                       to={routes.workspacePath}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] leading-[20px] font-semibold text-white transition-colors hover:bg-[#8C350E]"
+                      className="vonta-btn vonta-btn-primary vonta-btn-md gap-1.5"
                     >
                       <Box className="h-4 w-4" aria-hidden="true" />
                       Open Workspace
@@ -1814,7 +1885,7 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                 {isPinDetail ? (
                   matchedPin ? (
                     <div className="mt-5 space-y-6">
-                      <dl className="grid grid-cols-1 gap-4 border-b border-[#E6E8EB] bg-white p-5 text-[14px] sm:grid-cols-2 lg:grid-cols-4">
+                      <dl className="grid grid-cols-1 gap-4 rounded-3xl border border-[#E6E8EB] bg-white p-5 text-[14px] sm:grid-cols-2 lg:grid-cols-4">
                         <div>
                           <dt className="text-[12px] text-[#4F5C67]">Location</dt>
                           <dd className="mt-0.5 font-semibold text-[#1B2A4A]">
@@ -1868,7 +1939,7 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                             {matchedEvidenceItems.map((ev) => (
                               <li
                                 key={ev.id}
-                                className="rounded-lg border border-[#E6E8EB] bg-white p-3.5 text-[13px]"
+                                className="rounded-2xl border border-[#E6E8EB] bg-white p-3.5 text-[13px]"
                               >
                                 <div className="font-semibold uppercase text-[#A64011]">
                                   {ev.slot}
@@ -1898,13 +1969,16 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                     {/* Live PIN Filter Toolbar: Status row + independent Material exceptions + Search + Room + Updated date */}
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <div
-                            role="tablist"
-                            aria-label="Filter Pins by status"
-                            className="flex flex-wrap items-center gap-1.5"
-                          >
-                            {(
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <SegmentedControl
+                            label="Filter Pins by status"
+                            value={activeStatus}
+                            onValueChange={(next) =>
+                              setStatusFilter(
+                                next as 'all' | 'open' | 'in_progress' | 'pending_review' | 'approved'
+                              )
+                            }
+                            options={(
                               [
                                 { key: 'all', label: 'All Pins' },
                                 { key: 'open', label: 'Open' },
@@ -1912,52 +1986,41 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                                 { key: 'pending_review', label: 'Pending QC' },
                                 { key: 'approved', label: 'Approved' },
                               ] as const
-                            ).map((tab) => {
-                              const active = activeStatus === tab.key;
-                              return (
-                                <button
-                                  key={tab.key}
-                                  type="button"
-                                  role="tab"
-                                  aria-selected={active}
-                                  data-testid={`private-pin-status-tab-${tab.key}`}
-                                  onClick={() => setStatusFilter(tab.key)}
-                                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] leading-[18px] font-medium transition-colors ${
-                                    active
-                                      ? 'border-[#1B2A4A] bg-[#1B2A4A] text-white'
-                                      : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
-                                  }`}
-                                >
-                                  <span>{tab.label}</span>
-                                  <span
-                                    className={`text-[12px] tabular-nums ${
-                                      active ? 'text-white/80' : 'text-[#4F5C67]'
-                                    }`}
-                                  >
-                                    ({statusCounts[tab.key]})
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
+                            ).map((tab) => ({
+                              value: tab.key,
+                              label: tab.label,
+                              testId: `private-pin-status-tab-${tab.key}`,
+                              accessory: (
+                                <span className="text-[11.5px] opacity-75 tabular-nums">
+                                  ({statusCounts[tab.key]})
+                                </span>
+                              ),
+                            }))}
+                          />
 
-                          <button
-                            type="button"
-                            data-testid="private-pin-filter-material-exceptions"
-                            aria-pressed={materialExceptionOnly}
-                            onClick={toggleMaterialExceptions}
-                            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] leading-[18px] font-semibold transition-colors ${
-                              materialExceptionOnly
-                                ? 'border-[#A64011] bg-[#FFF3EB] text-[#A64011]'
-                                : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
-                            }`}
-                          >
-                            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Material exceptions</span>
-                            <span className="text-[12px] tabular-nums opacity-80">
-                              ({statusCounts.materialExceptions})
-                            </span>
-                          </button>
+                          <ChipGroup
+                            label="Filter Pins by material exceptions"
+                            multiple
+                            size="md"
+                            value={materialExceptionOnly ? ['material_exceptions'] : []}
+                            onValueChange={(next) => {
+                              const want = next.includes('material_exceptions');
+                              if (want !== materialExceptionOnly) toggleMaterialExceptions();
+                            }}
+                            options={[
+                              {
+                                value: 'material_exceptions',
+                                label: `Material exceptions (${statusCounts.materialExceptions})`,
+                                icon: (
+                                  <AlertTriangle
+                                    className="h-3.5 w-3.5 opacity-85"
+                                    aria-hidden="true"
+                                  />
+                                ),
+                                testId: 'private-pin-filter-material-exceptions',
+                              },
+                            ]}
+                          />
                         </div>
 
                         <div
@@ -1970,69 +2033,56 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
-                          <Search
-                            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4F5C67]"
-                            aria-hidden="true"
-                          />
-                          <input
-                            type="search"
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            placeholder="Search Pin title, ID, room, worker..."
-                            aria-label="Search project Pins"
-                            className="h-10 w-full rounded-lg border border-[#D9DEE2] bg-white pl-9 pr-8 text-[14px] text-[#1B2A4A]"
-                          />
-                          {query && (
-                            <button
-                              type="button"
-                              onClick={() => setQuery('')}
-                              aria-label="Clear Pin search"
-                              className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-[#4F5C67] hover:bg-[#F4F3EF]"
-                            >
-                              <X className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
+                        <SearchField
+                          label="Search project Pins"
+                          hideLabel
+                          value={query}
+                          onValueChange={setQuery}
+                          placeholder="Search Pin title, ID, room, worker..."
+                          aria-label="Search project Pins"
+                          clearAriaLabel="Clear Pin search"
+                          containerClassName="min-w-[220px] flex-1 sm:max-w-sm"
+                        />
 
-                        <div>
-                          <label htmlFor="private-pin-room-filter" className="sr-only">
-                            Filter by room
-                          </label>
-                          <select
-                            id="private-pin-room-filter"
-                            value={activeRoomParam}
-                            onChange={(e) => setRoomFilter(e.target.value)}
-                            className="h-10 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[13px] font-medium text-[#1B2A4A]"
-                          >
-                            <option value="">All rooms</option>
-                            {roomOptions.map((room) => (
-                              <option key={room.id} value={room.id}>
-                                {room.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
+                        <DropdownMenu
+                          ariaLabel="Filter by room"
+                          testId="private-pin-room-filter"
+                          label={
+                            activeRoomParam
+                              ? roomOptions.find((r) => r.id === activeRoomParam)?.name ?? 'All rooms'
+                              : 'All rooms'
+                          }
+                          items={[
+                            {
+                              label: 'All rooms',
+                              active: activeRoomParam === '',
+                              onSelect: () => setRoomFilter(''),
+                            },
+                            ...roomOptions.map((room) => ({
+                              label: room.name,
+                              active: activeRoomParam === room.id,
+                              onSelect: () => setRoomFilter(room.id),
+                            })),
+                          ]}
+                        />
 
-                        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-2.5 py-1">
-                          <Calendar className="h-3.5 w-3.5 text-[#4F5C67]" aria-hidden="true" />
-                          <span className="text-[12px] font-semibold text-[#4F5C67]">Updated</span>
-                          <input
-                            type="date"
-                            aria-label="Updated from"
-                            value={updatedFrom}
-                            onChange={(e) => setUpdatedFrom(e.target.value)}
-                            className="h-8 rounded border border-[#D9DEE2] px-2 text-[12px] text-[#1B2A4A]"
-                          />
-                          <span className="text-[12px] text-[#4F5C67]">to</span>
-                          <input
-                            type="date"
-                            aria-label="Updated to"
-                            value={updatedTo}
-                            onChange={(e) => setUpdatedTo(e.target.value)}
-                            className="h-8 rounded border border-[#D9DEE2] px-2 text-[12px] text-[#1B2A4A]"
-                          />
-                        </div>
+                        <DateRangePicker
+                          label="Updated date range"
+                          placeholder="Updated dates"
+                          size="md"
+                          clearable
+                          value={parseIsoRangePair(updatedFrom, updatedTo)}
+                          onChange={(range) => {
+                            const { from, to } = formatIsoRangePair(range);
+                            setUpdatedFrom(from);
+                            setUpdatedTo(to);
+                          }}
+                          onClear={() => {
+                            setUpdatedFrom('');
+                            setUpdatedTo('');
+                          }}
+                          testId="private-pin-updated-range"
+                        />
 
                         {hasActiveFilter && (
                           <Button
@@ -2051,7 +2101,7 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                     {transitionNotice && (
                       <div
                         role="alert"
-                        className="flex items-center justify-between gap-2 rounded-lg border border-[#A64011]/30 bg-[#FFF3EB] px-4 py-2.5 text-[13px] text-[#1B2A4A]"
+                        className="flex items-center justify-between gap-2 rounded-2xl border border-[#A64011]/30 bg-[#FFF3EB] px-4 py-2.5 text-[13px] text-[#1B2A4A]"
                       >
                         <span>{transitionNotice}</span>
                         <button
@@ -2065,11 +2115,11 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                       </div>
                     )}
 
-                    {viewMode === 'list' ? (
+                    <TabsContent value="list">
                       <section
                         data-testid="private-pin-list-view"
                         aria-label="Project PIN list"
-                        className="border-t border-b border-[#D9DEE2] bg-white"
+                        className="overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white"
                       >
                         {filteredPins.length === 0 ? (
                           <div className="px-6 py-12 text-center" aria-live="polite">
@@ -2204,7 +2254,7 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                                     <div className="flex flex-wrap items-center gap-2 pl-5 lg:justify-end lg:pl-0">
                                       <Link
                                         to={routes.locatePinPath(pin.id)}
-                                        className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#D9DEE2] bg-white px-3 py-1.5 text-[13px] leading-[18px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
+                                        className="vonta-btn vonta-btn-secondary vonta-btn-sm gap-1.5 whitespace-nowrap"
                                       >
                                         <MapPin
                                           className="h-3.5 w-3.5 text-[#D4652F]"
@@ -2214,7 +2264,7 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                                       </Link>
                                       <Link
                                         to={routes.pinDetailPath(pin.id)}
-                                        className="inline-flex min-h-[38px] items-center whitespace-nowrap rounded-lg bg-[#1B2A4A] px-3.5 py-1.5 text-[13px] leading-[18px] font-medium text-white hover:bg-[#1B2A4A]/90"
+                                        className="vonta-btn vonta-btn-navy vonta-btn-sm whitespace-nowrap"
                                       >
                                         Inspect Pin
                                       </Link>
@@ -2226,13 +2276,14 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                           </div>
                         )}
                       </section>
-                    ) : (
+                    </TabsContent>
+                    <TabsContent value="kanban">
                       <div className="space-y-4">
                         {filteredPins.length === 0 && hasActiveFilter && (
                           <div
                             role="status"
                             aria-live="polite"
-                            className="flex flex-wrap items-center justify-between gap-3 border-y border-[#D9DEE2] bg-white px-4 py-3 text-[13px] text-[#4F5C67]"
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D9DEE2] bg-white px-4 py-3 text-[13px] text-[#4F5C67]"
                           >
                             <div>
                               <span className="font-semibold text-[#1B2A4A]">
@@ -2262,9 +2313,9 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                           {kanbanColumns.map((col) => (
                             <div
                               key={col.status}
-                              className="flex min-h-[300px] flex-col border-t-2 border-[#D9DEE2] bg-[#FAF9F6] px-3 py-3"
+                              className="flex min-h-[300px] flex-col"
                             >
-                              <div className="flex items-center justify-between border-b border-[#E6E8EB] pb-2.5">
+                              <div className="flex items-center justify-between border-b border-[#D9DEE2] pb-2.5">
                                 <h2 className="text-[14px] font-bold text-[#1B2A4A]">
                                   {col.label}
                                 </h2>
@@ -2273,7 +2324,7 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                                 </span>
                               </div>
                               {col.pins.length === 0 ? (
-                                <div className="mt-3 flex flex-1 items-center justify-center border border-dashed border-[#D9DEE2] bg-white/60 p-4 text-center text-[13px] text-[#4F5C67]">
+                                <div className="mt-3 flex flex-1 items-center justify-center rounded-2xl border border-dashed border-[#D9DEE2] p-4 text-center text-[13px] text-[#4F5C67]">
                                   No Pins in {col.label}
                                 </div>
                               ) : (
@@ -2289,7 +2340,7 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                                     return (
                                       <li
                                         key={pin.id}
-                                        className="rounded-lg border border-[#E6E8EB] bg-white p-3.5 transition-colors hover:border-[#1B2A4A]/40"
+                                        className="rounded-2xl border border-[#D9DEE2] bg-white p-3.5 transition-colors hover:border-[#1B2A4A]/40"
                                       >
                                         <div className="flex items-start gap-2">
                                           <span
@@ -2344,11 +2395,15 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                                             </Link>
                                             <button
                                               type="button"
-                                              onClick={() =>
-                                                setTransitionNotice(
-                                                  `Open ${pin.title} detail to attach required Before/After QC evidence and run server-verified status transitions.`
-                                                )
-                                              }
+                                              onClick={() => {
+                                                const msg = `Open ${pin.title} detail to attach required Before/After QC evidence and run server-verified status transitions.`;
+                                                setTransitionNotice(msg);
+                                                showToast({
+                                                  title: 'QC status transitions require Pin detail',
+                                                  description: msg,
+                                                  tone: 'info',
+                                                });
+                                              }}
                                               className="font-medium text-[#4F5C67] hover:text-[#1B2A4A] hover:underline"
                                             >
                                               QC status…
@@ -2364,10 +2419,10 @@ export function PrivateWorkOrPinPage({ isPinDetail = false }: { isPinDetail?: bo
                           ))}
                         </section>
                       </div>
-                    )}
+                    </TabsContent>
                   </div>
                 )}
-              </div>
+              </Tabs>
             ) : null}
           </div>
         </main>
@@ -2430,11 +2485,22 @@ export function PrivateModuleUnavailablePage({ moduleKey }: { moduleKey: string 
           projectSettingsPath={routes.settingsPath}
         />
         <main className="flex min-w-0 flex-1 items-start justify-center px-4 py-12">
-          {activeModule==='accounting' && project ? <div className="w-full"><h1 className="vonta-page-title">Department accounting</h1><LiveBudget key={project.id} project={project} editable/></div> :
+          {activeModule==='accounting' && project ? (
+            <div className="w-full space-y-2">
+              <Breadcrumb
+                items={[
+                  { label: 'Overview', href: routes.overviewPath },
+                  { label: 'Accounting' },
+                ]}
+              />
+              <h1 className="vonta-page-title">Department accounting</h1>
+              <LiveBudget key={project.id} project={project} editable/>
+            </div>
+          ) :
           <section
             aria-labelledby="module-dev-heading"
             data-testid="module-dev-card"
-            className="w-full max-w-md rounded-xl border border-[#D9DEE2] bg-white px-8 py-12 text-center"
+            className="w-full max-w-md rounded-3xl border border-[#D9DEE2] bg-white px-8 py-12 text-center"
           >
             <div className="flex justify-center">
               <VontaWordmark className="h-[22px] w-auto" alt="VONTA" />

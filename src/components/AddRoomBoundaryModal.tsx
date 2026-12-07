@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, DoorOpen, RotateCcw, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, RotateCcw } from 'lucide-react';
 import { ApiClientError, privateApi } from '../data/privateApi';
 import type { AuthorizedProject, BuiltAreaModelSpec } from '../domain/accountTypes';
 import { computePolygonAreaSqm, validateClosedRoomBoundary } from '../domain/blueprintGeometry';
+import { useToast } from '../context/ToastContext';
 import { Button } from './Button';
+import { Dialog, DialogContent, DialogFooter } from './Dialog';
 
 interface AddRoomBoundaryModalProps {
   open: boolean;
@@ -26,6 +28,7 @@ export function AddRoomBoundaryModal({
   onClose,
   onSaved,
 }: AddRoomBoundaryModalProps) {
+  const { showToast } = useToast();
   const [roomName, setRoomName] = useState('');
   const [pointsMm, setPointsMm] = useState<Array<{ xMm: number; zMm: number }>>([]);
   const [saving, setSaving] = useState(false);
@@ -34,10 +37,8 @@ export function AddRoomBoundaryModal({
   const areaSqm = useMemo(() => computePolygonAreaSqm(pointsMm), [pointsMm]);
   const validation = useMemo(
     () => validateClosedRoomBoundary({ name: roomName, polygonMm: pointsMm }),
-    [roomName, pointsMm]
+    [roomName, pointsMm],
   );
-
-  if (!open) return null;
 
   const widthMm = Math.max(2000, model.footprintWidthMm);
   const depthMm = Math.max(2000, model.footprintDepthMm);
@@ -61,13 +62,19 @@ export function AddRoomBoundaryModal({
     setSaving(true);
     setError(null);
     try {
+      const savedName = roomName.trim();
       const res = await privateApi.addVerifiedRoom(accessToken, projectId, areaId, {
-        name: roomName.trim(),
+        name: savedName,
         polygonMm: pointsMm,
       });
       setRoomName('');
       setPointsMm([]);
       onSaved(res.project);
+      showToast({
+        title: 'Room boundary saved',
+        description: `${savedName} added to ${areaName}.`,
+        tone: 'success',
+      });
       onClose();
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Could not save room boundary.');
@@ -77,38 +84,20 @@ export function AddRoomBoundaryModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B2A4A]/55 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="add-room-modal-title"
-      data-testid="add-room-boundary-modal"
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !saving) onClose();
+      }}
     >
-      <div className="w-full max-w-xl rounded-xl border border-[#D9DEE2] bg-white p-6 shadow-xl">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <DoorOpen className="h-5 w-5 text-[#A64011]" aria-hidden="true" />
-            <h2 id="add-room-modal-title" className="text-[18px] font-semibold text-[#1B2A4A]">
-              Add verified room · {areaName}
-            </h2>
-          </div>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onClose}
-            aria-label="Close add room dialog"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#4F5C67] hover:bg-[#F4F3EF]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <p className="mt-2 text-[14px] leading-[20px] text-[#4F5C67]">
-          Click at least 3 corners on the calibrated plan below to define a closed room boundary. A
-          room label alone cannot create a verified room.
-        </p>
-
-        <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
+      <DialogContent
+        title={`Add verified room · ${areaName}`}
+        description="Click at least 3 corners on the calibrated plan below to define a closed room boundary. A room label alone cannot create a verified room."
+        size="lg"
+        preventClose={saving}
+        testId="add-room-boundary-modal"
+      >
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label htmlFor="new-room-name" className="block text-[14px] font-medium text-[#1B2A4A]">
               Room name <span className="text-[#B42318]">*</span>
@@ -119,7 +108,7 @@ export function AddRoomBoundaryModal({
               value={roomName}
               onChange={(e) => setRoomName(e.target.value)}
               placeholder="e.g. Pantry / Storage Room"
-              className="mt-1 h-11 w-full rounded-lg border border-[#D9DEE2] px-3 text-[15px] text-[#1B2A4A]"
+              className="mt-1 h-11 w-full rounded-xl border border-[#D9DEE2] px-3 text-[15px] text-[#1B2A4A]"
             />
           </div>
 
@@ -129,11 +118,7 @@ export function AddRoomBoundaryModal({
                 Calibrated floor plan ({widthMm.toLocaleString('en-US')} ×{' '}
                 {depthMm.toLocaleString('en-US')} mm)
               </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setPointsMm([])}
-              >
+              <Button variant="ghost" size="sm" onClick={() => setPointsMm([])}>
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Reset points ({pointsMm.length})
               </Button>
@@ -142,7 +127,7 @@ export function AddRoomBoundaryModal({
             <svg
               onClick={handlePlanClick}
               viewBox={`0 0 ${widthMm} ${depthMm}`}
-              className="h-[260px] w-full cursor-crosshair rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]"
+              className="h-[260px] w-full cursor-crosshair rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]"
             >
               {/* Outer calibrated floor perimeter */}
               <rect
@@ -206,19 +191,15 @@ export function AddRoomBoundaryModal({
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
+              className="flex items-start gap-2 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-[#D9DEE2] pt-4">
-            <Button
-              variant="secondary"
-              disabled={saving}
-              onClick={onClose}
-            >
+          <DialogFooter className="border-t border-[#D9DEE2] pt-4">
+            <Button variant="secondary" disabled={saving} onClick={onClose}>
               Cancel
             </Button>
             <Button
@@ -230,9 +211,9 @@ export function AddRoomBoundaryModal({
             >
               {saving ? 'Saving…' : 'Save verified room'}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

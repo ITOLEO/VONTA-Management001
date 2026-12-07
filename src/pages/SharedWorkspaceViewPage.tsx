@@ -267,7 +267,7 @@ export const SharedWorkspaceViewPage: React.FC<{ demoMode?: boolean }> = ({
   if (status === 'loading') {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[#F4F3EF] p-6 text-[#1B2A4A]">
-        <div className="w-full max-w-md rounded-xl border border-[#D9DEE2] bg-white p-8 text-center">
+        <div className="w-full max-w-md rounded-3xl border border-[#D9DEE2] bg-white p-8 text-center">
           <div className="text-[15px] font-semibold">Opening read-only Workspace view…</div>
           <p className="mt-1.5 text-[13px] text-[#4F5C67]">
             Checking link permissions and loading allowlisted 3D scene data.
@@ -283,7 +283,7 @@ export const SharedWorkspaceViewPage: React.FC<{ demoMode?: boolean }> = ({
         data-testid="shared-view-sign-in-required"
         className="flex min-h-dvh items-center justify-center bg-[#F4F3EF] p-6 text-[#1B2A4A]"
       >
-        <div className="w-full max-w-md rounded-xl border border-[#D9DEE2] bg-white p-8 text-center">
+        <div className="w-full max-w-md rounded-3xl border border-[#D9DEE2] bg-white p-8 text-center">
           <Lock className="mx-auto h-8 w-8 text-[#1B2A4A]" aria-hidden="true" />
           <h1 className="mt-3 text-[22px] leading-[28px] font-bold">Sign in to view</h1>
           <p className="mt-2 text-[14px] leading-[20px] text-[#4F5C67]">
@@ -308,7 +308,7 @@ export const SharedWorkspaceViewPage: React.FC<{ demoMode?: boolean }> = ({
         data-testid={status === 'denied' ? 'shared-view-denied' : 'shared-view-unavailable'}
         className="flex min-h-dvh items-center justify-center bg-[#F4F3EF] p-6 text-[#1B2A4A]"
       >
-        <div className="w-full max-w-md rounded-xl border border-[#D9DEE2] bg-white p-8 text-center">
+        <div className="w-full max-w-md rounded-3xl border border-[#D9DEE2] bg-white p-8 text-center">
           {status === 'denied' ? (
             <ShieldAlert className="mx-auto h-8 w-8 text-[#B42318]" aria-hidden="true" />
           ) : (
@@ -398,7 +398,7 @@ export const SharedWorkspaceViewPage: React.FC<{ demoMode?: boolean }> = ({
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-[#EDECE7] p-6">
-              <div className="max-w-md rounded-xl border border-[#D9DEE2] bg-white p-6 text-center shadow-sm">
+              <div className="max-w-md rounded-3xl border border-[#D9DEE2] bg-white p-6 text-center shadow-sm">
                 <Eye className="mx-auto h-7 w-7 text-[#1B2A4A]" aria-hidden="true" />
                 <h2 className="mt-2.5 text-[17px] font-semibold text-[#1B2A4A]">
                   Verified Read-Only Scene
@@ -427,7 +427,7 @@ export const SharedWorkspaceViewPage: React.FC<{ demoMode?: boolean }> = ({
 
           {/* Minimal read-only bottom view reset */}
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-3">
-            <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-[#D9DEE2] bg-white/95 px-3 py-1.5 shadow-sm backdrop-blur">
+            <div className="pointer-events-auto flex items-center gap-2 rounded-2xl border border-[#D9DEE2] bg-white/95 px-3 py-1.5 shadow-sm backdrop-blur">
               <Button
                 type="button"
                 variant="ghost"
@@ -448,7 +448,7 @@ export const SharedWorkspaceViewPage: React.FC<{ demoMode?: boolean }> = ({
             tabIndex={-1}
             aria-label="Read-only Pin summary"
             data-testid="shared-viewer-pin-card"
-            className="fixed inset-x-0 bottom-0 z-30 max-h-[60dvh] overflow-y-auto rounded-t-2xl border-t border-[#D9DEE2] bg-white p-4 shadow-xl outline-none md:absolute md:inset-y-0 md:right-0 md:left-auto md:bottom-auto md:z-30 md:h-full md:max-h-none md:w-[320px] md:rounded-none md:border-l md:border-t-0 md:shadow-2xl"
+            className="fixed inset-x-0 bottom-0 z-30 max-h-[60dvh] overflow-y-auto rounded-t-3xl border-t border-[#D9DEE2] bg-white p-4 shadow-xl outline-none md:absolute md:inset-y-0 md:right-0 md:left-auto md:bottom-auto md:z-30 md:h-full md:max-h-none md:w-[320px] md:rounded-none md:rounded-l-3xl md:border-l md:border-t-0 md:shadow-2xl"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2">
@@ -475,7 +475,7 @@ export const SharedWorkspaceViewPage: React.FC<{ demoMode?: boolean }> = ({
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="mt-3 rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/60 p-2.5 text-[12px] text-[#4F5C67]">
+            <p className="mt-3 rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/60 p-2.5 text-[12px] text-[#4F5C67]">
               Viewer-only mode. Editing, QC actions, material requests, and private records are
               unavailable on shared view links.
             </p>

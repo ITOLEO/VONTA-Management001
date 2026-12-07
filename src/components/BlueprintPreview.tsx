@@ -106,9 +106,9 @@ export function BlueprintPreview({
   const previewDisabled = !activeSource || !activeSource.src || imgFailed;
 
   return (
-    <div className="flex h-full flex-col rounded-xl border border-[#D9DEE2] bg-white">
+    <div className="flex h-full flex-col">
       {/* Top Bar: Downward-Opening Source Selector + Zoom / Enlarge Controls */}
-      <div className="flex flex-col gap-3 border-b border-[#D9DEE2] px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-[#E6E8EB] px-6 py-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="text-[13px] leading-[18px] font-medium text-[#4F5C67]">
             Browse blueprints
@@ -144,7 +144,7 @@ export function BlueprintPreview({
                 role="listbox"
                 aria-label="Select blueprint source"
                 data-testid="blueprint-source-menu"
-                className="absolute left-0 top-full z-30 mt-1.5 w-full max-w-[calc(100vw-32px)] overflow-hidden rounded-xl border border-[#D9DEE2] bg-white p-1.5 shadow-lg"
+                className="absolute left-0 top-full z-30 mt-1.5 w-full max-w-[calc(100vw-32px)] overflow-hidden rounded-2xl border border-[#D9DEE2] bg-white p-1.5 shadow-lg"
               >
                 {sources.map((item) => {
                   const selected = item.id === activeSource?.id;
@@ -159,7 +159,7 @@ export function BlueprintPreview({
                         setSelectedId(item.id);
                         setSelectorOpen(false);
                       }}
-                      className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition-colors ${
+                      className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-colors ${
                         selected
                           ? 'bg-[#D4652F]/10 text-[#1B2A4A]'
                           : 'text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -235,9 +235,9 @@ export function BlueprintPreview({
       </div>
 
       {/* Preview Canvas with Empty, Unavailable, and Failed-Preview States */}
-      <div className="relative flex-1 overflow-auto bg-[#F4F3EF] p-3 min-h-[300px] lg:min-h-[380px]">
+      <div className="relative flex-1 overflow-auto px-6 py-4 min-h-[300px] lg:min-h-[380px]">
         {sources.length === 0 ? (
-          <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-lg border border-dashed border-[#D9DEE2] bg-white p-6 text-center">
+          <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-2xl bg-[#F4F3EF]/60 p-6 text-center">
             <FileImage className="h-7 w-7 text-[#4F5C67]" aria-hidden="true" />
             <p className="mt-2.5 text-[15px] leading-[22px] font-semibold text-[#1B2A4A]">
               No source blueprints attached
@@ -247,7 +247,7 @@ export function BlueprintPreview({
             </p>
           </div>
         ) : !activeSource?.src ? (
-          <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-lg border border-dashed border-[#D9DEE2] bg-white p-6 text-center">
+          <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-2xl bg-[#F4F3EF]/60 p-6 text-center">
             <FileImage className="h-7 w-7 text-[#4F5C67]" aria-hidden="true" />
             <p className="mt-2.5 text-[15px] leading-[22px] font-semibold text-[#1B2A4A]">
               Blueprint file unavailable
@@ -258,7 +258,7 @@ export function BlueprintPreview({
             </p>
           </div>
         ) : imgFailed ? (
-          <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-lg border border-dashed border-[#B42318]/40 bg-white p-6 text-center">
+          <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-2xl bg-[#FEF3F2]/70 p-6 text-center">
             <AlertTriangle className="h-7 w-7 text-[#B42318]" aria-hidden="true" />
             <p className="mt-2.5 text-[15px] leading-[22px] font-semibold text-[#1B2A4A]">
               Failed to load blueprint preview
@@ -269,13 +269,13 @@ export function BlueprintPreview({
             </p>
           </div>
         ) : (
-          <div className="flex items-center justify-center overflow-auto">
+          <div className="flex items-center justify-center overflow-auto rounded-2xl bg-[#F4F3EF]/60 p-3">
             <img
               src={activeSource.src}
               alt={`${activeSource.areaName} — ${activeSource.sheetCode} ${activeSource.revision} architectural drawing`}
               onError={() => setImgFailed(true)}
               style={{ width: `${zoom * 100}%`, maxWidth: zoom === 1 ? '100%' : 'none' }}
-              className="h-auto rounded-lg border border-[#D9DEE2] bg-white object-contain shadow-xs transition-[width] duration-150"
+              className="h-auto rounded-xl border border-[#D9DEE2] bg-white object-contain shadow-xs transition-[width] duration-150"
             />
           </div>
         )}
@@ -284,7 +284,7 @@ export function BlueprintPreview({
       {/* Footer Caption & Authorized Actions (L03: no misplaced History shortcut here) */}
       <div
         data-testid="blueprint-preview-footer"
-        className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D9DEE2] px-4 py-2.5 text-[13px] leading-[18px] text-[#4F5C67]"
+        className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E8EB] px-6 py-3.5 text-[13px] leading-[18px] text-[#4F5C67]"
       >
         <span>
           {activeSource?.dimensionsSummary ??
@@ -328,7 +328,7 @@ export function BlueprintPreview({
               Close
             </button>
           </div>
-          <div className="flex-1 overflow-auto rounded-xl bg-white p-3">
+          <div className="flex-1 overflow-auto rounded-3xl bg-white p-3">
             <img
               src={activeSource.src}
               alt={`Enlarged ${activeSource.areaName} ${activeSource.sheetCode} ${activeSource.revision} sheet`}

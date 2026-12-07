@@ -1,4 +1,4 @@
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'navy';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 export type ActionButtonPhase = 'idle' | 'pending' | 'success';
 

@@ -19,9 +19,9 @@ import {
   Sun,
   Trash2,
   User,
-  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { ApiClientError, privateApi } from '../data/privateApi';
 import { COMMON_TIMEZONES, type AuditEventRecord } from '../domain/accountTypes';
 import { PrivateNavbar } from '../components/PrivateNavbar';
@@ -32,7 +32,18 @@ import {
   ProjectNavbar,
 } from '../components/ProjectNavbar';
 import { AuditHistoryList } from '../components/AuditHistoryList';
+import { Breadcrumb } from '../components/Breadcrumb';
 import { Button } from '../components/Button';
+import { Dialog, DialogContent, DialogFooter } from '../components/Dialog';
+import { DropdownMenu } from '../components/DropdownMenu';
+import { PhoneInput } from '../components/PhoneInput';
+import { PasswordField } from '../components/PasswordField';
+import { PasswordStrength } from '../components/PasswordStrength';
+import {
+  SettingsSubNavbar,
+  type SettingsSubNavTabId,
+} from '../components/SettingsSubNavbar';
+import { ControlsSettingsPanel } from '../components/ControlsSettingsPanel';
 import { useThemePreference, type ThemeChoice } from '../utils/themePreference';
 import { useSectionScrollSpy } from '../utils/scrollSpy';
 
@@ -96,7 +107,7 @@ function resolveSafeReturnPath(raw: string | null, fallback: string): string {
  * - Account history remains preserved.
  */
 export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPageProps) {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     accessToken,
     profile,
@@ -108,6 +119,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
     cancelAccountPasswordChallenge,
   } = useAuth();
   const { theme, setTheme } = useThemePreference();
+  const { showToast } = useToast();
 
   const returnFallback = demoMode ? '/demo/projects' : '/projects';
   const backToDashboardPath = resolveSafeReturnPath(
@@ -123,10 +135,25 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
       ? initialSectionParam
       : 'preferences';
 
+  const rawTab = searchParams.get('tab');
+  const activeSettingsTab: SettingsSubNavTabId =
+    rawTab === 'controls-workspace' || rawTab === 'controls-general' ? rawTab : 'main';
+
+  const handleSelectSettingsTab = (nextTab: SettingsSubNavTabId) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextTab === 'main') {
+      next.delete('tab');
+    } else {
+      next.set('tab', nextTab);
+    }
+    setSearchParams(next, { replace: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const { activeSection, jumpToSection } = useSectionScrollSpy<AccountSectionId>(
     ACCOUNT_SECTIONS,
     initialSection,
-    { readingLineOffsetPx: 118 }
+    { readingLineOffsetPx: 148 }
   );
 
   useEffect(() => {
@@ -147,7 +174,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
   const effectiveInitialName = demoMode
     ? persona?.displayName ?? DEMO_ACCOUNT_DISPLAY_NAME
     : profile?.displayName ?? '';
-  const effectiveInitialPhone = demoMode ? '+62 811 2000 403' : profile?.phoneNumber ?? '';
+  const effectiveInitialPhone = demoMode ? '+628112000403' : profile?.phoneNumber ?? '';
   const effectiveInitialTz = demoMode
     ? 'Asia/Jakarta'
     : profile?.displayTimezone || 'Asia/Jakarta';
@@ -161,7 +188,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
   const [displayName, setDisplayName] = useState(effectiveInitialName);
   const [phoneNumber, setPhoneNumber] = useState(effectiveInitialPhone);
   const [demoBaselineName, setDemoBaselineName] = useState(effectiveInitialName);
-  const [demoBaselinePhone, setDemoBaselinePhone] = useState('+62 811 2000 403');
+  const [demoBaselinePhone, setDemoBaselinePhone] = useState('+628112000403');
   const [personalErrors, setPersonalErrors] = useState<{
     displayName?: string;
     phoneNumber?: string;
@@ -227,18 +254,6 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
     return () => window.clearInterval(timer);
   }, [resendCooldownSec]);
 
-  useEffect(() => {
-    if (!deleteAccountOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setDeleteAccountOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [deleteAccountOpen]);
-
   const loadAccountHistory = useCallback(async () => {
     if (demoMode || !accessToken) return;
     setHistoryLoading(true);
@@ -292,6 +307,12 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
       setDemoBaselineName(displayName.trim());
       setDemoBaselinePhone(phoneNumber.trim());
       setPersonalSaved('Preview profile updated locally for this browser session.');
+      showToast({
+        id: 'profile-personal-save',
+        title: 'Profile updated',
+        description: 'Preview profile changes saved for this browser session.',
+        tone: 'success',
+      });
       return;
     }
 
@@ -305,6 +326,12 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
       });
       setProfileDirect(res.profile);
       setPersonalSaved('Profile information saved.');
+      showToast({
+        id: 'profile-personal-save',
+        title: 'Profile saved',
+        description: 'Your display name and contact phone have been updated.',
+        tone: 'success',
+      });
       void loadAccountHistory();
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -335,6 +362,12 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
     if (demoMode) {
       setDemoBaselineTz(displayTimezone);
       setPrefSaved('Preview display timezone updated for this browser session.');
+      showToast({
+        id: 'profile-timezone-save',
+        title: 'Timezone updated',
+        description: `Preview display timezone set to ${displayTimezone}.`,
+        tone: 'success',
+      });
       return;
     }
 
@@ -349,6 +382,12 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
       setPrefSaved(
         'Display timezone saved. Project timezones remain preserved for attendance and operational dates.'
       );
+      showToast({
+        id: 'profile-timezone-save',
+        title: 'Display timezone saved',
+        description: `Timestamps now format in ${displayTimezone}.`,
+        tone: 'success',
+      });
       void loadAccountHistory();
     } catch (err) {
       setPrefError(
@@ -459,6 +498,12 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
         res.info ??
           'Account password updated after email confirmation. Project passwords were not changed.'
       );
+      showToast({
+        id: 'profile-password-save',
+        title: 'Account password updated',
+        description: 'Email confirmation verified. Project passwords remain separate.',
+        tone: 'success',
+      });
       void loadAccountHistory();
     } finally {
       setAccountPwSaving(false);
@@ -511,41 +556,49 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
         />
       )}
 
+      <SettingsSubNavbar
+        activeTab={activeSettingsTab}
+        onSelectTab={handleSelectSettingsTab}
+        mainTabLabel="Preferences & Account"
+        scopeBadge="Account & Controls"
+      />
+
       <main className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        {activeSettingsTab === 'controls-workspace' ? (
+          <ControlsSettingsPanel scope="workspace" />
+        ) : activeSettingsTab === 'controls-general' ? (
+          <ControlsSettingsPanel scope="general" />
+        ) : (
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-10">
           {/* Left local settings column with active scrollspy */}
           <aside
             aria-label="Account navigation"
-            className="w-full shrink-0 lg:sticky lg:top-[84px] lg:w-[228px]"
+            className="w-full shrink-0 lg:sticky lg:top-[116px] lg:w-[228px]"
           >
             <Link
               to={backToDashboardPath}
               data-testid="account-back-to-dashboard"
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg px-2 py-1.5 text-[14px] leading-[20px] font-medium text-[#4F5C67] transition-colors hover:bg-white hover:text-[#1B2A4A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
+              className="vonta-btn vonta-btn-secondary vonta-btn-sm gap-2"
             >
               <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Back to dashboard</span>
             </Link>
 
             <div className="mt-4 lg:hidden">
-              <label
-                htmlFor="account-section-select"
-                className="block text-[12px] font-semibold tracking-wide text-[#4F5C67] uppercase"
-              >
+              <span className="block text-[12px] font-semibold tracking-wide text-[#4F5C67] uppercase">
                 Account section
-              </label>
-              <select
-                id="account-section-select"
-                value={activeSection}
-                onChange={(e) => jumpToSection(e.target.value as AccountSectionId)}
-                className="mt-1.5 h-11 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[14px] font-medium text-[#1B2A4A]"
-              >
-                {ACCOUNT_SECTIONS.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
+              </span>
+              <DropdownMenu
+                testId="account-section-select"
+                ariaLabel="Account section"
+                className="mt-1.5 w-full justify-between"
+                label={ACCOUNT_SECTIONS.find((s) => s.id === activeSection)?.label ?? 'Preferences'}
+                items={ACCOUNT_SECTIONS.map((s) => ({
+                  label: s.label,
+                  active: activeSection === s.id,
+                  onSelect: () => jumpToSection(s.id),
+                }))}
+              />
             </div>
 
             <div className="mt-5 hidden lg:block">
@@ -580,6 +633,13 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
           <div className="min-w-0 flex-1 max-w-[760px]">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
+                <Breadcrumb
+                  items={[
+                    { label: 'Dashboard', href: backToDashboardPath },
+                    { label: 'Preferences' },
+                  ]}
+                  className="mb-2"
+                />
                 <h1 className="vonta-page-title text-[#1B2A4A]">
                   Preferences
                 </h1>
@@ -595,7 +655,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
               <section
                 id="account-preferences"
                 aria-labelledby="profile-personal-heading"
-                className="scroll-mt-[84px] rounded-xl border border-[#D9DEE2] bg-white"
+                className="scroll-mt-[84px] rounded-3xl border border-[#D9DEE2] bg-white"
               >
                 <form onSubmit={handleSavePersonal} noValidate>
                   <div className="border-b border-[#D9DEE2] px-6 py-4">
@@ -699,31 +759,28 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                         </span>
                       </div>
                       <div>
-                        <input
+                        <PhoneInput
                           id="profile-phone"
-                          type="tel"
+                          testId="profile-phone-input"
+                          label="Contact phone"
+                          hideLabel
+                          defaultCountry="ID"
+                          preferredCountries={['ID', 'SG', 'MY', 'US', 'GB']}
                           value={phoneNumber}
-                          onChange={(e) => {
-                            setPhoneNumber(e.target.value);
+                          onValueChange={(e164) => {
+                            setPhoneNumber(e164);
                             setPersonalSaved(null);
                             if (personalErrors.phoneNumber) {
                               setPersonalErrors((p) => ({ ...p, phoneNumber: undefined }));
                             }
                           }}
-                          placeholder="+62 812 0000 0000"
-                          aria-invalid={Boolean(personalErrors.phoneNumber)}
-                          className="h-11 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[15px] text-[#1B2A4A]"
+                          description={
+                            effectivePhoneStatus === 'verified'
+                              ? 'Verified by provider. Type + to search by calling code.'
+                              : 'Type + to search by calling code. Contact-only number for site coordination.'
+                          }
+                          error={personalErrors.phoneNumber}
                         />
-                        <p className="mt-1 text-[13px] leading-[18px] text-[#4F5C67]">
-                          {effectivePhoneStatus === 'verified'
-                            ? 'Verified by provider.'
-                            : 'Contact-only number for site coordination (not SMS-verified).'}
-                        </p>
-                        {personalErrors.phoneNumber && (
-                          <p role="alert" className="mt-1 text-[13px] font-medium text-[#B42318]">
-                            {personalErrors.phoneNumber}
-                          </p>
-                        )}
                       </div>
                     </div>
                   </div>
@@ -732,7 +789,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                     <div className="px-6 pb-4">
                       <div
                         role="alert"
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
                       >
                         <span>{personalError}</span>
                         {personalStale && (
@@ -753,7 +810,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                     <div className="px-6 pb-4">
                       <div
                         role="status"
-                        className="flex items-center gap-2 rounded-lg border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
+                        className="flex items-center gap-2 rounded-2xl border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
                       >
                         <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span>{personalSaved}</span>
@@ -761,7 +818,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#D9DEE2] bg-[#F4F3EF]/35 px-6 py-3.5">
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 rounded-b-3xl border-t border-[#D9DEE2] bg-[#F4F3EF]/35 px-6 py-3.5">
                     {personalDirty && (
                       <span className="mr-auto text-[13px] font-medium text-[#A64011]">
                         Unsaved changes
@@ -790,7 +847,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
               {/* 2. Appearance */}
               <section
                 aria-labelledby="profile-appearance-heading"
-                className="rounded-xl border border-[#D9DEE2] bg-white p-6"
+                className="rounded-3xl border border-[#D9DEE2] bg-white p-6"
               >
                 <div className="flex items-center gap-2">
                   <Palette className="h-4 w-4 text-[#4F5C67]" aria-hidden="true" />
@@ -822,7 +879,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                         aria-checked={selected}
                         onClick={() => setTheme(card.value)}
                         data-testid={`appearance-card-${card.value}`}
-                        className={`flex flex-col rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
+                        className={`flex flex-col rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
                           selected
                             ? 'border-[#D4652F] bg-[#FFF3EB]/55'
                             : 'border-[#D9DEE2] bg-white hover:bg-[#F4F3EF]/50'
@@ -830,7 +887,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                       >
                         <div
                           aria-hidden="true"
-                          className="mb-3 h-16 w-full overflow-hidden rounded-lg border border-[#D9DEE2]"
+                          className="mb-3 h-16 w-full overflow-hidden rounded-xl border border-[#D9DEE2]"
                         >
                           {card.value === 'light' && (
                             <div className="flex h-full bg-[#F4F3EF]">
@@ -885,7 +942,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
               {/* 3. Display timezone */}
               <section
                 aria-labelledby="profile-timezone-heading"
-                className="rounded-xl border border-[#D9DEE2] bg-white"
+                className="overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white"
               >
                 <form onSubmit={handleSavePreferences} noValidate>
                   <div className="border-b border-[#D9DEE2] px-6 py-4">
@@ -901,28 +958,27 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                   </div>
 
                   <div className="grid grid-cols-1 gap-2 px-6 py-5 sm:grid-cols-[200px_1fr] sm:items-start sm:gap-6">
-                    <label
-                      htmlFor="profile-display-timezone"
-                      className="pt-2 text-[14px] font-medium text-[#1B2A4A]"
-                    >
+                    <span className="pt-2 text-[14px] font-medium text-[#1B2A4A]">
                       Timezone
-                    </label>
+                    </span>
                     <div>
-                      <select
-                        id="profile-display-timezone"
-                        value={displayTimezone}
-                        onChange={(e) => {
-                          setDisplayTimezone(e.target.value);
-                          setPrefSaved(null);
-                        }}
-                        className="h-11 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[15px] text-[#1B2A4A]"
-                      >
-                        {COMMON_TIMEZONES.map((tz) => (
-                          <option key={tz.value} value={tz.value}>
-                            {tz.label}
-                          </option>
-                        ))}
-                      </select>
+                      <DropdownMenu
+                        testId="profile-display-timezone"
+                        ariaLabel="Display timezone"
+                        className="w-full justify-between"
+                        label={
+                          COMMON_TIMEZONES.find((tz) => tz.value === displayTimezone)?.label ??
+                          displayTimezone
+                        }
+                        items={COMMON_TIMEZONES.map((tz) => ({
+                          label: tz.label,
+                          active: displayTimezone === tz.value,
+                          onSelect: () => {
+                            setDisplayTimezone(tz.value);
+                            setPrefSaved(null);
+                          },
+                        }))}
+                      />
                       <p className="mt-1.5 text-[13px] leading-[18px] text-[#4F5C67]">
                         Formats timestamps in your personal views. Each project preserves its own
                         project timezone for daily attendance and operational dates.
@@ -934,7 +990,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                     <div className="px-6 pb-4">
                       <div
                         role="alert"
-                        className="rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
+                        className="rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
                       >
                         {prefError}
                       </div>
@@ -944,7 +1000,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                     <div className="px-6 pb-4">
                       <div
                         role="status"
-                        className="flex items-center gap-2 rounded-lg border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
+                        className="flex items-center gap-2 rounded-2xl border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
                       >
                         <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span>{prefSaved}</span>
@@ -983,7 +1039,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
               <section
                 id="account-security"
                 aria-labelledby="profile-security-heading"
-                className="scroll-mt-[84px] rounded-xl border border-[#D9DEE2] bg-white"
+                className="scroll-mt-[84px] overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white"
               >
                 <div className="border-b border-[#D9DEE2] px-6 py-4">
                   <div className="flex items-center gap-2">
@@ -1038,7 +1094,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                     <div
                       role="status"
                       data-testid="demo-password-disclosure"
-                      className="mt-3 rounded-lg border border-[#D4652F]/35 bg-[#FFF3EB] p-3 text-[13px] leading-[18px] text-[#A64011]"
+                      className="mt-3 rounded-2xl border border-[#D4652F]/35 bg-[#FFF3EB] p-3 text-[13px] leading-[18px] text-[#A64011]"
                     >
                       Demo preview cannot send confirmation emails or modify a live account
                       password. Sign in to a live VONTA account to test the verified password flow.
@@ -1052,81 +1108,51 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                       data-testid="account-password-step1-form"
                       className="mt-4"
                     >
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                          <label
-                            htmlFor="account-pw-current"
-                            className="block text-[14px] font-medium text-[#1B2A4A]"
-                          >
-                            Current password
-                          </label>
-                          <input
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          <PasswordField
                             id="account-pw-current"
-                            type="password"
+                            testId="account-pw-current"
+                            label="Current password"
                             disabled={demoMode}
                             autoComplete="current-password"
                             value={currentAccountPw}
                             onChange={(e) => setCurrentAccountPw(e.target.value)}
-                            className="mt-1.5 h-11 w-full rounded-lg border border-[#D9DEE2] px-3 text-[15px] text-[#1B2A4A] disabled:bg-[#F4F3EF]/60"
+                            placeholder="Enter current password"
+                            error={accountPwErrors.current}
                           />
-                          {accountPwErrors.current && (
-                            <p role="alert" className="mt-1 text-[13px] font-medium text-[#B42318]">
-                              {accountPwErrors.current}
-                            </p>
-                          )}
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="account-pw-new"
-                            className="block text-[14px] font-medium text-[#1B2A4A]"
-                          >
-                            New password
-                          </label>
-                          <input
-                            id="account-pw-new"
-                            type="password"
-                            disabled={demoMode}
-                            autoComplete="new-password"
-                            value={newAccountPw}
-                            onChange={(e) => setNewAccountPw(e.target.value)}
-                            className="mt-1.5 h-11 w-full rounded-lg border border-[#D9DEE2] px-3 text-[15px] text-[#1B2A4A] disabled:bg-[#F4F3EF]/60"
-                          />
-                          {accountPwErrors.next && (
-                            <p role="alert" className="mt-1 text-[13px] font-medium text-[#B42318]">
-                              {accountPwErrors.next}
-                            </p>
-                          )}
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="account-pw-confirm"
-                            className="block text-[14px] font-medium text-[#1B2A4A]"
-                          >
-                            Confirm new password
-                          </label>
-                          <input
+                          <PasswordField
                             id="account-pw-confirm"
-                            type="password"
+                            testId="account-pw-confirm"
+                            label="Confirm new password"
                             disabled={demoMode}
                             autoComplete="new-password"
                             value={confirmAccountPw}
                             onChange={(e) => setConfirmAccountPw(e.target.value)}
-                            className="mt-1.5 h-11 w-full rounded-lg border border-[#D9DEE2] px-3 text-[15px] text-[#1B2A4A] disabled:bg-[#F4F3EF]/60"
+                            placeholder="Re-enter new password"
+                            error={accountPwErrors.confirm}
                           />
-                          {accountPwErrors.confirm && (
-                            <p role="alert" className="mt-1 text-[13px] font-medium text-[#B42318]">
-                              {accountPwErrors.confirm}
-                            </p>
-                          )}
                         </div>
+
+                        <PasswordStrength
+                          id="account-pw-new"
+                          testId="account-pw-new"
+                          label="New password"
+                          minLength={8}
+                          disabled={demoMode}
+                          autoComplete="new-password"
+                          value={newAccountPw}
+                          onValueChange={(next) => setNewAccountPw(next)}
+                          placeholder="Create a strong account password"
+                          error={accountPwErrors.next}
+                          showSuggest={!demoMode}
+                        />
                       </div>
 
                       {accountPwError && (
                         <div
                           role="alert"
-                          className="mt-4 flex items-center gap-2 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
+                          className="mt-4 flex items-center gap-2 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
                         >
                           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                           <span>{accountPwError}</span>
@@ -1136,7 +1162,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                       {accountPwSuccess && (
                         <div
                           role="status"
-                          className="mt-4 flex items-center gap-2 rounded-lg border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
+                          className="mt-4 flex items-center gap-2 rounded-2xl border border-[#166534]/30 bg-[#DCFCE7]/60 p-3 text-[13px] text-[#166534]"
                         >
                           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                           <span>{accountPwSuccess}</span>
@@ -1162,7 +1188,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                       onSubmit={handleConfirmPasswordChange}
                       noValidate
                       data-testid="account-password-step2-form"
-                      className="mt-4 rounded-xl border border-[#D4652F]/40 bg-[#FFF3EB]/45 p-4"
+                      className="mt-4 rounded-2xl border border-[#D4652F]/40 bg-[#FFF3EB]/45 p-4"
                     >
                       <div className="text-[14px] font-semibold text-[#1B2A4A]">
                         Confirm password change via {pendingChallenge.registeredEmail}
@@ -1199,7 +1225,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                       {accountPwError && (
                         <div
                           role="alert"
-                          className="mt-3 flex items-center gap-2 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
+                          className="mt-3 flex items-center gap-2 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
                         >
                           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                           <span>{accountPwError}</span>
@@ -1247,7 +1273,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
               <section
                 id="account-history"
                 aria-labelledby="profile-history-heading"
-                className="scroll-mt-[84px] rounded-xl border border-[#D9DEE2] bg-white p-6"
+                className="scroll-mt-[84px] rounded-3xl border border-[#D9DEE2] bg-white p-6"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#D9DEE2] pb-4">
                   <div>
@@ -1299,7 +1325,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
               <section
                 id="account-danger-zone"
                 aria-labelledby="delete-account-heading"
-                className="scroll-mt-[84px] rounded-xl border border-[#B42318]/35 bg-white p-6"
+                className="scroll-mt-[84px] rounded-3xl border border-[#B42318]/35 bg-white p-6"
               >
                 <div className="flex items-center gap-2 border-b border-[#B42318]/20 pb-3.5">
                   <AlertTriangle className="h-4 w-4 text-[#B42318]" aria-hidden="true" />
@@ -1338,55 +1364,39 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
             </div>
           </div>
         </div>
+        )}
       </main>
 
       {/* Delete Account Confirmation Modal */}
-      {deleteAccountOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B2A4A]/55 p-4"
-          role="dialog"
-          aria-modal="true"
+      <Dialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen}>
+        <DialogContent
+          title="Delete account"
+          description="Confirm permanent account closure. Your projects and project records remain untouched."
+          size="md"
+          testId="delete-account-modal"
           aria-labelledby="delete-account-modal-title"
-          data-testid="delete-account-modal"
         >
-          <div className="w-full max-w-lg rounded-xl border border-[#D9DEE2] bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5 text-[#B42318]" aria-hidden="true" />
-                <h2
-                  id="delete-account-modal-title"
-                  className="text-[18px] font-semibold text-[#1B2A4A]"
-                >
-                  Delete account
-                </h2>
-              </div>
-              <button
-                type="button"
-                aria-label="Close delete account dialog"
-                onClick={() => setDeleteAccountOpen(false)}
-                className="rounded-lg p-1 text-[#4F5C67] hover:bg-[#F4F3EF]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="mt-3 rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/60 p-3.5 text-[13px] text-[#1B2A4A]">
-              <div>
-                <strong>Account:</strong> {displayName || effectiveInitialName}
-              </div>
-              <div>
-                <strong>Email:</strong> {effectiveEmail || 'Current user'}
+          <div className="space-y-4">
+            <div className="flex items-start gap-2.5 rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/70 p-3.5 text-[13px] text-[#1B2A4A]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B42318]" aria-hidden="true" />
+              <div className="space-y-0.5">
+                <div>
+                  <strong>Account:</strong> {displayName || effectiveInitialName}
+                </div>
+                <div>
+                  <strong>Email:</strong> {effectiveEmail || 'Current user'}
+                </div>
               </div>
             </div>
 
-            <p className="mt-3 text-[13px] leading-[19px] text-[#4F5C67]">
+            <p className="text-[13px] leading-[19px] text-[#4F5C67]">
               This action applies strictly to your personal user account and never triggers project
               deletion. Type{' '}
               <code className="font-semibold text-[#1B2A4A]">{expectedDeletePhrase}</code> below to
               confirm.
             </p>
 
-            <form onSubmit={handleSubmitDeleteAccount} className="mt-4 space-y-3">
+            <form onSubmit={handleSubmitDeleteAccount} className="space-y-3">
               <div>
                 <label
                   htmlFor="delete-account-confirm-input"
@@ -1400,7 +1410,7 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                   value={deleteAccountConfirmInput}
                   onChange={(e) => setDeleteAccountConfirmInput(e.target.value)}
                   placeholder={expectedDeletePhrase}
-                  className="mt-1 h-11 w-full rounded-lg border border-[#D9DEE2] px-3 text-[14px] text-[#1B2A4A]"
+                  className="mt-1 h-11 w-full rounded-xl border border-[#D9DEE2] px-3 text-[14px] text-[#1B2A4A]"
                 />
               </div>
 
@@ -1408,13 +1418,13 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                 <div
                   role="status"
                   data-testid="delete-account-feedback"
-                  className="rounded-lg border border-[#D4652F]/40 bg-[#FFF3EB] p-3 text-[13px] text-[#A64011]"
+                  className="rounded-2xl border border-[#D4652F]/40 bg-[#FFF3EB] p-3 text-[13px] text-[#A64011]"
                 >
                   {deleteAccountFeedback}
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#D9DEE2] pt-4">
+              <DialogFooter>
                 <Button
                   type="button"
                   variant="secondary"
@@ -1430,11 +1440,11 @@ export function ProfileSettingsPage({ demoMode = false }: ProfileSettingsPagePro
                 >
                   Confirm account deletion
                 </Button>
-              </div>
+              </DialogFooter>
             </form>
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

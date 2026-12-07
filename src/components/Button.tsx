@@ -195,6 +195,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   secondary: 'vonta-btn-secondary',
   ghost: 'vonta-btn-ghost',
   danger: 'vonta-btn-danger',
+  navy: 'vonta-btn-navy',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

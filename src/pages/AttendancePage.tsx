@@ -8,17 +8,24 @@ import {
   FileCheck2,
   FileText,
   RefreshCw,
-  Search,
   ShieldCheck,
   User,
   Wrench,
-  X,
   XCircle,
 } from 'lucide-react';
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { PrivateNavbar } from '../components/PrivateNavbar';
 import { ContextualRail } from '../components/ContextualRail';
 import { Button } from '../components/Button';
+import { Dialog, DialogContent, DialogFooter } from '../components/Dialog';
+import { Breadcrumb } from '../components/Breadcrumb';
+import { FileDropzone } from '../components/FileDropzone';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/Tabs';
+import { SearchField } from '../components/SearchField';
+import { DropdownMenu } from '../components/DropdownMenu';
+import { DatePicker } from '../components/DatePicker';
+import { useToast } from '../context/ToastContext';
+import { formatIsoDateLocal, parseIsoDateLocal } from '../utils/datePickerHelpers';
 import { useDemo } from '../context/DemoContext';
 import { DEMO_TODAY, useDemoAddendum } from '../context/DemoAddendumContext';
 import { useAuth } from '../context/AuthContext';
@@ -55,6 +62,7 @@ function statusBadgeStyle(status: string): string {
 export const DemoAttendancePage: React.FC = () => {
   const { state, departments } = useDemo();
   const addendum = useDemoAddendum();
+  const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const viewParam = searchParams.get('view') === 'roster' ? 'roster' : 'manual';
@@ -229,6 +237,11 @@ export const DemoAttendancePage: React.FC = () => {
     });
     setActionBanner({ kind: res.ok ? 'ok' : 'err', text: res.message });
     if (res.ok) {
+      showToast({
+        title: 'Daily attendance recorded',
+        description: res.message,
+        tone: 'success',
+      });
       setCapturedSelfieUrl(null);
       setCameraStatus('idle');
     }
@@ -352,10 +365,12 @@ export const DemoAttendancePage: React.FC = () => {
     addendum.activePersona,
   ]);
 
-  const handleEvidenceFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleEvidenceDropzoneFile = (file: File | null) => {
     setUploadError(null);
-    const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file) {
+      setUploadedEvidenceId(null);
+      return;
+    }
     if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type)) {
       setUploadError('Only PDF, JPEG, PNG, or WebP files are accepted as leave evidence.');
       return;
@@ -392,6 +407,11 @@ export const DemoAttendancePage: React.FC = () => {
     });
     setActionBanner({ kind: res.ok ? 'ok' : 'err', text: res.message });
     if (res.ok) {
+      showToast({
+        title: 'Leave request submitted',
+        description: res.message,
+        tone: 'success',
+      });
       setIzinModalShiftId(null);
       setIzinReason('');
       setUploadedEvidenceId(null);
@@ -409,6 +429,11 @@ export const DemoAttendancePage: React.FC = () => {
     });
     setActionBanner({ kind: res.ok ? 'ok' : 'err', text: res.message });
     if (res.ok) {
+      showToast({
+        title: 'Attendance updated',
+        description: res.message,
+        tone: 'success',
+      });
       setCorrectionTarget(null);
       setCorrectionReason('');
       setCorrectionEvidence('');
@@ -429,54 +454,43 @@ export const DemoAttendancePage: React.FC = () => {
         />
 
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto w-full max-w-[1360px] space-y-5">
+          <Tabs
+            value={viewParam}
+            onValueChange={(next) =>
+              setSearchParams(next === 'roster' ? { view: 'roster' } : {})
+            }
+            className="mx-auto w-full max-w-[1360px] space-y-5"
+          >
             {/* Header — zero user-facing synthetic clock widget */}
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h1 className="vonta-page-title text-[#1B2A4A]">
-                  Attendance management
-                </h1>
-                <p className="mt-1 text-[14px] text-[#4F5C67]">
-                  Schedule timezone: <strong>{state.project.timezone}</strong> (08:00 shift start ·
-                  09:00 automatic <strong>Absent</strong> cutoff). <strong>Approved leave</strong>{' '}
-                  requires private PDF or photo evidence reviewed by an assigned Foreman.
-                </p>
-              </div>
+            <div>
+              <Breadcrumb
+                className="mb-3"
+                items={[
+                  { label: 'Overview', href: routes.overviewPath },
+                  { label: 'Attendance' },
+                ]}
+              />
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h1 className="vonta-page-title text-[#1B2A4A]">
+                    Attendance management
+                  </h1>
+                  <p className="mt-1 text-[14px] text-[#4F5C67]">
+                    Schedule timezone: <strong>{state.project.timezone}</strong> (08:00 shift start ·
+                    09:00 automatic <strong>Absent</strong> cutoff). <strong>Approved leave</strong>{' '}
+                    requires private PDF or photo evidence reviewed by an assigned Foreman.
+                  </p>
+                </div>
 
-              {/* View Switcher: Manual attendance / Attendance roster */}
-              <div
-                role="tablist"
-                aria-label="Attendance views"
-                className="inline-flex rounded-xl border border-[#D9DEE2] bg-white p-1"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewParam === 'manual'}
-                  data-testid="tab-manual-attendance"
-                  onClick={() => setSearchParams({ view: 'manual' })}
-                  className={`rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-colors ${
-                    viewParam === 'manual'
-                      ? 'bg-[#1B2A4A] text-white'
-                      : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                  }`}
-                >
-                  Manual attendance
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewParam === 'roster'}
-                  data-testid="tab-attendance-roster"
-                  onClick={() => setSearchParams({ view: 'roster' })}
-                  className={`rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-colors ${
-                    viewParam === 'roster'
-                      ? 'bg-[#1B2A4A] text-white'
-                      : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                  }`}
-                >
-                  Attendance roster
-                </button>
+                {/* View Switcher: Manual attendance / Attendance roster */}
+                <TabsList aria-label="Attendance views">
+                  <TabsTrigger value="manual" testId="tab-manual-attendance">
+                    Manual attendance
+                  </TabsTrigger>
+                  <TabsTrigger value="roster" testId="tab-attendance-roster">
+                    Attendance roster
+                  </TabsTrigger>
+                </TabsList>
               </div>
             </div>
 
@@ -484,7 +498,7 @@ export const DemoAttendancePage: React.FC = () => {
               <div
                 data-testid="attendance-action-banner"
                 role="status"
-                className={`rounded-xl border px-4 py-3 text-[13px] font-medium ${
+                className={`rounded-2xl border px-4 py-3 text-[13px] font-medium ${
                   actionBanner.kind === 'ok'
                     ? 'border-emerald-300 bg-[#ECFDF3] text-emerald-900'
                     : 'border-red-300 bg-[#FEF2F2] text-red-800'
@@ -497,62 +511,63 @@ export const DemoAttendancePage: React.FC = () => {
             {/* Shared Date + Department Filter Bar */}
             <section
               aria-label="Attendance date and department filters"
-              className="flex flex-wrap items-center gap-3 rounded-xl border border-[#D9DEE2] bg-white p-3.5"
+              className="flex flex-wrap items-center gap-3"
             >
               <div className="flex items-center gap-2">
-                <label htmlFor="attendance-date-input" className="text-[12px] font-semibold text-[#4F5C67]">
-                  Work date
-                </label>
-                <input
-                  id="attendance-date-input"
-                  data-testid="attendance-date-input"
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="rounded-lg border border-[#D9DEE2] bg-white px-2.5 py-1.5 text-[13px] font-medium text-[#1B2A4A]"
+                <span className="text-[12px] font-semibold text-[#4F5C67]">Work date</span>
+                <DatePicker
+                  label="Work date"
+                  hideLabel
+                  size="md"
+                  allowClear={false}
+                  showToday
+                  value={parseIsoDateLocal(selectedDate)}
+                  onChange={(d) => {
+                    if (d) setSelectedDate(formatIsoDateLocal(d));
+                  }}
+                  testId="attendance-date-input"
+                  className="min-w-[168px]"
                 />
               </div>
 
-              <select
-                aria-label="Filter attendance by department"
-                data-testid="attendance-dept-filter"
-                value={deptFilter}
-                onChange={(e) => setDeptFilter(e.target.value)}
-                className="rounded-lg border border-[#D9DEE2] bg-white px-3 py-1.5 text-[13px] font-medium text-[#1B2A4A]"
-              >
-                <option value="all">Department: All</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.name}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
+              <DropdownMenu
+                ariaLabel="Filter attendance by department"
+                testId="attendance-dept-filter"
+                label={deptFilter === 'all' ? 'Department: All' : deptFilter}
+                items={[
+                  {
+                    label: 'Department: All',
+                    active: deptFilter === 'all',
+                    onSelect: () => setDeptFilter('all'),
+                  },
+                  ...departments.map((d) => ({
+                    label: d.name,
+                    active: deptFilter === d.name,
+                    onSelect: () => setDeptFilter(d.name),
+                  })),
+                ]}
+              />
 
-              <div className="relative min-w-[200px] flex-1">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4F5C67]"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={workerSearch}
-                  onChange={(e) => setWorkerSearch(e.target.value)}
-                  placeholder="Search workers by name or ID…"
-                  aria-label="Search workers"
-                  data-testid="attendance-worker-search"
-                  className="w-full rounded-lg border border-[#D9DEE2] py-1.5 pl-9 pr-3 text-[13px] text-[#1B2A4A]"
-                />
-              </div>
+              <SearchField
+                label="Search workers"
+                hideLabel
+                value={workerSearch}
+                onValueChange={setWorkerSearch}
+                placeholder="Search workers by name or ID…"
+                aria-label="Search workers"
+                data-testid="attendance-worker-search"
+                containerClassName="min-w-[200px] flex-1"
+              />
             </section>
 
             {/* VIEW 1: MANUAL ATTENDANCE */}
-            {viewParam === 'manual' ? (
+            <TabsContent value="manual">
               <div
                 data-testid="manual-attendance-view"
                 className="grid grid-cols-1 gap-6 lg:grid-cols-12"
               >
                 {/* Left: Camera Preview + Capture/Retake/Confirm + Worker ID below */}
-                <section className="space-y-4 rounded-xl border border-[#D9DEE2] bg-white p-5 lg:col-span-6">
+                <section className="space-y-4 rounded-3xl border border-[#D9DEE2] bg-white p-5 lg:col-span-6">
                   <div>
                     <h2 className="text-[16px] font-semibold text-[#1B2A4A]">
                       Daily selfie check-in
@@ -564,7 +579,7 @@ export const DemoAttendancePage: React.FC = () => {
                   </div>
 
                   {/* Camera Frame */}
-                  <div className="relative flex aspect-[4/3] w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-[#D9DEE2] bg-[#111B2E] text-white">
+                  <div className="relative flex aspect-[4/3] w-full flex-col items-center justify-center overflow-hidden rounded-2xl border border-[#D9DEE2] bg-[#111B2E] text-white">
                     <video
                       ref={videoRef}
                       playsInline
@@ -659,7 +674,7 @@ export const DemoAttendancePage: React.FC = () => {
                     )}
 
                     {/* Device photo fallback for devices without webcam */}
-                    <label className="ml-auto inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-[#FAF9F6] px-3 py-2 text-[12px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]">
+                    <label className="ml-auto inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-[#D9DEE2] bg-[#FAF9F6] px-4 py-2 text-[12px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF]">
                       <span>Attach selfie photo</span>
                       <input
                         type="file"
@@ -691,7 +706,7 @@ export const DemoAttendancePage: React.FC = () => {
                     {matchedSubject ? (
                       <div
                         data-testid="manual-subject-banner"
-                        className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-[#D9DEE2] bg-[#FAF9F6] px-3 py-2 text-[13px]"
+                        className="mt-3 flex items-center justify-between gap-2 border-t border-[#E6E8EB] pt-2.5 text-[13px]"
                       >
                         <div>
                           <span className="font-semibold text-[#1B2A4A]">
@@ -717,7 +732,7 @@ export const DemoAttendancePage: React.FC = () => {
                 </section>
 
                 {/* Right: Search Worker List with Circular Daily-Selfie Slot */}
-                <section className="rounded-xl border border-[#D9DEE2] bg-white p-5 lg:col-span-6">
+                <section className="rounded-3xl border border-[#D9DEE2] bg-white p-5 lg:col-span-6">
                   <div className="flex items-center justify-between gap-2 border-b border-[#D9DEE2] pb-3">
                     <div>
                       <h2 className="text-[16px] font-semibold text-[#1B2A4A]">Search worker</h2>
@@ -742,7 +757,7 @@ export const DemoAttendancePage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setWorkerIdInput(worker.workerCode)}
-                              className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left transition-colors ${
+                              className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition-colors ${
                                 isSelected ? 'bg-[#FFF3EB]/70' : 'hover:bg-[#FAF9F6]'
                               }`}
                             >
@@ -778,11 +793,12 @@ export const DemoAttendancePage: React.FC = () => {
                   </ul>
                 </section>
               </div>
-            ) : (
-              /* VIEW 2: ATTENDANCE ROSTER */
+            </TabsContent>
+            <TabsContent value="roster">
+              {/* VIEW 2: ATTENDANCE ROSTER */}
               <section
                 data-testid="attendance-roster-view"
-                className="overflow-x-auto rounded-xl border border-[#D9DEE2] bg-white"
+                className="overflow-x-auto rounded-3xl border border-[#D9DEE2] bg-white"
               >
                 <table className="w-full min-w-[960px] border-collapse text-left">
                   <thead className="border-b border-[#D9DEE2] bg-[#FAF9F6] text-[12px] font-semibold uppercase tracking-wide text-[#4F5C67]">
@@ -924,6 +940,13 @@ export const DemoAttendancePage: React.FC = () => {
                                         kind: res.ok ? 'ok' : 'err',
                                         text: res.message,
                                       });
+                                      if (res.ok) {
+                                        showToast({
+                                          title: 'Leave approved',
+                                          description: res.message,
+                                          tone: 'success',
+                                        });
+                                      }
                                     }}
                                   >
                                     <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -940,7 +963,7 @@ export const DemoAttendancePage: React.FC = () => {
                                     }
                                     placeholder="Rejection reason…"
                                     aria-label="Leave rejection reason"
-                                    className="w-36 rounded border border-[#D9DEE2] px-2 py-1 text-[12px]"
+                                    className="w-36 rounded-full border border-[#D9DEE2] px-3 py-1 text-[12px]"
                                   />
                                   <Button
                                     type="button"
@@ -957,6 +980,13 @@ export const DemoAttendancePage: React.FC = () => {
                                         kind: res.ok ? 'ok' : 'err',
                                         text: res.message,
                                       });
+                                      if (res.ok) {
+                                        showToast({
+                                          title: 'Leave rejected',
+                                          description: res.message,
+                                          tone: 'info',
+                                        });
+                                      }
                                     }}
                                   >
                                     <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1006,10 +1036,10 @@ export const DemoAttendancePage: React.FC = () => {
                   </tbody>
                 </table>
               </section>
-            )}
+            </TabsContent>
 
             {/* Append-Only Attendance History */}
-            <section className="rounded-xl border border-[#D9DEE2] bg-white p-5 space-y-3">
+            <section className="rounded-3xl border border-[#D9DEE2] bg-white p-5 space-y-3">
               <h2 className="text-[15px] font-semibold text-[#1B2A4A]">
                 Append-Only Attendance History
               </h2>
@@ -1035,35 +1065,23 @@ export const DemoAttendancePage: React.FC = () => {
                 ))}
               </ul>
             </section>
-          </div>
+          </Tabs>
         </main>
       </div>
 
       {/* Submit Leave Request Modal (PDF + Image support) */}
-      {izinModalShiftId && (
-        <div
-          role="dialog"
-          aria-modal="true"
+      <Dialog
+        open={Boolean(izinModalShiftId)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setIzinModalShiftId(null);
+        }}
+      >
+        <DialogContent
+          title="Submit leave request (PDF or photo)"
+          size="md"
           aria-label="Submit leave request with supporting document"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111B2E]/60 p-4"
         >
-          <form
-            onSubmit={handleSubmitIzinModal}
-            className="w-full max-w-md space-y-4 rounded-2xl border border-[#D9DEE2] bg-white p-5 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-[16px] font-semibold text-[#1B2A4A]">
-                Submit leave request (PDF or photo)
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIzinModalShiftId(null)}
-                aria-label="Close leave request modal"
-                className="rounded p-1 text-[#4F5C67] hover:bg-[#F4F3EF]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
+          <form onSubmit={handleSubmitIzinModal} className="space-y-4">
             <div>
               <label htmlFor="modal-izin-reason" className="block text-[12px] font-semibold">
                 Reason *
@@ -1079,29 +1097,32 @@ export const DemoAttendancePage: React.FC = () => {
               />
             </div>
             <div>
-              <label htmlFor="modal-izin-file" className="block text-[12px] font-semibold">
-                Private supporting evidence (PDF, JPEG, PNG, WebP) *
-              </label>
-              <input
-                id="modal-izin-file"
-                data-testid="izin-file-input"
-                type="file"
+              <FileDropzone
+                dense
+                multiple={false}
+                maxFiles={1}
+                maxSize={10 * 1024 * 1024}
+                compactAt={1}
                 accept="application/pdf,image/jpeg,image/png,image/webp"
-                onChange={handleEvidenceFileSelect}
-                className="mt-1 block w-full text-[12px] text-[#4F5C67]"
+                inputId="modal-izin-file"
+                inputTestId="izin-file-input"
+                label="Private supporting evidence (PDF, JPEG, PNG, WebP) *"
+                description="Drop, paste, or choose supporting document"
+                note="PDF, JPEG, PNG, or WebP up to 10 MB."
+                onFilesChange={(files) => handleEvidenceDropzoneFile(files[0] ?? null)}
               />
               {uploadError && (
-                <p role="alert" className="mt-1 text-[12px] text-red-700">
+                <p role="alert" className="mt-1.5 text-[12px] text-red-700">
                   {uploadError}
                 </p>
               )}
               {uploadedEvidenceId && (
-                <p className="mt-1 text-[12px] font-medium text-emerald-700">
+                <p className="mt-1.5 text-[12px] font-medium text-emerald-700">
                   Private document attached ({addendum.evidencePhotos[uploadedEvidenceId]?.fileName})
                 </p>
               )}
             </div>
-            <div className="flex justify-end gap-2">
+            <DialogFooter>
               <Button
                 type="button"
                 variant="secondary"
@@ -1110,145 +1131,131 @@ export const DemoAttendancePage: React.FC = () => {
               >
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-              >
+              <Button type="submit" variant="primary" size="sm">
                 Submit leave request
               </Button>
-            </div>
+            </DialogFooter>
           </form>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* Manual Correction Modal (preserves original work date) */}
-      {correctionTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
+      <Dialog
+        open={Boolean(correctionTarget)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setCorrectionTarget(null);
+        }}
+      >
+        <DialogContent
+          title={
+            correctionTarget
+              ? `Correct attendance (${correctionTarget.workDate})`
+              : 'Correct attendance'
+          }
+          description={
+            correctionTarget
+              ? `Subject: ${correctionTarget.workerName} · Original work date ${correctionTarget.workDate} is strictly preserved in the audit log.`
+              : undefined
+          }
+          size="md"
           aria-label="Manual attendance correction"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111B2E]/60 p-4"
         >
-          <form
-            onSubmit={handleSaveCorrection}
-            className="w-full max-w-md space-y-4 rounded-2xl border border-[#D9DEE2] bg-white p-5 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-[16px] font-semibold text-[#1B2A4A]">
-                Correct attendance ({correctionTarget.workDate})
-              </h2>
-              <button
-                type="button"
-                onClick={() => setCorrectionTarget(null)}
-                aria-label="Close correction modal"
-                className="rounded p-1 text-[#4F5C67] hover:bg-[#F4F3EF]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            <p className="text-[12px] text-[#4F5C67]">
-              Subject: <strong>{correctionTarget.workerName}</strong> · Original work date{' '}
-              <strong>{correctionTarget.workDate}</strong> is strictly preserved in the audit log.
-            </p>
-            <div>
-              <label htmlFor="corr-status" className="block text-[12px] font-semibold">
-                Corrected status
-              </label>
-              <select
-                id="corr-status"
-                value={correctionStatus}
-                onChange={(e) => setCorrectionStatus(e.target.value as 'present' | 'alfa')}
-                className="mt-1 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 py-2 text-[13px]"
-              >
-                <option value="present">Present (with validated daily evidence)</option>
-                <option value="alfa">Absent (justified correction)</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="corr-evidence" className="block text-[12px] font-semibold">
-                Validated evidence reference *
-              </label>
-              <input
-                id="corr-evidence"
-                type="text"
-                required
-                value={correctionEvidence}
-                onChange={(e) => setCorrectionEvidence(e.target.value)}
-                placeholder="e.g. Gate log #42 & verified site photo"
-                className="mt-1 w-full rounded-lg border border-[#D9DEE2] px-3 py-2 text-[13px]"
-              />
-            </div>
-            <div>
-              <label htmlFor="corr-reason" className="block text-[12px] font-semibold">
-                Reason *
-              </label>
-              <textarea
-                id="corr-reason"
-                rows={2}
-                required
-                value={correctionReason}
-                onChange={(e) => setCorrectionReason(e.target.value)}
-                placeholder="Explain why the manual correction is authorized…"
-                className="mt-1 w-full rounded-lg border border-[#D9DEE2] px-3 py-2 text-[13px]"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setCorrectionTarget(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-              >
-                Save correction
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
+          {correctionTarget && (
+            <form onSubmit={handleSaveCorrection} className="space-y-4">
+              <div>
+                <span className="mb-1 block text-[12px] font-semibold">
+                  Corrected status
+                </span>
+                <DropdownMenu
+                  ariaLabel="Corrected status"
+                  className="w-full justify-between"
+                  label={
+                    correctionStatus === 'present'
+                      ? 'Present (with validated daily evidence)'
+                      : 'Absent (justified correction)'
+                  }
+                  items={[
+                    {
+                      label: 'Present (with validated daily evidence)',
+                      active: correctionStatus === 'present',
+                      onSelect: () => setCorrectionStatus('present'),
+                    },
+                    {
+                      label: 'Absent (justified correction)',
+                      active: correctionStatus === 'alfa',
+                      onSelect: () => setCorrectionStatus('alfa'),
+                    },
+                  ]}
+                />
+              </div>
+              <div>
+                <label htmlFor="corr-evidence" className="block text-[12px] font-semibold">
+                  Validated evidence reference *
+                </label>
+                <input
+                  id="corr-evidence"
+                  type="text"
+                  required
+                  value={correctionEvidence}
+                  onChange={(e) => setCorrectionEvidence(e.target.value)}
+                  placeholder="e.g. Gate log #42 & verified site photo"
+                  className="mt-1 w-full rounded-lg border border-[#D9DEE2] px-3 py-2 text-[13px]"
+                />
+              </div>
+              <div>
+                <label htmlFor="corr-reason" className="block text-[12px] font-semibold">
+                  Reason *
+                </label>
+                <textarea
+                  id="corr-reason"
+                  rows={2}
+                  required
+                  value={correctionReason}
+                  onChange={(e) => setCorrectionReason(e.target.value)}
+                  placeholder="Explain why the manual correction is authorized…"
+                  className="mt-1 w-full rounded-lg border border-[#D9DEE2] px-3 py-2 text-[13px]"
+                />
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setCorrectionTarget(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="sm">
+                  Save correction
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Private Evidence Preview Modal */}
-      {viewedEvidence && (
-        <div
-          role="dialog"
-          aria-modal="true"
+      <Dialog
+        open={Boolean(viewedEvidence)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setEvidenceViewerId(null);
+        }}
+      >
+        <DialogContent
+          title={viewedEvidence?.fileName ?? 'Private leave evidence'}
+          description="Private leave evidence · Restricted to worker and assigned Foreman"
+          size="md"
           aria-label="Private leave evidence"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111B2E]/70 p-4"
         >
-          <div className="w-full max-w-lg space-y-3 rounded-2xl border border-[#D9DEE2] bg-white p-5 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-[15px] font-semibold text-[#1B2A4A]">
-                  {viewedEvidence.fileName}
-                </h3>
-                <p className="text-[11px] text-[#4F5C67]">
-                  Private leave evidence · Restricted to worker and assigned Foreman
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEvidenceViewerId(null)}
-                aria-label="Close evidence viewer"
-                className="rounded p-1 text-[#4F5C67] hover:bg-[#F4F3EF]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            {viewedEvidence.mimeType === 'application/pdf' ? (
-              <div className="rounded-lg border border-[#D9DEE2] bg-[#FAF9F6] p-6 text-center text-[13px]">
+          {viewedEvidence &&
+            (viewedEvidence.mimeType === 'application/pdf' ? (
+              <div className="rounded-2xl border border-[#D9DEE2] bg-[#FAF9F6] p-6 text-center text-[13px]">
                 <FileText className="mx-auto h-8 w-8 text-[#A64011]" aria-hidden="true" />
                 <p className="mt-2 font-semibold text-[#1B2A4A]">PDF Document Attached</p>
                 <a
                   href={viewedEvidence.previewDataUrl}
                   download={viewedEvidence.fileName}
-                  className="mt-3 inline-flex rounded-lg bg-[#1B2A4A] px-3.5 py-1.5 text-[12px] font-semibold text-white"
+                  className="vonta-btn vonta-btn-navy vonta-btn-sm mt-3"
                 >
                   Download PDF ({Math.round(viewedEvidence.sizeBytes / 1024)} KB)
                 </a>
@@ -1257,12 +1264,11 @@ export const DemoAttendancePage: React.FC = () => {
               <img
                 src={viewedEvidence.previewDataUrl}
                 alt={viewedEvidence.fileName}
-                className="max-h-[380px] w-full rounded-lg border border-[#D9DEE2] object-contain"
+                className="max-h-[380px] w-full rounded-2xl border border-[#D9DEE2] object-contain"
               />
-            )}
-          </div>
-        </div>
-      )}
+            ))}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
@@ -1298,59 +1304,78 @@ export const PrivateAttendancePage: React.FC = () => {
           projectSettingsPath={routes.settingsPath}
         />
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto w-full max-w-[1360px] space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h1 className="vonta-page-title text-[#1B2A4A]">
-                  Attendance management
-                </h1>
-                <p className="mt-1 text-[14px] text-[#4F5C67]">
-                  Schedule timezone: <strong>{project?.timezone ?? 'Asia/Makassar'}</strong>. Absent
-                  is recorded automatically 60 minutes after shift start; Approved leave supports
-                  private PDF and photo evidence reviewed by an assigned Foreman.
-                </p>
-              </div>
-              <div className="inline-flex rounded-xl border border-[#D9DEE2] bg-white p-1">
-                <button
-                  type="button"
-                  onClick={() => setSearchParams({ view: 'manual' })}
-                  className={`rounded-lg px-3.5 py-2 text-[13px] font-semibold ${
-                    viewParam === 'manual' ? 'bg-[#1B2A4A] text-white' : 'text-[#4F5C67]'
-                  }`}
-                >
-                  Manual attendance
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSearchParams({ view: 'roster' })}
-                  className={`rounded-lg px-3.5 py-2 text-[13px] font-semibold ${
-                    viewParam === 'roster' ? 'bg-[#1B2A4A] text-white' : 'text-[#4F5C67]'
-                  }`}
-                >
-                  Attendance roster
-                </button>
+          <Tabs
+            value={viewParam}
+            onValueChange={(next) =>
+              setSearchParams(next === 'roster' ? { view: 'roster' } : {})
+            }
+            className="mx-auto w-full max-w-[1360px] space-y-5"
+          >
+            <div>
+              <Breadcrumb
+                className="mb-3"
+                items={[
+                  { label: 'Overview', href: routes.overviewPath },
+                  { label: 'Attendance' },
+                ]}
+              />
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h1 className="vonta-page-title text-[#1B2A4A]">
+                    Attendance management
+                  </h1>
+                  <p className="mt-1 text-[14px] text-[#4F5C67]">
+                    Schedule timezone: <strong>{project?.timezone ?? 'Asia/Makassar'}</strong>. Absent
+                    is recorded automatically 60 minutes after shift start; Approved leave supports
+                    private PDF and photo evidence reviewed by an assigned Foreman.
+                  </p>
+                </div>
+                <TabsList aria-label="Attendance views">
+                  <TabsTrigger value="manual">Manual attendance</TabsTrigger>
+                  <TabsTrigger value="roster">Attendance roster</TabsTrigger>
+                </TabsList>
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#D9DEE2] bg-white p-5 space-y-2 text-[14px] text-[#4F5C67]">
-              <p className="font-semibold text-[#1B2A4A]">
-                Live Attendance API ({session ? 'Authenticated' : 'Sign-in required'})
-              </p>
-              <p>
-                No scheduled shifts have been published for today in this live project yet. Backend
-                endpoints <code>/api/projects/{projectId}/attendance</code>,{' '}
-                <code>/api/projects/{projectId}/attendance/izin</code>, and{' '}
-                <code>/api/projects/{projectId}/attendance/mandor-queue</code> enforce the 1-hour
-                cutoff and private evidence permissions.
-              </p>
-              <Link
-                to={routes.overviewPath}
-                className="inline-flex text-[14px] font-semibold text-[#A64011] hover:underline"
-              >
-                Back to Project Overview
-              </Link>
-            </div>
-          </div>
+            <TabsContent value="manual">
+              <div className="rounded-3xl border border-[#D9DEE2] bg-white p-5 space-y-2 text-[14px] text-[#4F5C67]">
+                <p className="font-semibold text-[#1B2A4A]">
+                  Live Attendance API ({session ? 'Authenticated' : 'Sign-in required'})
+                </p>
+                <p>
+                  No scheduled shifts have been published for today in this live project yet. Backend
+                  endpoints <code>/api/projects/{projectId}/attendance</code>,{' '}
+                  <code>/api/projects/{projectId}/attendance/izin</code>, and{' '}
+                  <code>/api/projects/{projectId}/attendance/mandor-queue</code> enforce the 1-hour
+                  cutoff and private evidence permissions.
+                </p>
+                <Link
+                  to={routes.overviewPath}
+                  className="inline-flex text-[14px] font-semibold text-[#A64011] hover:underline"
+                >
+                  Back to Project Overview
+                </Link>
+              </div>
+            </TabsContent>
+            <TabsContent value="roster">
+              <div className="rounded-3xl border border-[#D9DEE2] bg-white p-5 space-y-2 text-[14px] text-[#4F5C67]">
+                <p className="font-semibold text-[#1B2A4A]">
+                  Live Attendance Roster ({session ? 'Authenticated' : 'Sign-in required'})
+                </p>
+                <p>
+                  No scheduled shifts have been published for today in this live project yet. Roster
+                  records and Foreman leave approvals sync directly from{' '}
+                  <code>/api/projects/{projectId}/attendance</code>.
+                </p>
+                <Link
+                  to={routes.overviewPath}
+                  className="inline-flex text-[14px] font-semibold text-[#A64011] hover:underline"
+                >
+                  Back to Project Overview
+                </Link>
+              </div>
+            </TabsContent>
+          </Tabs>
         </main>
       </div>
     </div>

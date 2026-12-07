@@ -18,7 +18,7 @@ export function PrivateRouteGuard({ children }: { children: React.ReactNode }) {
         <div
           role="status"
           data-testid="auth-session-loading"
-          className="flex items-center gap-3 rounded-xl border border-[#D9DEE2] bg-white px-6 py-5 text-[15px] leading-[22px] font-medium"
+          className="flex items-center gap-3 rounded-3xl border border-[#D9DEE2] bg-white px-6 py-5 text-[15px] leading-[22px] font-medium"
         >
           <Loader2 className="h-5 w-5 animate-spin text-[#D4652F]" aria-hidden="true" />
           Restoring session…
@@ -54,7 +54,7 @@ export function PrivateRouteGuard({ children }: { children: React.ReactNode }) {
         <main className="mx-auto flex w-full max-w-[560px] flex-1 flex-col justify-center px-4 py-12">
           <section
             data-testid="private-signed-out-gate"
-            className="rounded-xl border border-[#D9DEE2] bg-white p-6 sm:p-8"
+            className="rounded-3xl border border-[#D9DEE2] bg-white p-6 sm:p-8"
           >
             <div className="flex items-center gap-2 text-[13px] leading-[18px] font-semibold text-[#A64011]">
               <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />

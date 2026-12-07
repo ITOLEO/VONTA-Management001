@@ -149,7 +149,7 @@ export function OrbitableModelPreview({
   if (webglError) {
     return (
       <div
-        className={`flex ${heightClass} flex-col items-center justify-center rounded-lg border border-[#D9DEE2] bg-[#F4F3EF] p-4 text-center text-[12px] text-[#4F5C67]`}
+        className={`flex ${heightClass} flex-col items-center justify-center rounded-2xl bg-[#F4F3EF] p-4 text-center text-[12px] text-[#4F5C67]`}
       >
         <p className="font-semibold text-[#1B2A4A]">3D preview unavailable in this browser</p>
         <p className="mt-1">Open Workspace to inspect the verified area model.</p>
@@ -158,7 +158,7 @@ export function OrbitableModelPreview({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]">
+    <div className="relative overflow-hidden rounded-2xl bg-[#F4F3EF]">
       <div
         ref={containerRef}
         aria-label={`Orbitable 3D model preview for ${label}`}

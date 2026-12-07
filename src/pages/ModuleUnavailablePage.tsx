@@ -12,6 +12,10 @@ import { ProjectNavbar } from '../components/ProjectNavbar';
 import { ContextualRail } from '../components/ContextualRail';
 import { VontaWordmark } from '../components/VontaWordmark';
 import { Button } from '../components/Button';
+import { Breadcrumb } from '../components/Breadcrumb';
+import { DropdownMenu } from '../components/DropdownMenu';
+import { DatePicker } from '../components/DatePicker';
+import { formatIsoDateLocal, parseIsoDateLocal } from '../utils/datePickerHelpers';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import {
   ACCOUNTING_VIEWS,
@@ -161,6 +165,14 @@ export function ModuleUnavailablePage({ moduleKey }: { moduleKey: string }) {
             <div className="mx-auto w-full max-w-[1240px] space-y-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
+                  <Breadcrumb
+                    items={[
+                      { label: 'Overview', href: routes.overviewPath },
+                      { label: 'Accounting', href: routes.modulePath('accounting') },
+                      { label: title },
+                    ]}
+                    className="mb-2"
+                  />
                   <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-[#A64011]">
                     <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
                     Accounting · {title}
@@ -190,7 +202,7 @@ export function ModuleUnavailablePage({ moduleKey }: { moduleKey: string }) {
                 <div
                   role="status"
                   data-testid="accounting-banner"
-                  className={`flex items-center gap-2 rounded-lg border px-4 py-3 text-[13px] font-medium ${
+                  className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-[13px] font-medium ${
                     banner.kind === 'ok'
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                       : 'border-red-200 bg-red-50 text-red-900'
@@ -205,7 +217,7 @@ export function ModuleUnavailablePage({ moduleKey }: { moduleKey: string }) {
               <section
                 aria-labelledby="accounting-dept-table-heading"
                 data-testid="accounting-department-table"
-                className="overflow-hidden rounded-xl border border-[#D9DEE2] bg-white"
+                className="overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E8EB] px-5 py-4">
                   <h2
@@ -306,7 +318,7 @@ export function ModuleUnavailablePage({ moduleKey }: { moduleKey: string }) {
                 <form
                   onSubmit={handleRecordAllocation}
                   data-testid="accounting-allocation-form"
-                  className="rounded-xl border border-[#D9DEE2] bg-white p-5 space-y-3.5"
+                  className="rounded-3xl border border-[#D9DEE2] bg-white p-5 space-y-3.5"
                 >
                   <h2 className="text-[16px] font-semibold text-[#1B2A4A]">
                     Set Monthly Department Allocation
@@ -316,20 +328,26 @@ export function ModuleUnavailablePage({ moduleKey }: { moduleKey: string }) {
                     explicit Rp 0).
                   </p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label className="block text-[12px] font-semibold text-[#1B2A4A]">
-                      Department
-                      <select
-                        value={allocDeptId}
-                        onChange={(e) => setAllocDeptId(e.target.value)}
-                        className="mt-1 h-9 w-full rounded-lg border border-[#D9DEE2] bg-white px-2.5 text-[13px] font-normal"
-                      >
-                        {departments.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <div>
+                      <span className="mb-1 block text-[12px] font-semibold text-[#1B2A4A]">
+                        Department
+                      </span>
+                      <DropdownMenu
+                        size="sm"
+                        ariaLabel="Allocation department"
+                        className="w-full justify-between"
+                        label={
+                          departments.find((d) => d.id === allocDeptId)?.name ??
+                          departments[0]?.name ??
+                          'Select department'
+                        }
+                        items={departments.map((d) => ({
+                          label: d.name,
+                          active: allocDeptId === d.id,
+                          onSelect: () => setAllocDeptId(d.id),
+                        }))}
+                      />
+                    </div>
                     <label className="block text-[12px] font-semibold text-[#1B2A4A]">
                       Allocation ({addendum.budgetLedger.currency})
                       <input
@@ -365,7 +383,7 @@ export function ModuleUnavailablePage({ moduleKey }: { moduleKey: string }) {
                 <form
                   onSubmit={handlePostCharge}
                   data-testid="accounting-charge-form"
-                  className="rounded-xl border border-[#D9DEE2] bg-white p-5 space-y-3.5"
+                  className="rounded-3xl border border-[#D9DEE2] bg-white p-5 space-y-3.5"
                 >
                   <h2 className="inline-flex items-center gap-1.5 text-[16px] font-semibold text-[#1B2A4A]">
                     <Receipt className="h-4 w-4 text-[#D4652F]" aria-hidden="true" />
@@ -376,30 +394,36 @@ export function ModuleUnavailablePage({ moduleKey }: { moduleKey: string }) {
                     count spend.
                   </p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label className="block text-[12px] font-semibold text-[#1B2A4A]">
-                      Department
-                      <select
-                        value={chargeDeptId}
-                        onChange={(e) => setChargeDeptId(e.target.value)}
-                        className="mt-1 h-9 w-full rounded-lg border border-[#D9DEE2] bg-white px-2.5 text-[13px] font-normal"
-                      >
-                        {departments.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block text-[12px] font-semibold text-[#1B2A4A]">
-                      Posted date
-                      <input
-                        type="date"
-                        required
-                        value={chargeDate}
-                        onChange={(e) => setChargeDate(e.target.value)}
-                        className="mt-1 h-9 w-full rounded-lg border border-[#D9DEE2] bg-white px-2.5 text-[13px] font-normal tabular-nums"
+                    <div>
+                      <span className="mb-1 block text-[12px] font-semibold text-[#1B2A4A]">
+                        Department
+                      </span>
+                      <DropdownMenu
+                        size="sm"
+                        ariaLabel="Usage department"
+                        className="w-full justify-between"
+                        label={
+                          departments.find((d) => d.id === chargeDeptId)?.name ??
+                          departments[0]?.name ??
+                          'Select department'
+                        }
+                        items={departments.map((d) => ({
+                          label: d.name,
+                          active: chargeDeptId === d.id,
+                          onSelect: () => setChargeDeptId(d.id),
+                        }))}
                       />
-                    </label>
+                    </div>
+                    <DatePicker
+                      size="sm"
+                      label="Posted date"
+                      allowClear={false}
+                      showToday
+                      value={parseIsoDateLocal(chargeDate)}
+                      onChange={(d) => {
+                        if (d) setChargeDate(formatIsoDateLocal(d));
+                      }}
+                    />
                     <label className="block text-[12px] font-semibold text-[#1B2A4A]">
                       Amount (negative for reversal)
                       <input
@@ -462,7 +486,7 @@ export function ModuleUnavailablePage({ moduleKey }: { moduleKey: string }) {
           <section
             aria-labelledby="module-dev-heading"
             data-testid="module-dev-card"
-            className="w-full max-w-md rounded-xl border border-[#D9DEE2] bg-white px-8 py-12 text-center"
+            className="w-full max-w-md rounded-3xl border border-[#D9DEE2] bg-white px-8 py-12 text-center"
           >
             <div className="flex justify-center">
               <VontaWordmark className="h-[22px] w-auto" alt="VONTA" />

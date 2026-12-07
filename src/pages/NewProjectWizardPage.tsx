@@ -18,6 +18,10 @@ import {
   type ProjectDetailsValidationErrors,
 } from '../domain/accountTypes';
 import { Button } from '../components/Button';
+import { Breadcrumb } from '../components/Breadcrumb';
+import { DropdownMenu } from '../components/DropdownMenu';
+import { PasswordField } from '../components/PasswordField';
+import { PasswordStrength } from '../components/PasswordStrength';
 import { PrivateNavbar } from '../components/PrivateNavbar';
 import { BlueprintReviewStudio } from '../components/BlueprintReviewStudio';
 
@@ -172,13 +176,12 @@ export function NewProjectWizardPage() {
 
       <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
         <div className="pb-4">
-          <Link
-            to="/projects"
-            className="inline-flex min-h-[44px] items-center gap-1.5 text-[14px] leading-[20px] font-medium text-[#4F5C67] hover:text-[#1B2A4A]"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to Projects
-          </Link>
+          <Breadcrumb
+            items={[
+              { label: 'Projects', href: '/projects' },
+              { label: 'Create new project' },
+            ]}
+          />
         </div>
 
         <h1 className="text-[26px] leading-[32px] font-bold tracking-tight text-[#1B2A4A]">
@@ -200,7 +203,7 @@ export function NewProjectWizardPage() {
             return (
               <li
                 key={s.num}
-                className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${
+                className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${
                   current
                     ? 'border-[#D4652F] bg-white'
                     : completed
@@ -234,7 +237,7 @@ export function NewProjectWizardPage() {
           <div
             role="status"
             data-testid="draft-resumed-notice"
-            className="mt-5 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#D4652F]/40 bg-white px-4 py-3 text-[14px] leading-[20px] text-[#1B2A4A]"
+            className="mt-5 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#D4652F]/40 bg-white px-4 py-3 text-[14px] leading-[20px] text-[#1B2A4A]"
           >
             <div className="flex items-start gap-2.5">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#A64011]" aria-hidden="true" />
@@ -257,11 +260,11 @@ export function NewProjectWizardPage() {
         )}
 
         {loadingDraft ? (
-          <div className="mt-6 rounded-xl border border-[#D9DEE2] bg-white p-8 text-center text-[15px] text-[#4F5C67]">
+          <div className="mt-6 rounded-3xl border border-[#D9DEE2] bg-white p-8 text-center text-[15px] text-[#4F5C67]">
             Checking for an existing draft…
           </div>
         ) : step === 1 ? (
-          <section className="mt-6 max-w-[820px] rounded-xl border border-[#D9DEE2] bg-white p-6">
+          <section className="mt-6 max-w-[820px] rounded-3xl border border-[#D9DEE2] bg-white p-6">
             <h2 className="text-[18px] leading-[24px] font-semibold text-[#1B2A4A]">
               Step 1 · Project details
             </h2>
@@ -330,24 +333,19 @@ export function NewProjectWizardPage() {
               </div>
 
               <div>
-                <label
-                  htmlFor="wizard-project-timezone"
-                  className="block text-[14px] leading-[20px] font-medium text-[#1B2A4A]"
-                >
+                <span className="mb-1.5 block text-[14px] leading-[20px] font-medium text-[#1B2A4A]">
                   Project timezone <span className="text-[#B42318]">*</span>
-                </label>
-                <select
-                  id="wizard-project-timezone"
-                  value={timezone}
-                  onChange={(e) => setTimezone(e.target.value)}
-                  className="mt-1.5 h-11 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[15px] text-[#1B2A4A]"
-                >
-                  {COMMON_TIMEZONES.map((tz) => (
-                    <option key={tz.value} value={tz.value}>
-                      {tz.label}
-                    </option>
-                  ))}
-                </select>
+                </span>
+                <DropdownMenu
+                  ariaLabel="Project timezone"
+                  className="w-full justify-between"
+                  label={COMMON_TIMEZONES.find((tz) => tz.value === timezone)?.label ?? timezone}
+                  items={COMMON_TIMEZONES.map((tz) => ({
+                    label: tz.label,
+                    active: timezone === tz.value,
+                    onSelect: () => setTimezone(tz.value),
+                  }))}
+                />
                 <p className="mt-1 text-[13px] leading-[18px] text-[#4F5C67]">
                   Preserved for project attendance logs and operational dates regardless of personal
                   display timezone.
@@ -360,8 +358,8 @@ export function NewProjectWizardPage() {
               </div>
 
               {!draftProject ? (
-                <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#D9DEE2] bg-[#F4F3EF]/50 p-4 sm:grid-cols-2">
-                  <div className="sm:col-span-2 flex items-start gap-2 text-[13px] leading-[18px] text-[#4F5C67]">
+                <div className="space-y-4 rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/50 p-4">
+                  <div className="flex items-start gap-2 text-[13px] leading-[18px] text-[#4F5C67]">
                     <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#1B2A4A]" aria-hidden="true" />
                     <span>
                       The project password is separate from your account password and cannot grant
@@ -369,66 +367,42 @@ export function NewProjectWizardPage() {
                     </span>
                   </div>
 
-                  <div>
-                    <label
-                      htmlFor="wizard-project-password"
-                      className="block text-[14px] leading-[20px] font-medium text-[#1B2A4A]"
-                    >
-                      Project password <span className="text-[#B42318]">*</span>
-                    </label>
-                    <input
-                      id="wizard-project-password"
-                      type="password"
-                      autoComplete="new-password"
-                      value={projectPassword}
-                      onChange={(e) => {
-                        setProjectPassword(e.target.value);
-                        if (step1Errors.projectPassword) {
-                          setStep1Errors((p) => ({ ...p, projectPassword: undefined }));
-                        }
-                      }}
-                      placeholder="Minimum 8 characters"
-                      aria-invalid={Boolean(step1Errors.projectPassword)}
-                      className="mt-1.5 h-11 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[15px] text-[#1B2A4A]"
-                    />
-                    {step1Errors.projectPassword && (
-                      <p role="alert" className="mt-1 text-[13px] font-medium text-[#B42318]">
-                        {step1Errors.projectPassword}
-                      </p>
-                    )}
-                  </div>
+                  <PasswordStrength
+                    id="wizard-project-password"
+                    testId="wizard-project-password"
+                    label="Project password *"
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={projectPassword}
+                    onValueChange={(next) => {
+                      setProjectPassword(next);
+                      if (step1Errors.projectPassword) {
+                        setStep1Errors((p) => ({ ...p, projectPassword: undefined }));
+                      }
+                    }}
+                    placeholder="Minimum 8 characters"
+                    error={step1Errors.projectPassword}
+                    showSuggest
+                  />
 
-                  <div>
-                    <label
-                      htmlFor="wizard-confirm-project-password"
-                      className="block text-[14px] leading-[20px] font-medium text-[#1B2A4A]"
-                    >
-                      Confirm project password <span className="text-[#B42318]">*</span>
-                    </label>
-                    <input
-                      id="wizard-confirm-project-password"
-                      type="password"
-                      autoComplete="new-password"
-                      value={confirmProjectPassword}
-                      onChange={(e) => {
-                        setConfirmProjectPassword(e.target.value);
-                        if (step1Errors.confirmProjectPassword) {
-                          setStep1Errors((p) => ({ ...p, confirmProjectPassword: undefined }));
-                        }
-                      }}
-                      placeholder="Re-enter project password"
-                      aria-invalid={Boolean(step1Errors.confirmProjectPassword)}
-                      className="mt-1.5 h-11 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[15px] text-[#1B2A4A]"
-                    />
-                    {step1Errors.confirmProjectPassword && (
-                      <p role="alert" className="mt-1 text-[13px] font-medium text-[#B42318]">
-                        {step1Errors.confirmProjectPassword}
-                      </p>
-                    )}
-                  </div>
+                  <PasswordField
+                    id="wizard-confirm-project-password"
+                    testId="wizard-confirm-project-password"
+                    label="Confirm project password *"
+                    autoComplete="new-password"
+                    value={confirmProjectPassword}
+                    onChange={(e) => {
+                      setConfirmProjectPassword(e.target.value);
+                      if (step1Errors.confirmProjectPassword) {
+                        setStep1Errors((p) => ({ ...p, confirmProjectPassword: undefined }));
+                      }
+                    }}
+                    placeholder="Re-enter project password"
+                    error={step1Errors.confirmProjectPassword}
+                  />
                 </div>
               ) : (
-                <div className="rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/60 px-4 py-3 text-[13px] leading-[18px] text-[#4F5C67]">
+                <div className="rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/60 px-4 py-3 text-[13px] leading-[18px] text-[#4F5C67]">
                   Project password is already saved on this draft. You can update it later in
                   Project settings → Project access.
                 </div>
@@ -437,7 +411,7 @@ export function NewProjectWizardPage() {
               {step1GeneralError && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-lg border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
+                  className="flex items-start gap-2 rounded-2xl border border-[#B42318]/35 bg-[#FEF3F2] p-3 text-[13px] text-[#B42318]"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{step1GeneralError}</span>

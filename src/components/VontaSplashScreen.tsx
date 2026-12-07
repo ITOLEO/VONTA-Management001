@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { VontaWordmark } from './VontaWordmark';
-
-const TOTAL_SPLASH_MS = 3000;
-const FADEOUT_DURATION_MS = 650;
-const HOLD_UNTIL_MS = TOTAL_SPLASH_MS - FADEOUT_DURATION_MS;
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useReducedMotion } from 'motion/react';
+import {
+  SPLASH_TIMING,
+  computeSplashFrameState,
+  computeSplashResponsiveMetrics,
+  type SplashPhase,
+} from '../utils/vontaSplashAnimation';
 
 let hasPlayedSplashThisLoad = false;
 
@@ -23,116 +24,274 @@ interface VontaSplashScreenProps {
 }
 
 export function VontaSplashScreen({ visible, onComplete }: VontaSplashScreenProps) {
-  const prefersReducedMotion = useReducedMotion();
-  const [phase, setPhase] = useState<'visible' | 'fading'>('visible');
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const rawId = useId().replace(/:/g, '');
+  const cutoutMaskId = `vonta-cutout-mask-${rawId}`;
+  const shadeMaskId = `vonta-shade-mask-${rawId}`;
+  const shadeGradId = `vonta-shade-grad-${rawId}`;
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const curtainRectRef = useRef<SVGRectElement | null>(null);
+  const maskGroupRef = useRef<SVGGElement | null>(null);
+  const maskTextRef = useRef<SVGTextElement | null>(null);
+  const solidGroupRef = useRef<SVGGElement | null>(null);
+  const solidTextRef = useRef<SVGTextElement | null>(null);
+  const shadeStopLeadRef = useRef<SVGStopElement | null>(null);
+  const shadeStopTrailRef = useRef<SVGStopElement | null>(null);
+
+  const [viewport, setViewport] = useState(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1440,
+    height: typeof window !== 'undefined' ? window.innerHeight : 900,
+  }));
+
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const updateSize = () => {
+      const el = containerRef.current;
+      const w = el?.clientWidth || window.innerWidth || 1440;
+      const h = el?.clientHeight || window.innerHeight || 900;
+      setViewport((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+    };
+    updateSize();
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
+  }, [visible]);
+
+  const metrics = computeSplashResponsiveMetrics(viewport.width, viewport.height);
 
   useEffect(() => {
     if (!visible) return;
     hasPlayedSplashThisLoad = true;
-    setPhase('visible');
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const fadeTimer = window.setTimeout(() => {
-      setPhase('fading');
-    }, HOLD_UNTIL_MS);
+    let rafId = 0;
+    let finished = false;
+    let lastReportedPhase: SplashPhase | null = null;
+    let lastFrameTime: number | null = null;
+    let elapsedMs = 0;
+    const totalDuration = prefersReducedMotion
+      ? SPLASH_TIMING.reducedTotalMs
+      : SPLASH_TIMING.totalMs;
 
-    const doneTimer = window.setTimeout(() => {
+    const finishSplash = () => {
+      if (finished) return;
+      finished = true;
+      window.cancelAnimationFrame(rafId);
       onComplete();
-    }, TOTAL_SPLASH_MS);
+    };
+
+    const applyFrame = (ms: number) => {
+      const frame = computeSplashFrameState(ms, {
+        reducedMotion: prefersReducedMotion,
+      });
+
+      if (frame.phase !== lastReportedPhase) {
+        lastReportedPhase = frame.phase;
+        if (containerRef.current) {
+          containerRef.current.setAttribute('data-splash-phase', frame.phase);
+          containerRef.current.style.pointerEvents =
+            frame.phase === 'zoom-through' || frame.phase === 'done' ? 'none' : 'auto';
+        }
+      }
+
+      const tx = metrics.cx + metrics.targetOffsetX * frame.shiftProgress;
+      const ty = metrics.cy + metrics.targetOffsetY * frame.shiftProgress;
+      const transform = `translate(${metrics.cx}, ${metrics.cy}) scale(${frame.scale.toFixed(4)}) translate(${-tx.toFixed(2)}, ${-ty.toFixed(2)})`;
+
+      if (maskGroupRef.current) {
+        maskGroupRef.current.setAttribute('transform', transform);
+      }
+      if (solidGroupRef.current) {
+        solidGroupRef.current.setAttribute('transform', transform);
+      }
+      if (maskTextRef.current) {
+        maskTextRef.current.setAttribute('fill-opacity', frame.cutoutOpacity.toFixed(4));
+      }
+      if (curtainRectRef.current) {
+        curtainRectRef.current.setAttribute('opacity', frame.curtainOpacity.toFixed(4));
+      }
+      if (solidTextRef.current) {
+        solidTextRef.current.setAttribute('opacity', frame.solidOpacity.toFixed(4));
+        solidTextRef.current.style.filter =
+          frame.shadeBlurPx > 0.05 ? `blur(${frame.shadeBlurPx}px)` : 'none';
+      }
+
+      // Directional shade-in gradient stops across "VONTA"
+      const lead = Math.min(1, frame.shadeSweepProgress * 1.35);
+      const trail = Math.max(0, frame.shadeSweepProgress * 1.35 - 0.35);
+      if (shadeStopTrailRef.current) {
+        shadeStopTrailRef.current.setAttribute('offset', `${(trail * 100).toFixed(1)}%`);
+        shadeStopTrailRef.current.setAttribute(
+          'stop-opacity',
+          frame.shadeSweepProgress > 0.01 ? '1' : '0'
+        );
+      }
+      if (shadeStopLeadRef.current) {
+        shadeStopLeadRef.current.setAttribute('offset', `${(lead * 100).toFixed(1)}%`);
+        shadeStopLeadRef.current.setAttribute(
+          'stop-opacity',
+          frame.shadeSweepProgress >= 0.98 ? '1' : '0'
+        );
+      }
+      if (solidTextRef.current) {
+        if (frame.shadeSweepProgress >= 0.995) {
+          solidTextRef.current.removeAttribute('mask');
+        } else {
+          solidTextRef.current.setAttribute('mask', `url(#${shadeMaskId})`);
+        }
+      }
+
+      return frame;
+    };
+
+    // Paint initial frame immediately before first rAF tick
+    applyFrame(0);
+
+    const tick = () => {
+      if (finished) return;
+      const now = performance.now();
+      if (lastFrameTime === null) {
+        lastFrameTime = now;
+      } else {
+        const dt = Math.min(160, Math.max(0, now - lastFrameTime));
+        lastFrameTime = now;
+        elapsedMs += dt;
+      }
+
+      const frame = applyFrame(elapsedMs);
+      if (elapsedMs >= totalDuration || frame.phase === 'done') {
+        finishSplash();
+        return;
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    const safetyTimer = window.setTimeout(finishSplash, totalDuration + 8000);
 
     return () => {
-      window.clearTimeout(fadeTimer);
-      window.clearTimeout(doneTimer);
+      finished = true;
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(safetyTimer);
       document.body.style.overflow = prevOverflow;
     };
-  }, [visible, onComplete]);
+  }, [
+    visible,
+    onComplete,
+    prefersReducedMotion,
+    metrics.cx,
+    metrics.cy,
+    metrics.targetOffsetX,
+    metrics.targetOffsetY,
+    shadeMaskId,
+  ]);
+
+  if (!visible) return null;
+
+  const textStyle = {
+    fontFamily: 'var(--font-display)',
+    fontWeight: 700,
+    fontSize: `${metrics.fontSize}px`,
+    letterSpacing: '0.06em',
+  } as const;
 
   return (
-    <AnimatePresence>
-      {visible && (
-        <motion.div
-          key="vonta-splash"
-          data-testid="vonta-splash-screen"
-          data-splash-phase={phase}
-          role="presentation"
-          aria-label="VONTA — Precision at Every Pin."
-          initial={{ opacity: 1 }}
-          animate={{ opacity: phase === 'fading' ? 0 : 1 }}
-          exit={{ opacity: 0 }}
-          transition={{
-            duration: FADEOUT_DURATION_MS / 1000,
-            ease: [0.22, 1, 0.36, 1],
-          }}
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-          }}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#F4F3EF] px-6 text-[#1B2A4A] dark:bg-[#0E131B] dark:text-[#F1F5F9]"
-        >
-          <motion.div
-            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
-            animate={
-              phase === 'fading'
-                ? prefersReducedMotion
-                  ? { opacity: 0 }
-                  : { opacity: 0, y: -6, scale: 1.015 }
-                : prefersReducedMotion
-                  ? { opacity: 1 }
-                  : { opacity: 1, y: 0, scale: 1 }
-            }
-            transition={{
-              duration: phase === 'fading' ? 0.55 : 0.65,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className="flex flex-col items-center text-center"
+    <div
+      ref={containerRef}
+      data-testid="vonta-splash-screen"
+      data-splash-phase="shade-in"
+      role="presentation"
+      aria-label="VONTA"
+      className="pointer-events-auto fixed inset-0 z-50 overflow-hidden select-none"
+    >
+      <svg
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${metrics.width} ${metrics.height}`}
+        preserveAspectRatio="xMidYMid slice"
+        className="block h-full w-full"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient
+            id={shadeGradId}
+            gradientUnits="userSpaceOnUse"
+            x1={metrics.cx - metrics.fontSize * 2.15}
+            y1={metrics.cy - metrics.fontSize * 0.45}
+            x2={metrics.cx + metrics.fontSize * 2.15}
+            y2={metrics.cy + metrics.fontSize * 0.45}
           >
-            <VontaWordmark className="h-10 w-auto sm:h-12 md:h-14" alt="VONTA" />
+            <stop offset="0%" stopColor="white" stopOpacity="1" />
+            <stop ref={shadeStopTrailRef} offset="0%" stopColor="white" stopOpacity="0" />
+            <stop ref={shadeStopLeadRef} offset="0%" stopColor="white" stopOpacity="0" />
+            <stop offset="100%" stopColor="white" stopOpacity="0" />
+          </linearGradient>
 
-            <motion.div
-              aria-hidden="true"
-              initial={prefersReducedMotion ? { opacity: 1 } : { scaleX: 0, opacity: 0 }}
-              animate={{ scaleX: 1, opacity: 1 }}
-              transition={{ duration: 0.55, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-6 h-[2px] w-12 origin-center rounded-full bg-[#D4652F]"
+          <mask id={shadeMaskId}>
+            <rect
+              x="0"
+              y="0"
+              width={metrics.width}
+              height={metrics.height}
+              fill={`url(#${shadeGradId})`}
             />
+          </mask>
 
-            <motion.p
-              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
-              style={{ fontFamily: 'var(--font-display)' }}
-              className="mt-6 text-[18px] font-medium tracking-[-0.02em] text-[#1B2A4A] dark:text-[#F1F5F9] sm:text-[21px]"
-            >
-              Precision at{' '}
-              <em
-                className="not-italic font-light text-[#A64011] dark:text-[#F0824B]"
-                style={{ fontFamily: 'var(--font-editorial)' }}
+          <mask
+            id={cutoutMaskId}
+            maskUnits="userSpaceOnUse"
+            x="0"
+            y="0"
+            width={metrics.width}
+            height={metrics.height}
+          >
+            <rect x="0" y="0" width={metrics.width} height={metrics.height} fill="white" />
+            <g ref={maskGroupRef}>
+              <text
+                ref={maskTextRef}
+                x={metrics.cx}
+                y={metrics.cy}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="black"
+                style={textStyle}
               >
-                Every Pin.
-              </em>
-            </motion.p>
+                VONTA
+              </text>
+            </g>
+          </mask>
+        </defs>
 
-            {/* Subtle 3-second architectural progress hairline */}
-            <div
-              aria-hidden="true"
-              className="mt-8 h-[2px] w-36 overflow-hidden rounded-full bg-[#D9DEE2] dark:bg-[#283548]"
-            >
-              <motion.div
-                initial={{ scaleX: 0 }}
-                animate={{ scaleX: 1 }}
-                transition={{
-                  duration: HOLD_UNTIL_MS / 1000,
-                  ease: [0.25, 0.1, 0.25, 1],
-                }}
-                className="h-full w-full origin-left bg-[#1B2A4A] dark:bg-[#F1F5F9]"
-              />
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+        {/* Solid VONTA canvas curtain with vector letterform cutout */}
+        <rect
+          ref={curtainRectRef}
+          x="0"
+          y="0"
+          width={metrics.width}
+          height={metrics.height}
+          mask={`url(#${cutoutMaskId})`}
+          style={{ fill: 'var(--vonta-bg-canvas)' }}
+        />
+
+        {/* Foreground "VONTA" wordmark that shades in solidly, then turns transparent into the cutout */}
+        <g ref={solidGroupRef}>
+          <text
+            ref={solidTextRef}
+            x={metrics.cx}
+            y={metrics.cy}
+            textAnchor="middle"
+            dominantBaseline="central"
+            style={{
+              ...textStyle,
+              fill: 'var(--vonta-text-primary)',
+            }}
+          >
+            VONTA
+          </text>
+        </g>
+      </svg>
+    </div>
   );
 }

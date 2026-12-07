@@ -5,6 +5,8 @@ import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-do
 import { AlertCircle, ArrowLeft, CheckCircle2, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/Button';
+import { PasswordField } from '../components/PasswordField';
+import { PasswordStrength } from '../components/PasswordStrength';
 import { supabase } from '../lib/supabaseClient';
 
 type AuthMode = 'sign-in' | 'create-account' | 'forgot-password' | 'reset-password' | 'callback';
@@ -313,16 +315,13 @@ export function AuthPage({ defaultMode = 'sign-in' }: { defaultMode?: AuthMode }
                 </div>
               )}
 
-              {mode !== 'forgot-password' && (
-                <div>
-                  <div className="flex items-center justify-between">
-                    <label
-                      htmlFor="auth-password"
-                      className="block text-[14px] leading-[20px] font-medium text-[#1B2A4A]"
-                    >
-                      {mode === 'reset-password' ? 'New account password' : 'Password'}
-                    </label>
-                    {mode === 'sign-in' && (
+              {mode !== 'forgot-password' &&
+                (mode === 'sign-in' ? (
+                  <PasswordField
+                    id="auth-password"
+                    testId="auth-password-input"
+                    label="Password"
+                    labelTrailing={
                       <button
                         type="button"
                         onClick={() => setMode('forgot-password')}
@@ -330,57 +329,51 @@ export function AuthPage({ defaultMode = 'sign-in' }: { defaultMode?: AuthMode }
                       >
                         Forgot password?
                       </button>
-                    )}
-                  </div>
-                  <input
-                    id="auth-password"
-                    type="password"
-                    autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
+                    }
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
                       if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
                     }}
-                    aria-invalid={Boolean(fieldErrors.password)}
                     placeholder="Minimum 8 characters"
-                    className="mt-1 h-11 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[15px] text-[#1B2A4A]"
+                    description="Use at least 8 characters."
+                    error={fieldErrors.password}
                   />
-                  {fieldErrors.password && (
-                    <p role="alert" className="mt-1 text-[13px] font-medium text-[#B42318]">
-                      {fieldErrors.password}
-                    </p>
-                  )}
-                </div>
-              )}
+                ) : (
+                  <PasswordStrength
+                    id="auth-password"
+                    testId="auth-password-strength"
+                    label={mode === 'reset-password' ? 'New account password' : 'Password'}
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={password}
+                    onValueChange={(next) => {
+                      setPassword(next);
+                      if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
+                    }}
+                    placeholder="Minimum 8 characters"
+                    error={fieldErrors.password}
+                    showSuggest
+                  />
+                ))}
 
               {mode === 'reset-password' && (
-                <div>
-                  <label
-                    htmlFor="auth-confirm-password"
-                    className="block text-[14px] leading-[20px] font-medium text-[#1B2A4A]"
-                  >
-                    Confirm new password
-                  </label>
-                  <input
-                    id="auth-confirm-password"
-                    type="password"
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(e) => {
-                      setConfirmPassword(e.target.value);
-                      if (fieldErrors.confirmPassword) {
-                        setFieldErrors((p) => ({ ...p, confirmPassword: undefined }));
-                      }
-                    }}
-                    aria-invalid={Boolean(fieldErrors.confirmPassword)}
-                    className="mt-1 h-11 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[15px] text-[#1B2A4A]"
-                  />
-                  {fieldErrors.confirmPassword && (
-                    <p role="alert" className="mt-1 text-[13px] font-medium text-[#B42318]">
-                      {fieldErrors.confirmPassword}
-                    </p>
-                  )}
-                </div>
+                <PasswordField
+                  id="auth-confirm-password"
+                  testId="auth-confirm-password-input"
+                  label="Confirm new password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (fieldErrors.confirmPassword) {
+                      setFieldErrors((p) => ({ ...p, confirmPassword: undefined }));
+                    }
+                  }}
+                  placeholder="Re-enter your new password"
+                  error={fieldErrors.confirmPassword}
+                />
               )}
 
               {formError && (

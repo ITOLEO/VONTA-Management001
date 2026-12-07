@@ -6,15 +6,15 @@ import {
   Mail,
   Search,
   Send,
-  UserPlus,
-  X,
 } from 'lucide-react';
 import {
   formatAccountTypeLabel,
   type ExactEmailLookupResult,
   type ScopedInvitationRecord,
 } from '../domain/teamInvitations';
+import { useToast } from '../context/ToastContext';
 import { Button } from './Button';
+import { Dialog, DialogContent } from './Dialog';
 
 interface InviteMemberModalProps {
   open: boolean;
@@ -42,13 +42,12 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
   onRevokeInvitation,
   isDemo = false,
 }) => {
+  const { showToast } = useToast();
   const [emailInput, setEmailInput] = useState('');
   const [lookupResult, setLookupResult] = useState<ExactEmailLookupResult | null>(null);
   const [standardRoleChoice, setStandardRoleChoice] = useState<'worker' | 'foreman' | ''>('');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
-
-  if (!open) return null;
 
   const handleLookup = (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,54 +78,35 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
       return;
     }
 
-    setSubmitSuccess(
-      `Pending invitation created for ${res.invitation.recipientDisplayName} (${res.invitation.recipientEmail}) as ${
-        res.invitation.assignAsForeman
-          ? 'Foreman'
-          : formatAccountTypeLabel(res.invitation.registeredAccountType)
-      }. Membership activates only after recipient acceptance.`
-    );
+    const assignedRole = res.invitation.assignAsForeman
+      ? 'Foreman'
+      : formatAccountTypeLabel(res.invitation.registeredAccountType);
+    const confirmationText = `Pending invitation created for ${res.invitation.recipientDisplayName} (${res.invitation.recipientEmail}) as ${assignedRole}. Membership activates only after recipient acceptance.`;
+    setSubmitSuccess(confirmationText);
+    showToast({
+      title: 'Invitation sent',
+      description: `${res.invitation.recipientDisplayName} invited as ${assignedRole}.`,
+      tone: 'success',
+    });
     setLookupResult(null);
     setEmailInput('');
     setStandardRoleChoice('');
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="invite-member-modal-title"
-      data-testid="invite-member-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#111B2E]/60 p-4"
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
     >
-      <div className="w-full max-w-[540px] max-h-[90dvh] overflow-y-auto rounded-2xl border border-[#D9DEE2] bg-white shadow-2xl">
-        <div className="flex items-start justify-between gap-3 border-b border-[#D9DEE2] px-5 py-4">
-          <div className="flex items-center gap-2">
-            <UserPlus className="h-5 w-5 text-[#A64011]" aria-hidden="true" />
-            <div>
-              <h2
-                id="invite-member-modal-title"
-                className="text-[17px] font-semibold text-[#1B2A4A]"
-              >
-                Invite to {projectName}
-              </h2>
-              <p className="text-[12px] text-[#4F5C67]">
-                Exact email verification required. Dedicated account types retain their registered
-                role.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close invite modal"
-            className="rounded-lg p-1.5 text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="space-y-4 p-5">
+      <DialogContent
+        title={`Invite to ${projectName}`}
+        description="Exact email verification required. Dedicated account types retain their registered role."
+        size="lg"
+        testId="invite-member-modal"
+      >
+        <div className="space-y-4">
           {/* Step 1: Exact Email Lookup */}
           <form onSubmit={handleLookup} className="space-y-2">
             <label
@@ -135,7 +115,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
             >
               Registered account email
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <div className="relative flex-1">
                 <Mail
                   className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4F5C67]"
@@ -153,7 +133,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                     setSubmitError(null);
                   }}
                   placeholder="Enter exact email (e.g. arin.putri@studio.vonta.local)"
-                  className="w-full rounded-lg border border-[#D9DEE2] py-2 pl-9 pr-3 text-[13px] text-[#1B2A4A] focus:border-[#A64011] focus:outline-none"
+                  className="w-full rounded-xl border border-[#D9DEE2] py-2 pl-9 pr-3 text-[13px] text-[#1B2A4A] focus:border-[#A64011] focus:outline-none"
                 />
               </div>
               <Button
@@ -180,7 +160,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
             <div
               role="alert"
               data-testid="invite-lookup-error"
-              className="flex items-start gap-2 rounded-lg border border-red-200 bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] text-red-800"
+              className="flex items-start gap-2 rounded-2xl border border-red-200 bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] text-red-800"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{lookupResult.message}</span>
@@ -191,7 +171,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
             <div
               role="status"
               data-testid="invite-not-registered"
-              className="rounded-xl border border-[#D9DEE2] bg-[#FAF9F6] p-4 text-[13px] text-[#1B2A4A]"
+              className="rounded-2xl border border-[#D9DEE2] bg-[#FAF9F6] p-4 text-[13px] text-[#1B2A4A]"
             >
               <p className="font-semibold">Account not registered</p>
               <p className="mt-1 text-[#4F5C67]">
@@ -204,7 +184,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
           {lookupResult && lookupResult.ok && lookupResult.found && (
             <div
               data-testid="invite-lookup-confirmed"
-              className="space-y-3 rounded-xl border border-[#D9DEE2] bg-[#FAF9F6] p-4"
+              className="space-y-3 rounded-2xl border border-[#D9DEE2] bg-[#FAF9F6] p-4"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -213,26 +193,26 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                   </p>
                   <p className="text-[12px] text-[#4F5C67]">{lookupResult.normalizedEmail}</p>
                 </div>
-                <span className="rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1B2A4A] border border-[#D9DEE2]">
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#1B2A4A] border border-[#D9DEE2]">
                   {formatAccountTypeLabel(lookupResult.registeredAccountType)}
                 </span>
               </div>
 
-              <div className="rounded-lg border border-[#D9DEE2] bg-white px-3 py-2 text-[13px]">
+              <div className="rounded-xl border border-[#D9DEE2] bg-white px-3 py-2 text-[13px]">
                 <p className="font-medium text-[#1B2A4A]" data-testid="invite-registered-type-statement">
                   {lookupResult.registeredTypeStatement}
                 </p>
               </div>
 
               {lookupResult.existingMembership && lookupResult.existingMembership.status === 'active' ? (
-                <div className="rounded-lg border border-amber-300 bg-[#FFF8EB] px-3 py-2 text-[13px] text-amber-900">
+                <div className="rounded-xl border border-amber-300 bg-[#FFF8EB] px-3 py-2 text-[13px] text-amber-900">
                   Already an active project member ({lookupResult.existingMembership.role}).
                   Existing memberships cannot be duplicated or downgraded here.
                 </div>
               ) : lookupResult.lockedDedicatedRole ? (
                 <div
                   data-testid="invite-locked-dedicated-role"
-                  className="flex items-center justify-between gap-2 rounded-lg border border-[#1B2A4A]/20 bg-white px-3 py-2.5 text-[13px]"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#1B2A4A]/20 bg-white px-3 py-2.5 text-[13px]"
                 >
                   <div>
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-[#4F5C67]">
@@ -253,7 +233,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                     {(['worker', 'foreman'] as const).map((choice) => (
                       <label
                         key={choice}
-                        className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-[13px] font-medium transition-colors ${
+                        className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-[13px] font-medium transition-colors ${
                           standardRoleChoice === choice
                             ? 'border-[#A64011] bg-[#FFF3EB] text-[#1B2A4A]'
                             : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -292,7 +272,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
           {submitError && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-red-200 bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] text-red-800"
+              className="flex items-start gap-2 rounded-2xl border border-red-200 bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] text-red-800"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{submitError}</span>
@@ -303,7 +283,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
             <div
               role="status"
               data-testid="invite-sent-confirmation"
-              className="flex items-start gap-2 rounded-lg border border-emerald-300 bg-[#ECFDF3] px-3.5 py-2.5 text-[13px] text-emerald-900"
+              className="flex items-start gap-2 rounded-2xl border border-emerald-300 bg-[#ECFDF3] px-3.5 py-2.5 text-[13px] text-emerald-900"
             >
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{submitSuccess}</span>
@@ -320,7 +300,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                 {pendingInvitations.map((inv) => (
                   <li
                     key={inv.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D9DEE2] bg-[#FAF9F6] px-3 py-2 text-[12px]"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D9DEE2] bg-[#FAF9F6] px-3 py-2 text-[12px]"
                   >
                     <div className="min-w-0">
                       <div className="font-semibold text-[#1B2A4A]">
@@ -339,8 +319,16 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                           data-testid={`accept-demo-invite-${inv.id}`}
                           onClick={() => {
                             const r = onAcceptDemoInvitation(inv.id);
-                            if (r.ok) setSubmitSuccess(r.message);
-                            else setSubmitError(r.message);
+                            if (r.ok) {
+                              setSubmitSuccess(r.message);
+                              showToast({
+                                title: 'Invitation accepted',
+                                description: r.message,
+                                tone: 'success',
+                              });
+                            } else {
+                              setSubmitError(r.message);
+                            }
                           }}
                         >
                           Simulate accept
@@ -350,7 +338,14 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                         <Button
                           variant="danger"
                           size="sm"
-                          onClick={() => onRevokeInvitation(inv.id)}
+                          onClick={() => {
+                            onRevokeInvitation(inv.id);
+                            showToast({
+                              title: 'Invitation revoked',
+                              description: `Removed pending invitation for ${inv.recipientDisplayName}.`,
+                              tone: 'info',
+                            });
+                          }}
                         >
                           Revoke
                         </Button>
@@ -362,7 +357,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

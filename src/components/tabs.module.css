@@ -1,0 +1,188 @@
+.root {
+  --tabs-track-bg: #f4f3ef;
+  --tabs-track-border: #d9dee2;
+  --tabs-pill-bg: #ffffff;
+  --tabs-pill-border: #d9dee2;
+  --tabs-pill-shadow: 0 1px 3px rgba(27, 42, 74, 0.1), 0 1px 2px rgba(27, 42, 74, 0.06);
+  --tabs-ink: #1b2a4a;
+  --tabs-ink-muted: #52606b;
+  --tabs-panel-ink: #4f5c67;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  font-family: var(--font-sans);
+}
+
+:global(html[data-theme="dark"]) .root {
+  --tabs-track-bg: #121822;
+  --tabs-track-border: #2d3b4e;
+  --tabs-pill-bg: #202b3b;
+  --tabs-pill-border: #3a4d68;
+  --tabs-pill-shadow: 0 2px 6px rgba(4, 8, 15, 0.45);
+  --tabs-ink: #f8fafc;
+  --tabs-ink-muted: #94a3b8;
+  --tabs-panel-ink: #a9b7c6;
+}
+
+.listShell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  align-self: flex-start;
+}
+
+.listScroll {
+  display: inline-flex;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  border-radius: 9999px;
+}
+
+.listScroll::-webkit-scrollbar {
+  display: none;
+}
+
+.listScroll[data-fade-start="true"][data-fade-end="false"] {
+  mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 100%);
+}
+
+.listScroll[data-fade-start="false"][data-fade-end="true"] {
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
+}
+
+.listScroll[data-fade-start="true"][data-fade-end="true"] {
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 18px,
+    #000 calc(100% - 18px),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 18px,
+    #000 calc(100% - 18px),
+    transparent 100%
+  );
+}
+
+.list {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 40px;
+  padding: 3px;
+  border-radius: 9999px;
+  border: 1px solid var(--tabs-track-border);
+  background-color: var(--tabs-track-bg);
+}
+
+.trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--tabs-ink-muted);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition: color 150ms ease;
+}
+
+.trigger:hover:not([data-state="active"]) {
+  color: var(--tabs-ink);
+}
+
+.trigger[data-state="active"] {
+  color: var(--tabs-ink);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--vonta-focus, #0b63ce);
+  outline-offset: -2px;
+}
+
+.trigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.selection {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 9999px;
+  background-color: var(--tabs-pill-bg);
+  border: 1px solid var(--tabs-pill-border);
+  box-shadow: var(--tabs-pill-shadow);
+  pointer-events: none;
+}
+
+.triggerLabel {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.scrollBtn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  border: 1px solid var(--tabs-track-border);
+  background-color: var(--tabs-pill-bg);
+  color: var(--tabs-ink);
+  box-shadow: var(--tabs-pill-shadow);
+  cursor: pointer;
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.scrollBtnLeft {
+  left: -10px;
+}
+
+.scrollBtnRight {
+  right: -10px;
+}
+
+.panelFrame {
+  position: relative;
+  width: 100%;
+  outline: none;
+}
+
+.panelInner {
+  width: 100%;
+  color: var(--tabs-panel-ink);
+}

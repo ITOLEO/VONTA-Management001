@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, Search, X } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import type { ProjectDepartment } from '../domain/departmentCatalog';
 import {
   filterBlueprintSheets,
   type BlueprintSheetRecord,
 } from '../domain/blueprintRegister';
+import { SearchField } from './SearchField';
+import { DropdownMenu } from './DropdownMenu';
 
 interface OverviewBlueprintRailSlotProps {
   sheets: BlueprintSheetRecord[];
@@ -53,46 +55,43 @@ export function OverviewBlueprintRailSlot({
       className="flex min-h-0 flex-1 flex-col gap-2 border-t border-[#D9DEE2] pt-2.5"
     >
       <div className="flex shrink-0 items-center gap-1.5">
-        <div className="relative min-w-0 flex-1">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#4F5C67]"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            placeholder="Search sheets"
-            aria-label="Search blueprints"
-            data-testid="rail-blueprint-search"
-            className="w-full rounded-lg border border-[#D9DEE2] bg-white py-1.5 pl-8 pr-6 text-[12px] leading-[16px] text-[#1B2A4A] placeholder:text-[#4F5C67] focus:border-[#A64011] focus:outline-none"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => onQueryChange('')}
-              aria-label="Clear blueprint search"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#4F5C67] hover:text-[#1B2A4A]"
-            >
-              <X className="h-3 w-3" aria-hidden="true" />
-            </button>
-          )}
-        </div>
+        <SearchField
+          size="sm"
+          label="Search blueprints"
+          hideLabel
+          value={query}
+          onValueChange={onQueryChange}
+          placeholder="Search sheets"
+          aria-label="Search blueprints"
+          clearAriaLabel="Clear blueprint search"
+          data-testid="rail-blueprint-search"
+          containerClassName="min-w-0 flex-1"
+        />
 
-        <select
-          aria-label="Filter blueprints by discipline"
-          data-testid="rail-blueprint-dept-filter"
-          value={departmentFilter}
-          onChange={(e) => onDepartmentFilterChange(e.target.value)}
-          className="max-w-[82px] shrink-0 rounded-lg border border-[#D9DEE2] bg-white px-1.5 py-1.5 text-[12px] leading-[16px] font-medium text-[#1B2A4A] focus:border-[#A64011] focus:outline-none"
-        >
-          <option value="all">All</option>
-          {departments.map((dept) => (
-            <option key={dept.id} value={dept.id}>
-              {dept.name}
-            </option>
-          ))}
-        </select>
+        <DropdownMenu
+          size="sm"
+          align="end"
+          ariaLabel="Filter blueprints by discipline"
+          testId="rail-blueprint-dept-filter"
+          className="max-w-[104px] shrink-0"
+          label={
+            departmentFilter === 'all'
+              ? 'All'
+              : departments.find((d) => d.id === departmentFilter)?.name ?? 'All'
+          }
+          items={[
+            {
+              label: 'All',
+              active: departmentFilter === 'all',
+              onSelect: () => onDepartmentFilterChange('all'),
+            },
+            ...departments.map((dept) => ({
+              label: dept.name,
+              active: departmentFilter === dept.id,
+              onSelect: () => onDepartmentFilterChange(dept.id),
+            })),
+          ]}
+        />
       </div>
 
       <div
@@ -123,7 +122,7 @@ export function OverviewBlueprintRailSlot({
         className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-0.5 pb-1"
       >
         {filtered.length === 0 ? (
-          <li className="rounded-lg border border-dashed border-[#D9DEE2] px-2.5 py-3 text-center text-[12px] text-[#4F5C67]">
+          <li className="rounded-2xl border border-dashed border-[#D9DEE2] px-2.5 py-3 text-center text-[12px] text-[#4F5C67]">
             No drawings match this filter.
           </li>
         ) : (
@@ -135,7 +134,7 @@ export function OverviewBlueprintRailSlot({
                   to={getSheetDetailPath(sheet.id)}
                   data-testid={`rail-sheet-${sheet.sheetCode.toLowerCase()}`}
                   aria-current={isSelected ? 'page' : undefined}
-                  className={`block rounded-lg border px-2.5 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE] ${
+                  className={`block rounded-xl border px-2.5 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE] ${
                     isSelected
                       ? 'border-[#D4652F] bg-[#FFF3EB]/70 text-[#1B2A4A]'
                       : 'border-transparent bg-transparent text-[#1B2A4A] hover:border-[#D9DEE2] hover:bg-[#F4F3EF]'

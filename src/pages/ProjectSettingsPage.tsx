@@ -13,11 +13,19 @@ import {
   Settings2,
 } from 'lucide-react';
 import { useDemo } from '../context/DemoContext';
+import { useToast } from '../context/ToastContext';
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { ContextualRail } from '../components/ContextualRail';
 import { BlueprintPreview, type BlueprintSourceItem } from '../components/BlueprintPreview';
 import { ColorPickerControl } from '../components/ColorPickerControl';
 import { Button } from '../components/Button';
+import { Breadcrumb } from '../components/Breadcrumb';
+import { DropdownMenu } from '../components/DropdownMenu';
+import {
+  SettingsSubNavbar,
+  type SettingsSubNavTabId,
+} from '../components/SettingsSubNavbar';
+import { ControlsSettingsPanel } from '../components/ControlsSettingsPanel';
 import { getProjectRoutes } from '../utils/projectRoutes';
 import { buildOverviewRailGroups } from '../utils/moduleNavConfig';
 import { useSectionScrollSpy } from '../utils/scrollSpy';
@@ -41,6 +49,7 @@ export function ProjectSettingsPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { state, model, departments, updateDepartmentColor, clearCustomBlueprint } = useDemo();
+  const { showToast } = useToast();
   const [editingDeptId, setEditingDeptId] = useState<string | null>(null);
   const [deptColorNotice, setDeptColorNotice] = useState<string | null>(null);
   const routes = getProjectRoutes(location.pathname, state.project.slug);
@@ -93,10 +102,25 @@ export function ProjectSettingsPage() {
   ]);
 
   const legacyHistoryRequested = searchParams.get('section') === 'history';
+  const rawTab = searchParams.get('tab');
+  const activeSettingsTab: SettingsSubNavTabId =
+    rawTab === 'controls-workspace' || rawTab === 'controls-general' ? rawTab : 'main';
+
+  const handleSelectSettingsTab = (nextTab: SettingsSubNavTabId) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextTab === 'main') {
+      next.delete('tab');
+    } else {
+      next.set('tab', nextTab);
+    }
+    setSearchParams(next, { replace: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const { activeSection, jumpToSection } = useSectionScrollSpy<SettingsSectionId>(
     SETTINGS_SECTIONS,
     'general',
-    { readingLineOffsetPx: 118 }
+    { readingLineOffsetPx: 148 }
   );
 
   if (projectParam && projectParam !== state.project.slug) {
@@ -107,7 +131,7 @@ export function ProjectSettingsPage() {
           <h1 className="text-[26px] leading-[32px] font-bold">Project not found</h1>
           <Link
             to={routes.directoryPath}
-            className="mt-5 inline-flex min-h-[44px] items-center rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+            className="vonta-btn vonta-btn-primary vonta-btn-md mt-5"
           >
             All projects
           </Link>
@@ -121,6 +145,12 @@ export function ProjectSettingsPage() {
   return (
     <div className="min-h-dvh flex flex-col bg-[#F4F3EF] text-[#1B2A4A]">
       <ProjectNavbar />
+      <SettingsSubNavbar
+        activeTab={activeSettingsTab}
+        onSelectTab={handleSelectSettingsTab}
+        mainTabLabel="Project settings"
+        scopeBadge={state.project.name}
+      />
 
       <div className="flex min-h-0 flex-1">
         <ContextualRail
@@ -131,16 +161,21 @@ export function ProjectSettingsPage() {
         />
 
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {activeSettingsTab === 'controls-workspace' ? (
+            <ControlsSettingsPanel scope="workspace" />
+          ) : activeSettingsTab === 'controls-general' ? (
+            <ControlsSettingsPanel scope="general" />
+          ) : (
           <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
             {/* Local settings section navigation */}
             <aside
               aria-label="Project settings sections"
-              className="w-full shrink-0 lg:sticky lg:top-[84px] lg:w-[208px]"
+              className="w-full shrink-0 lg:sticky lg:top-[116px] lg:w-[208px]"
             >
               <Link
                 to={routes.overviewPath}
                 data-testid="settings-back-to-overview"
-                className="mb-3 inline-flex min-h-[40px] w-full items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-3 py-2 text-[13px] leading-[18px] font-semibold text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF]"
+                className="vonta-btn vonta-btn-secondary vonta-btn-sm mb-3 w-full justify-start gap-1.5"
               >
                 <ArrowLeft className="h-4 w-4 text-[#A64011]" aria-hidden="true" />
                 <span>Back to Project Overview</span>
@@ -156,24 +191,22 @@ export function ProjectSettingsPage() {
               </div>
 
               <div className="lg:hidden">
-                <label
-                  htmlFor="demo-settings-section-select"
-                  className="block text-[12px] font-semibold tracking-wide text-[#4F5C67] uppercase"
-                >
+                <span className="mb-1.5 block text-[12px] font-semibold tracking-wide text-[#4F5C67] uppercase">
                   Settings section
-                </label>
-                <select
-                  id="demo-settings-section-select"
-                  value={activeSection}
-                  onChange={(e) => jumpToSection(e.target.value as SettingsSectionId)}
-                  className="mt-1.5 h-11 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[14px] font-medium text-[#1B2A4A]"
-                >
-                  {SETTINGS_SECTIONS.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
+                </span>
+                <DropdownMenu
+                  ariaLabel="Settings section"
+                  className="w-full justify-between"
+                  label={
+                    SETTINGS_SECTIONS.find((s) => s.id === activeSection)?.label ??
+                    SETTINGS_SECTIONS[0].label
+                  }
+                  items={SETTINGS_SECTIONS.map((s) => ({
+                    label: s.label,
+                    active: activeSection === s.id,
+                    onSelect: () => jumpToSection(s.id),
+                  }))}
+                />
               </div>
 
               <nav className="hidden space-y-1 lg:block" aria-label="Settings sections">
@@ -203,6 +236,13 @@ export function ProjectSettingsPage() {
             <div className="min-w-0 flex-1 max-w-[780px]">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
+                  <Breadcrumb
+                    items={[
+                      { label: 'Overview', href: routes.overviewPath },
+                      { label: 'Project settings' },
+                    ]}
+                    className="mb-2"
+                  />
                   <h1 className="vonta-page-title text-[#1B2A4A]">
                     Project settings
                   </h1>
@@ -216,7 +256,7 @@ export function ProjectSettingsPage() {
                 <div
                   role="status"
                   data-testid="legacy-project-history-notice"
-                  className="mt-4 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#D4652F]/35 bg-[#FFF3EB] p-4 text-[13px] leading-[19px] text-[#1B2A4A]"
+                  className="mt-4 flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[#D4652F]/35 bg-[#FFF3EB] p-4 text-[13px] leading-[19px] text-[#1B2A4A]"
                 >
                   <div className="flex items-start gap-2.5">
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#A64011]" aria-hidden="true" />
@@ -255,7 +295,7 @@ export function ProjectSettingsPage() {
                 {/* 1. General */}
                 <section
                   id="demo-settings-general"
-                  className="scroll-mt-[84px] rounded-xl border border-[#D9DEE2] bg-white"
+                  className="scroll-mt-[84px] rounded-3xl border border-[#D9DEE2] bg-white"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#D9DEE2] px-6 py-4">
                     <div>
@@ -288,10 +328,10 @@ export function ProjectSettingsPage() {
                     </div>
                   </dl>
 
-                  <div className="flex justify-end border-t border-[#D9DEE2] bg-[#F4F3EF]/35 px-6 py-3.5">
+                  <div className="flex justify-end border-t border-[#D9DEE2] px-6 py-3.5">
                     <Link
                       to="/auth/sign-in"
-                      className="inline-flex min-h-[40px] items-center rounded-lg border border-[#D9DEE2] bg-white px-4 py-2 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
+                      className="vonta-btn vonta-btn-secondary vonta-btn-sm"
                     >
                       Sign in to manage live projects
                     </Link>
@@ -302,7 +342,7 @@ export function ProjectSettingsPage() {
                 <section
                   id="demo-settings-departments"
                   data-testid="settings-department-colors-section"
-                  className="scroll-mt-[84px] rounded-xl border border-[#D9DEE2] bg-white p-6"
+                  className="scroll-mt-[84px] rounded-3xl border border-[#D9DEE2] bg-white p-6"
                 >
                   <div className="border-b border-[#D9DEE2] pb-4">
                     <div className="flex items-center gap-2">
@@ -320,21 +360,21 @@ export function ProjectSettingsPage() {
                   {deptColorNotice && (
                     <div
                       role="status"
-                      className="mt-4 flex items-center gap-2 rounded-lg border border-[#166534]/30 bg-[#DCFCE7]/60 px-3 py-2 text-[13px] text-[#166534]"
+                      className="mt-4 flex items-center gap-2 rounded-2xl border border-[#166534]/30 bg-[#DCFCE7]/60 px-3 py-2 text-[13px] text-[#166534]"
                     >
                       <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>{deptColorNotice}</span>
                     </div>
                   )}
 
-                  <div className="mt-4 space-y-3">
+                  <div className="mt-2 divide-y divide-[#E6E8EB]">
                     {departments.map((dept) => {
                         const isOpen = editingDeptId === dept.id;
                         return (
                           <div
                             key={dept.id}
                             data-testid={`dept-color-row-${dept.slug}`}
-                            className="rounded-xl border border-[#D9DEE2] bg-[#F4F3EF]/35 p-3.5"
+                            className="py-3.5 first:pt-2 last:pb-0"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-3">
                               <div className="flex items-center gap-2.5">
@@ -371,6 +411,12 @@ export function ProjectSettingsPage() {
                                       setDeptColorNotice(
                                         `Updated ${dept.name} default Pin color to ${res.updated.defaultPinColor}. Inheriting Pins refreshed.`
                                       );
+                                      showToast({
+                                        id: 'demo-dept-color',
+                                        title: 'Pin color updated',
+                                        description: `${dept.name} default color set to ${res.updated.defaultPinColor}.`,
+                                        tone: 'success',
+                                      });
                                     }
                                   }}
                                   label={`${dept.name} Pin color`}
@@ -388,7 +434,7 @@ export function ProjectSettingsPage() {
                 {/* 2. Project access */}
                 <section
                   id="demo-settings-access"
-                  className="scroll-mt-[84px] rounded-xl border border-[#D9DEE2] bg-white p-6"
+                  className="scroll-mt-[84px] rounded-3xl border border-[#D9DEE2] bg-white p-6"
                 >
                   <div className="flex items-start gap-3">
                     <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-[#4F5C67]" aria-hidden="true" />
@@ -409,7 +455,7 @@ export function ProjectSettingsPage() {
                 <section
                   id="demo-settings-blueprints"
                   data-testid="settings-blueprints-section"
-                  className="scroll-mt-[84px] rounded-xl border border-[#D9DEE2] bg-white"
+                  className="scroll-mt-[84px] rounded-3xl border border-[#D9DEE2] bg-white"
                 >
                   <div className="border-b border-[#D9DEE2] px-6 py-4">
                     <div className="flex items-center gap-2">
@@ -424,54 +470,60 @@ export function ProjectSettingsPage() {
                     </p>
                   </div>
 
-                  <div className="p-4 sm:p-5">
-                    <BlueprintPreview
-                      sources={blueprintSources}
-                      settingsPath={routes.settingsPath}
-                      hideManageLink
-                      settingsFooterSlot={(activeSource) => (
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-                          <span className="text-[#4F5C67]">
-                            Original source:{' '}
-                            <strong className="text-[#1B2A4A]">
-                              {activeSource
-                                ? `${activeSource.areaName} · ${activeSource.sheetCode} ${activeSource.revision}`
-                                : 'None'}
-                            </strong>
-                          </span>
-                          <div className="flex flex-wrap items-center gap-2">
-                            {activeSource?.src && (
-                              <a
-                                href={activeSource.src}
-                                download={`${activeSource.sheetCode}-${activeSource.revision}.png`}
-                                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-3 text-[12px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
-                              >
-                                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                                Download source
-                              </a>
-                            )}
-                            {activeSource?.id === 'uploaded-local-source' && (
-                              <Button
-                                type="button"
-                                variant="danger"
-                                size="sm"
-                                onClick={clearCustomBlueprint}
-                              >
-                                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                                Remove copy
-                              </Button>
-                            )}
-                          </div>
+                  <BlueprintPreview
+                    sources={blueprintSources}
+                    settingsPath={routes.settingsPath}
+                    hideManageLink
+                    settingsFooterSlot={(activeSource) => (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                        <span className="text-[#4F5C67]">
+                          Original source:{' '}
+                          <strong className="text-[#1B2A4A]">
+                            {activeSource
+                              ? `${activeSource.areaName} · ${activeSource.sheetCode} ${activeSource.revision}`
+                              : 'None'}
+                          </strong>
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {activeSource?.src && (
+                            <a
+                              href={activeSource.src}
+                              download={`${activeSource.sheetCode}-${activeSource.revision}.png`}
+                              className="vonta-btn vonta-btn-secondary vonta-btn-sm gap-1.5"
+                            >
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                              Download source
+                            </a>
+                          )}
+                          {activeSource?.id === 'uploaded-local-source' && (
+                            <Button
+                              type="button"
+                              variant="danger"
+                              size="sm"
+                              onClick={() => {
+                                clearCustomBlueprint();
+                                showToast({
+                                  id: 'custom-blueprint-removed',
+                                  title: 'Custom blueprint removed',
+                                  description: 'Cleared local uploaded drawing reference.',
+                                  tone: 'info',
+                                });
+                              }}
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                              Remove copy
+                            </Button>
+                          )}
                         </div>
-                      )}
-                    />
-                  </div>
+                      </div>
+                    )}
+                  />
                 </section>
 
                 {/* 4. Danger zone */}
                 <section
                   id="demo-settings-danger"
-                  className="scroll-mt-[84px] rounded-xl border border-[#B42318]/35 bg-white p-6"
+                  className="scroll-mt-[84px] rounded-3xl border border-[#B42318]/35 bg-white p-6"
                 >
                   <div className="flex items-center gap-2 border-b border-[#B42318]/20 pb-3.5">
                     <AlertTriangle className="h-4 w-4 text-[#B42318]" aria-hidden="true" />
@@ -485,7 +537,7 @@ export function ProjectSettingsPage() {
                   </p>
 
                   {state.customBlueprintFileName ? (
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/50 px-4 py-3 text-[14px]">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#E6E8EB] pt-4 text-[14px]">
                       <span className="font-medium text-[#1B2A4A]">
                         Local custom drawing: {state.customBlueprintFileName}
                       </span>
@@ -493,7 +545,15 @@ export function ProjectSettingsPage() {
                         type="button"
                         variant="danger"
                         size="sm"
-                        onClick={clearCustomBlueprint}
+                        onClick={() => {
+                          clearCustomBlueprint();
+                          showToast({
+                            id: 'custom-blueprint-removed',
+                            title: 'Custom blueprint removed',
+                            description: 'Cleared local uploaded drawing reference.',
+                            tone: 'info',
+                          });
+                        }}
                       >
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                         Remove blueprint
@@ -508,6 +568,7 @@ export function ProjectSettingsPage() {
               </div>
             </div>
           </div>
+          )}
         </main>
       </div>
     </div>

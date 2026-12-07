@@ -279,7 +279,7 @@ export function MyProjectsPage() {
                 role="region"
                 aria-label="Select a project for User Management"
                 data-testid="directory-user-mgmt-chooser"
-                className="mt-5 rounded-xl border border-[#D4652F]/45 bg-white p-5"
+                className="mt-5 rounded-3xl border border-[#D4652F]/45 bg-white p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-2.5">
@@ -314,7 +314,7 @@ export function MyProjectsPage() {
                           setUserMgmtChooserOpen(false);
                           navigate(cardRoutes.modulePath('users'));
                         }}
-                        className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/70 px-3.5 py-2 text-[14px] font-medium text-[#1B2A4A] transition-colors hover:border-[#D4652F] hover:bg-[#FFF3EB]"
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/70 px-3.5 py-2 text-[14px] font-medium text-[#1B2A4A] transition-colors hover:border-[#D4652F] hover:bg-[#FFF3EB]"
                       >
                         <span>{proj.name}</span>
                         <span className="text-[13px] text-[#4F5C67]">({proj.roleLabel})</span>
@@ -330,7 +330,7 @@ export function MyProjectsPage() {
             {filtered.length === 0 ? (
               <section
                 aria-live="polite"
-                className="mt-6 rounded-xl border border-[#D9DEE2] bg-white px-6 py-12 text-center"
+                className="mt-6 rounded-3xl border border-[#D9DEE2] bg-white px-6 py-12 text-center"
               >
                 <h2 className="text-[18px] leading-[24px] font-semibold text-[#1B2A4A]">
                   No matching projects
@@ -358,7 +358,7 @@ export function MyProjectsPage() {
                     <article
                       key={proj.id}
                       data-testid={`project-card-${proj.slug}`}
-                      className="flex flex-col justify-between rounded-xl border border-[#D9DEE2] bg-white p-5 transition-colors hover:border-[#1B2A4A]/45"
+                      className="flex flex-col justify-between rounded-3xl border border-[#D9DEE2] bg-white p-5 transition-colors hover:border-[#1B2A4A]/45"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 text-[13px] leading-[18px] text-[#4F5C67]">
@@ -425,7 +425,7 @@ export function MyProjectsPage() {
                 })}
               </div>
             ) : (
-              <div className="mt-6 overflow-hidden rounded-xl border border-[#D9DEE2] bg-white">
+              <div className="mt-6 overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white">
                 <ul className="divide-y divide-[#D9DEE2]">
                   {filtered.map((proj) => {
                     const cardRoutes = getProjectRoutes(location.pathname, proj.slug);

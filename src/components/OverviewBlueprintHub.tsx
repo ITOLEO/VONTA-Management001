@@ -16,6 +16,8 @@ import {
   resolveSlideVerificationBadge,
   type OverviewHubViewMode,
 } from '../utils/overviewKpis';
+import { Button } from './Button';
+import SegmentedControl from './SegmentedControl';
 
 interface OverviewBlueprintHubProps {
   wholeBuilding: BuildingSummarySlide;
@@ -74,7 +76,7 @@ export function OverviewBlueprintHub({
     <section
       aria-label="Blueprint summary and discipline views"
       data-testid="overview-blueprint-hub"
-      className="flex h-full flex-col overflow-hidden rounded-xl border border-[#D9DEE2] bg-white"
+      className="flex h-full flex-col overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white"
     >
       {/* Fixed-height Header per breakpoint so switching slides never causes vertical shift */}
       <div className="flex h-[106px] shrink-0 flex-col justify-center gap-2 border-b border-[#D9DEE2] px-4 sm:h-[70px] sm:flex-row sm:items-center sm:justify-between sm:gap-3">
@@ -100,35 +102,30 @@ export function OverviewBlueprintHub({
 
         <div className="flex h-[34px] shrink-0 items-center gap-2">
           {showElevationSplit ? (
-            <div
-              role="group"
-              aria-label="Whole-building drawing view"
-              data-testid="overview-view-mode-group"
-              className="inline-flex h-[34px] items-center rounded-lg border border-[#D9DEE2] bg-[#F4F3EF] p-0.5 text-[12px]"
-            >
-              {(
-                [
-                  { mode: 'both', label: 'Plan + Elev' },
-                  { mode: 'plan', label: 'Plan' },
-                  { mode: 'elevation', label: 'Elevation' },
-                ] as const
-              ).map(({ mode, label }) => (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={viewMode === mode}
-                  data-testid={`overview-view-mode-${mode}`}
-                  onClick={() => setViewMode(mode)}
-                  className={`h-[28px] rounded-md px-2.5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE] ${
-                    viewMode === mode
-                      ? 'bg-white text-[#1B2A4A] shadow-xs'
-                      : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              size="sm"
+              label="Whole-building drawing view"
+              testId="overview-view-mode-group"
+              value={viewMode}
+              onValueChange={(next) => setViewMode(next as OverviewHubViewMode)}
+              options={[
+                {
+                  value: 'both',
+                  label: 'Plan + Elev',
+                  testId: 'overview-view-mode-both',
+                },
+                {
+                  value: 'plan',
+                  label: 'Plan',
+                  testId: 'overview-view-mode-plan',
+                },
+                {
+                  value: 'elevation',
+                  label: 'Elevation',
+                  testId: 'overview-view-mode-elevation',
+                },
+              ]}
+            />
           ) : (
             <span
               data-testid="overview-slide-verification"
@@ -148,12 +145,12 @@ export function OverviewBlueprintHub({
       {/* Common Reserved Preview Frame (fixed height per breakpoint; <= 1 px shift across all slides) */}
       <div
         data-testid="overview-preview-frame"
-        className="relative flex h-[540px] shrink-0 flex-col bg-[#F8F9FA] p-3 md:h-[348px] xl:h-[368px]"
+        className="relative flex h-[540px] shrink-0 flex-col bg-white px-4 py-3 md:h-[348px] xl:h-[368px]"
       >
         {activeSlide.conflictWarning && (
           <div
             role="alert"
-            className="mb-2 flex shrink-0 items-center gap-2 rounded-lg border border-[#D4652F]/40 bg-[#FFF3EB] px-3 py-1.5 text-[12px] leading-[16px] text-[#A64011]"
+            className="mb-2 flex shrink-0 items-center gap-2 border-b border-[#D4652F]/30 pb-2 text-[12px] leading-[16px] font-medium text-[#A64011]"
           >
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{activeSlide.conflictWarning}</span>
@@ -162,7 +159,7 @@ export function OverviewBlueprintHub({
 
         <div className="min-h-0 flex-1">
           {activeSlide.generationStatus === 'empty' ? (
-            <div className="flex h-full flex-col items-center justify-center rounded-lg border border-dashed border-[#D9DEE2] bg-white p-6 text-center">
+            <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#D9DEE2] p-6 text-center">
               <Building2 className="h-8 w-8 text-[#4F5C67]" aria-hidden="true" />
               <p className="mt-2 text-[14px] font-semibold text-[#1B2A4A]">
                 No issued blueprints registered yet
@@ -174,26 +171,32 @@ export function OverviewBlueprintHub({
             </div>
           ) : showElevationSplit ? (
             <div
-              className={`grid h-full gap-3 ${
-                viewMode === 'both' ? 'grid-cols-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1' : 'grid-cols-1 grid-rows-1'
+              className={`grid h-full ${
+                viewMode === 'both'
+                  ? 'grid-cols-1 grid-rows-2 divide-y divide-[#E6E8EB] md:grid-cols-2 md:grid-rows-1 md:divide-x md:divide-y-0'
+                  : 'grid-cols-1 grid-rows-1'
               }`}
             >
               {(viewMode === 'both' || viewMode === 'plan') && (
-                <figure className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-[#D9DEE2] bg-white">
-                  <div className="flex h-[32px] shrink-0 items-center justify-between gap-2 border-b border-[#D9DEE2] bg-[#F4F3EF]/60 px-2.5 text-[12px] font-semibold text-[#1B2A4A]">
+                <figure
+                  className={`flex h-full min-h-0 flex-col overflow-hidden ${
+                    viewMode === 'both' ? 'pb-2 md:pb-0 md:pr-3' : ''
+                  }`}
+                >
+                  <div className="flex h-[24px] shrink-0 items-center justify-between gap-2 text-[12px] font-semibold text-[#1B2A4A]">
                     <span className="truncate">Building Footprint Plan</span>
                     <span className="shrink-0 font-normal text-[#4F5C67]">
                       {activeSlide.scaleLabel}
                     </span>
                   </div>
-                  <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2">
+                  <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden py-1.5">
                     {activeSlide.planSrc ? (
                       <button
                         type="button"
                         data-testid="overview-preview-plan-trigger"
                         aria-label={`Inspect ${activeSlide.title} footprint plan in lightbox`}
                         onClick={(e) => onOpenLightbox(planSheetId, e.currentTarget)}
-                        className="flex h-full w-full items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
+                        className="flex h-full w-full items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
                       >
                         <img
                           src={activeSlide.planSrc}
@@ -205,7 +208,7 @@ export function OverviewBlueprintHub({
                       <span className="text-[12px] text-[#4F5C67]">Plan preview unavailable</span>
                     )}
                   </div>
-                  <figcaption className="flex h-[30px] shrink-0 items-center justify-between gap-2 border-t border-[#D9DEE2] bg-[#F4F3EF]/40 px-2.5 text-[11px] text-[#4F5C67]">
+                  <figcaption className="flex h-[22px] shrink-0 items-center justify-between gap-2 text-[11px] text-[#4F5C67]">
                     <span className="truncate font-medium text-[#1B2A4A]">
                       {activeSlide.provenanceRefs[0]
                         ? `${activeSlide.provenanceRefs[0].sheetCode} ${activeSlide.provenanceRefs[0].revision}`
@@ -219,9 +222,11 @@ export function OverviewBlueprintHub({
               {(viewMode === 'both' || viewMode === 'elevation') && (
                 <figure
                   data-testid="overview-side-elevation-panel"
-                  className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-[#D9DEE2] bg-white"
+                  className={`flex h-full min-h-0 flex-col overflow-hidden ${
+                    viewMode === 'both' ? 'pt-2 md:pt-0 md:pl-3' : ''
+                  }`}
                 >
-                  <div className="flex h-[32px] shrink-0 items-center justify-between gap-2 border-b border-[#D9DEE2] bg-[#F4F3EF]/60 px-2.5 text-[12px] font-semibold text-[#1B2A4A]">
+                  <div className="flex h-[24px] shrink-0 items-center justify-between gap-2 text-[12px] font-semibold text-[#1B2A4A]">
                     <span className="truncate">
                       Side Elevation{' '}
                       {activeSlide.sideElevationStatus === 'derived'
@@ -234,14 +239,14 @@ export function OverviewBlueprintHub({
                       {activeSlide.elevationScaleLabel ?? 'Multi-storey'}
                     </span>
                   </div>
-                  <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden p-2">
+                  <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden py-1.5">
                     {activeSlide.hasSideElevation && activeSlide.sideElevationSrc ? (
                       <button
                         type="button"
                         data-testid="overview-preview-elevation-trigger"
                         aria-label={`Inspect ${activeSlide.title} side elevation in lightbox`}
                         onClick={(e) => onOpenLightbox(elevationSheetId, e.currentTarget)}
-                        className="flex h-full w-full items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
+                        className="flex h-full w-full items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
                       >
                         <img
                           src={activeSlide.sideElevationSrc}
@@ -262,12 +267,12 @@ export function OverviewBlueprintHub({
                       </div>
                     )}
                   </div>
-                  <figcaption className="flex h-[30px] shrink-0 items-center justify-between gap-1 overflow-x-auto border-t border-[#D9DEE2] bg-[#F4F3EF]/40 px-2 text-[11px] whitespace-nowrap text-[#4F5C67]">
+                  <figcaption className="flex h-[22px] shrink-0 items-center justify-between gap-2 overflow-x-auto text-[11px] whitespace-nowrap text-[#4F5C67]">
                     {activeSlide.floorLabels.length > 0 ? (
                       activeSlide.floorLabels.slice(0, 4).map((lvl) => (
                         <span
                           key={lvl}
-                          className="min-w-0 truncate rounded bg-white px-1.5 py-0.5 font-medium text-[#1B2A4A]"
+                          className="min-w-0 truncate font-medium text-[#4F5C67]"
                         >
                           {lvl}
                         </span>
@@ -280,8 +285,8 @@ export function OverviewBlueprintHub({
               )}
             </div>
           ) : (
-            <figure className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-[#D9DEE2] bg-white">
-              <div className="flex h-[32px] shrink-0 items-center justify-between gap-2 border-b border-[#D9DEE2] bg-[#F4F3EF]/60 px-2.5 text-[12px] font-semibold text-[#1B2A4A]">
+            <figure className="flex h-full min-h-0 flex-col overflow-hidden">
+              <div className="flex h-[24px] shrink-0 items-center justify-between gap-2 text-[12px] font-semibold text-[#1B2A4A]">
                 <span className="truncate">
                   {activeSlide.kind === 'combined_mep'
                     ? 'Coordinated Electrical + Plumbing Plan'
@@ -289,14 +294,14 @@ export function OverviewBlueprintHub({
                 </span>
                 <span className="shrink-0 font-normal text-[#4F5C67]">{activeSlide.scaleLabel}</span>
               </div>
-              <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2.5">
+              <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden py-1.5">
                 {activeSlide.planSrc ? (
                   <button
                     type="button"
                     data-testid="overview-preview-discipline-trigger"
                     aria-label={`Inspect ${activeSlide.title} drawing in lightbox`}
                     onClick={(e) => onOpenLightbox(leadSheetId, e.currentTarget)}
-                    className="flex h-full w-full items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
+                    className="flex h-full w-full items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
                   >
                     <img
                       src={activeSlide.planSrc}
@@ -308,7 +313,7 @@ export function OverviewBlueprintHub({
                   <span className="text-[12px] text-[#4F5C67]">Preview unavailable</span>
                 )}
               </div>
-              <figcaption className="flex h-[30px] shrink-0 items-center justify-between gap-2 border-t border-[#D9DEE2] bg-[#F4F3EF]/40 px-2.5 text-[11px] text-[#4F5C67]">
+              <figcaption className="flex h-[22px] shrink-0 items-center justify-between gap-2 text-[11px] text-[#4F5C67]">
                 <span className="truncate font-medium text-[#1B2A4A]">
                   {activeSlide.provenanceRefs[0]
                     ? `${activeSlide.provenanceRefs[0].sheetCode} ${activeSlide.provenanceRefs[0].revision}`
@@ -325,7 +330,7 @@ export function OverviewBlueprintHub({
         {/* Fixed-height single-row Provenance Traceability Bar */}
         <div
           data-testid="overview-preview-sources"
-          className="mt-2.5 flex h-[32px] shrink-0 items-center gap-1.5 overflow-x-auto text-[12px] whitespace-nowrap text-[#4F5C67]"
+          className="mt-2.5 flex h-[30px] shrink-0 items-center gap-3 overflow-x-auto border-t border-[#E6E8EB] pt-2 text-[12px] whitespace-nowrap text-[#4F5C67]"
         >
           <span className="shrink-0 font-semibold text-[#1B2A4A]">Sources:</span>
           {activeSlide.provenanceRefs.length > 0 ? (
@@ -333,12 +338,12 @@ export function OverviewBlueprintHub({
               <Link
                 key={`${ref.sheetId}-${ref.pageNumber}`}
                 to={getSheetDetailPath(ref.sheetId)}
-                className="inline-flex h-[26px] shrink-0 items-center gap-1 rounded border border-[#D9DEE2] bg-white px-2 font-medium text-[#1B2A4A] transition-colors hover:border-[#A64011] hover:text-[#A64011] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE]"
+                className="inline-flex shrink-0 items-center gap-1 font-medium text-[#1B2A4A] underline-offset-4 hover:text-[#A64011] hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE]"
               >
                 <span>
                   {ref.sheetCode} {ref.revision} (p.{ref.pageNumber})
                 </span>
-                <ExternalLink className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                <ExternalLink className="h-3 w-3 shrink-0 text-[#4F5C67]" aria-hidden="true" />
               </Link>
             ))
           ) : (
@@ -350,7 +355,7 @@ export function OverviewBlueprintHub({
       {/* Horizontal Department Summary Strip */}
       <div
         data-testid="overview-discipline-strip-section"
-        className="shrink-0 border-t border-[#D9DEE2] px-4 py-3"
+        className="shrink-0 border-t border-[#E6E8EB] px-4 py-3"
       >
         <div className="flex items-center justify-between gap-2 text-[12px] font-semibold tracking-wider text-[#4F5C67] uppercase">
           <span>Building &amp; discipline summaries</span>
@@ -363,7 +368,7 @@ export function OverviewBlueprintHub({
           role="tablist"
           aria-label="Blueprint summary strip"
           data-testid="department-summary-strip"
-          className={`mt-2 gap-2 ${
+          className={`mt-2 gap-1.5 ${
             1 + departmentStrip.length <= 4
               ? 'grid grid-cols-2 sm:grid-cols-4'
               : 'flex overflow-x-auto pb-1'
@@ -376,12 +381,12 @@ export function OverviewBlueprintHub({
             aria-selected={selectedSlideId === wholeBuilding.id}
             data-testid="summary-slide-whole-building"
             onClick={() => setSelectedSlideId(wholeBuilding.id)}
-            className={`flex min-w-0 flex-col rounded-lg border p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE] ${
+            className={`flex min-w-0 flex-col rounded-xl px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE] ${
               1 + departmentStrip.length > 4 ? 'w-[168px] shrink-0' : ''
             } ${
               selectedSlideId === wholeBuilding.id
-                ? 'border-[#A64011] bg-[#FFF3EB]/60'
-                : 'border-[#D9DEE2] bg-white hover:bg-[#F4F3EF]'
+                ? 'bg-[#FFF3EB] text-[#1B2A4A]'
+                : 'bg-transparent hover:bg-[#F4F3EF]/70'
             }`}
           >
             <div className="flex items-center gap-1.5 text-[12px] leading-[16px] font-semibold text-[#1B2A4A]">
@@ -404,16 +409,19 @@ export function OverviewBlueprintHub({
                 aria-selected={active}
                 data-testid={`summary-slide-${slide.id}`}
                 onClick={() => setSelectedSlideId(slide.id)}
-                className={`flex min-w-0 flex-col rounded-lg border p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE] ${
+                className={`flex min-w-0 flex-col rounded-xl px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0B63CE] ${
                   1 + departmentStrip.length > 4 ? 'w-[184px] shrink-0' : ''
                 } ${
                   active
-                    ? 'border-[#A64011] bg-[#FFF3EB]/60'
-                    : 'border-[#D9DEE2] bg-white hover:bg-[#F4F3EF]'
+                    ? 'bg-[#FFF3EB] text-[#1B2A4A]'
+                    : 'bg-transparent hover:bg-[#F4F3EF]/70'
                 }`}
               >
                 <div className="flex items-center gap-1.5 text-[12px] leading-[16px] font-semibold text-[#1B2A4A]">
-                  <Layers className="h-3.5 w-3.5 shrink-0 text-[#4F5C67]" aria-hidden="true" />
+                  <Layers
+                    className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[#A64011]' : 'text-[#4F5C67]'}`}
+                    aria-hidden="true"
+                  />
                   <span className="truncate">{slide.title}</span>
                 </div>
                 <span className="mt-0.5 truncate text-[12px] leading-[16px] text-[#4F5C67]">
@@ -429,24 +437,24 @@ export function OverviewBlueprintHub({
       {/* Footer Actions */}
       <div
         data-testid="overview-blueprint-footer"
-        className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#D9DEE2] bg-[#F4F3EF]/40 px-4 py-2.5"
+        className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#E6E8EB] px-4 py-3"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="navy"
+            size="sm"
             data-testid="view-all-blueprints-btn"
             onClick={(e) => onOpenLightbox(leadSheetId, e.currentTarget)}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1B2A4A] px-3 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#1B2A4A]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
           >
             <Images className="h-3.5 w-3.5" aria-hidden="true" />
             View all blueprints ({totalSheetCount})
-          </button>
+          </Button>
 
           {leadSheetId && (
             <Link
               to={getSheetDetailPath(leadSheetId)}
               data-testid="overview-open-drawing-link"
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D9DEE2] bg-white px-3 py-1.5 text-[13px] font-medium text-[#1B2A4A] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
+              className="vonta-btn vonta-btn-secondary vonta-btn-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
             >
               <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
               Open drawing

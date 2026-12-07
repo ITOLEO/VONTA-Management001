@@ -22,6 +22,10 @@ import {
   type ProjectBudgetLedger,
 } from '../domain/budgetLedger';
 import { Button } from './Button';
+import SegmentedControl from './SegmentedControl';
+import { DropdownMenu } from './DropdownMenu';
+import { DatePicker } from './DatePicker';
+import { formatIsoDateLocal, parseIsoDateLocal } from '../utils/datePickerHelpers';
 
 export interface BudgetDashboardSectionProps {
   departments: ProjectDepartment[];
@@ -343,9 +347,9 @@ export const BudgetDashboardSection: React.FC<BudgetDashboardSectionProps> = ({
       <section
         aria-labelledby="budget-allocation-heading"
         data-testid="budget-allocation-carousel-section"
-        className="rounded-xl border border-[#D9DEE2] bg-white p-5 lg:p-6 space-y-4"
+        className="space-y-4"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E6E8EB] pb-4 xl:flex-nowrap xl:items-center">
+        <div className="flex flex-wrap items-start justify-between gap-3 pb-1 xl:flex-nowrap xl:items-center">
           <div className="min-w-0 flex-1">
             <h2
               id="budget-allocation-heading"
@@ -359,74 +363,49 @@ export const BudgetDashboardSection: React.FC<BudgetDashboardSectionProps> = ({
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-2 xl:shrink-0 xl:justify-end">
             {/* Period Granularity (applies to all departments) */}
-            <div
-              role="group"
-              aria-label="Budget allocation period"
-              className="inline-flex rounded-lg border border-[#D9DEE2] bg-[#FAF9F6] p-0.5"
-            >
-              {(['day', 'month', 'year'] as const).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  data-testid={`budget-alloc-period-${p}`}
-                  aria-pressed={allocPeriod === p}
-                  onClick={() => setAllocPeriod(p)}
-                  className={`rounded-md px-2.5 py-1 text-[12px] font-semibold capitalize transition-colors ${
-                    allocPeriod === p
-                      ? 'bg-[#1B2A4A] text-white'
-                      : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                  }`}
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              size="sm"
+              label="Budget allocation period"
+              value={allocPeriod}
+              onValueChange={(next) => setAllocPeriod(next as BudgetPeriodMode)}
+              options={[
+                { value: 'day', label: 'Day', testId: 'budget-alloc-period-day' },
+                { value: 'month', label: 'Month', testId: 'budget-alloc-period-month' },
+                { value: 'year', label: 'Year', testId: 'budget-alloc-period-year' },
+              ]}
+            />
 
-            <label className="inline-flex items-center">
-              <span className="sr-only">Budget reference date</span>
-              <input
-                type="date"
-                value={allocDate}
-                onChange={(e) => setAllocDate(e.target.value || defaultSelectedDate)}
-                data-testid="budget-alloc-date"
-                className="h-8 rounded-lg border border-[#D9DEE2] bg-white px-2.5 text-[12px] font-medium text-[#1B2A4A] tabular-nums"
-              />
-            </label>
+            <DatePicker
+              label="Budget reference date"
+              hideLabel
+              size="sm"
+              align="end"
+              allowClear={false}
+              showToday
+              value={parseIsoDateLocal(allocDate)}
+              onChange={(d) => {
+                if (d) setAllocDate(formatIsoDateLocal(d));
+              }}
+              testId="budget-alloc-date"
+            />
 
-            <div
-              role="group"
-              aria-label="Allocation ring display mode"
-              className="inline-flex rounded-lg border border-[#D9DEE2] bg-[#FAF9F6] p-0.5"
-            >
-              <button
-                type="button"
-                aria-pressed={allocMode === 'amount'}
-                onClick={() => setAllocMode('amount')}
-                className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                  allocMode === 'amount'
-                    ? 'bg-[#1B2A4A] text-white'
-                    : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                }`}
-              >
-                Amount
-              </button>
-              <button
-                type="button"
-                aria-label="Show percentages"
-                title="Show percentages"
-                aria-pressed={allocMode === 'percent'}
-                onClick={() => setAllocMode('percent')}
-                className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                  allocMode === 'percent'
-                    ? 'bg-[#1B2A4A] text-white'
-                    : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                }`}
-              >
-                <span aria-hidden="true">%</span>
-              </button>
-            </div>
+            <SegmentedControl
+              size="sm"
+              label="Allocation ring display mode"
+              value={allocMode}
+              onValueChange={(next) => setAllocMode(next as 'amount' | 'percent')}
+              options={[
+                { value: 'amount', label: 'Amount' },
+                {
+                  value: 'percent',
+                  label: '%',
+                  ariaLabel: 'Show percentages',
+                  title: 'Show percentages',
+                },
+              ]}
+            />
 
             {canAddDepartment && onAddDepartment && (
               <Button
@@ -451,7 +430,7 @@ export const BudgetDashboardSection: React.FC<BudgetDashboardSectionProps> = ({
           <div
             role="status"
             data-testid="budget-live-source-notice"
-            className="flex items-start gap-2 rounded-lg border border-[#D9DEE2] bg-[#FAF9F6] px-3.5 py-2.5 text-[12px] leading-[17px] text-[#4F5C67]"
+            className="flex items-start gap-2 rounded-2xl border border-[#D9DEE2] bg-white px-4 py-2.5 text-[12px] leading-[17px] text-[#4F5C67]"
           >
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4F5C67]" aria-hidden="true" />
             <span>{liveSourceNotice}</span>
@@ -463,7 +442,7 @@ export const BudgetDashboardSection: React.FC<BudgetDashboardSectionProps> = ({
           <form
             onSubmit={handleAddDepartmentSubmit}
             data-testid="add-department-form"
-            className="rounded-xl border border-[#1B2A4A]/20 bg-[#FAF9F6] p-4 flex flex-wrap items-end gap-3"
+            className="rounded-3xl border border-[#D9DEE2] bg-white p-5 flex flex-wrap items-end gap-3"
           >
             <div className="min-w-[200px] flex-1">
               <label
@@ -581,7 +560,7 @@ export const BudgetDashboardSection: React.FC<BudgetDashboardSectionProps> = ({
                   type="button"
                   data-testid={`budget-card-${deptMeta?.slug ?? item.departmentId}`}
                   onClick={() => setDrawerDeptId(item.departmentId)}
-                  className="snap-start flex flex-col justify-between rounded-xl border border-[#D9DEE2] bg-[#FAF9F6] p-5 text-left transition-colors hover:border-[#A64011] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
+                  className="snap-start flex flex-col justify-between rounded-3xl border border-[#D9DEE2] bg-white p-5 text-left transition-colors hover:border-[#A64011] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
                 >
                   <div className="flex w-full items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -771,7 +750,7 @@ export const BudgetDashboardSection: React.FC<BudgetDashboardSectionProps> = ({
       <section
         aria-labelledby="budget-usage-chart-heading"
         data-testid="budget-usage-chart-section"
-        className="rounded-xl border border-[#D9DEE2] bg-white p-5 lg:p-6 space-y-4"
+        className="rounded-3xl border border-[#D9DEE2] bg-white p-5 lg:p-6 space-y-4"
       >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E6E8EB] pb-4">
           <div>
@@ -788,130 +767,101 @@ export const BudgetDashboardSection: React.FC<BudgetDashboardSectionProps> = ({
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Independent Department Filter (does NOT hide carousel cards above) */}
-            <label className="inline-flex items-center">
-              <span className="sr-only">Filter usage chart department</span>
-              <select
-                value={chartDeptFilter}
-                onChange={(e) => setChartDeptFilter(e.target.value)}
-                data-testid="usage-chart-dept-filter"
-                className="h-8 rounded-lg border border-[#D9DEE2] bg-white px-2.5 text-[12px] font-medium text-[#1B2A4A]"
-              >
-                <option value="all">All departments</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <DropdownMenu
+              size="sm"
+              ariaLabel="Filter usage chart department"
+              testId="usage-chart-dept-filter"
+              label={
+                chartDeptFilter === 'all'
+                  ? 'All departments'
+                  : departments.find((d) => d.id === chartDeptFilter)?.name ?? 'All departments'
+              }
+              items={[
+                {
+                  label: 'All departments',
+                  active: chartDeptFilter === 'all',
+                  onSelect: () => setChartDeptFilter('all'),
+                },
+                ...departments.map((d) => ({
+                  label: d.name,
+                  active: chartDeptFilter === d.id,
+                  onSelect: () => setChartDeptFilter(d.id),
+                })),
+              ]}
+            />
 
             {/* Independent Period */}
-            <div
-              role="group"
-              aria-label="Usage chart period"
-              className="inline-flex rounded-lg border border-[#D9DEE2] bg-[#FAF9F6] p-0.5"
-            >
-              {(['day', 'month', 'year'] as const).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  aria-pressed={chartPeriod === p}
-                  onClick={() => setChartPeriod(p)}
-                  className={`rounded-md px-2 py-1 text-[12px] font-semibold capitalize ${
-                    chartPeriod === p
-                      ? 'bg-[#1B2A4A] text-white'
-                      : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                  }`}
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              size="sm"
+              label="Usage chart period"
+              value={chartPeriod}
+              onValueChange={(next) => setChartPeriod(next as BudgetPeriodMode)}
+              options={[
+                { value: 'day', label: 'Day' },
+                { value: 'month', label: 'Month' },
+                { value: 'year', label: 'Year' },
+              ]}
+            />
 
-            <input
-              type="date"
-              aria-label="Usage chart date"
-              value={chartDate}
-              onChange={(e) => setChartDate(e.target.value || defaultSelectedDate)}
-              className="h-8 rounded-lg border border-[#D9DEE2] bg-white px-2 text-[12px] text-[#1B2A4A] tabular-nums"
+            <DatePicker
+              label="Usage chart date"
+              hideLabel
+              size="sm"
+              align="end"
+              allowClear={false}
+              showToday
+              value={parseIsoDateLocal(chartDate)}
+              onChange={(d) => {
+                if (d) setChartDate(formatIsoDateLocal(d));
+              }}
+              testId="budget-usage-chart-date"
             />
 
             {/* Amount / Percent */}
-            <div
-              role="group"
-              aria-label="Usage chart value mode"
-              className="inline-flex rounded-lg border border-[#D9DEE2] bg-[#FAF9F6] p-0.5"
-            >
-              <button
-                type="button"
-                aria-pressed={chartMode === 'amount'}
-                onClick={() => setChartMode('amount')}
-                className={`rounded-md px-2 py-1 text-[12px] font-semibold ${
-                  chartMode === 'amount'
-                    ? 'bg-[#1B2A4A] text-white'
-                    : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                }`}
-              >
-                Amount
-              </button>
-              <button
-                type="button"
-                aria-label="Show percentages"
-                title="Show percentages"
-                aria-pressed={chartMode === 'percent'}
-                onClick={() => setChartMode('percent')}
-                className={`rounded-md px-2.5 py-1 text-[12px] font-semibold ${
-                  chartMode === 'percent'
-                    ? 'bg-[#1B2A4A] text-white'
-                    : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                }`}
-              >
-                <span aria-hidden="true">%</span>
-              </button>
-            </div>
+            <SegmentedControl
+              size="sm"
+              label="Usage chart value mode"
+              value={chartMode}
+              onValueChange={(next) => setChartMode(next as 'amount' | 'percent')}
+              options={[
+                { value: 'amount', label: 'Amount' },
+                {
+                  value: 'percent',
+                  label: '%',
+                  ariaLabel: 'Show percentages',
+                  title: 'Show percentages',
+                },
+              ]}
+            />
 
             {/* Line (default) / Bar toggle */}
-            <div
-              role="group"
-              aria-label="Usage chart type"
-              className="inline-flex rounded-lg border border-[#D9DEE2] bg-[#FAF9F6] p-0.5"
-            >
-              <button
-                type="button"
-                data-testid="usage-chart-type-line"
-                aria-pressed={chartType === 'line'}
-                onClick={() => setChartType('line')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[12px] font-semibold ${
-                  chartType === 'line'
-                    ? 'bg-[#1B2A4A] text-white'
-                    : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                }`}
-              >
-                <LineChart className="h-3.5 w-3.5" aria-hidden="true" />
-                Line
-              </button>
-              <button
-                type="button"
-                data-testid="usage-chart-type-bar"
-                aria-pressed={chartType === 'bar'}
-                onClick={() => setChartType('bar')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[12px] font-semibold ${
-                  chartType === 'bar'
-                    ? 'bg-[#1B2A4A] text-white'
-                    : 'text-[#4F5C67] hover:text-[#1B2A4A]'
-                }`}
-              >
-                <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
-                Bar
-              </button>
-            </div>
+            <SegmentedControl
+              size="sm"
+              label="Usage chart type"
+              value={chartType}
+              onValueChange={(next) => setChartType(next as 'line' | 'bar')}
+              options={[
+                {
+                  value: 'line',
+                  label: 'Line',
+                  icon: <LineChart className="h-3.5 w-3.5" />,
+                  testId: 'usage-chart-type-line',
+                },
+                {
+                  value: 'bar',
+                  label: 'Bar',
+                  icon: <BarChart3 className="h-3.5 w-3.5" />,
+                  testId: 'usage-chart-type-bar',
+                },
+              ]}
+            />
           </div>
         </div>
 
         {/* Fixed-height container preserving exact 340px height across Line & Bar */}
         <div
           data-testid="budget-usage-chart-plot"
-          className="flex h-[340px] flex-col justify-between rounded-xl border border-[#E6E8EB] bg-[#FAF9F6] p-4"
+          className="flex h-[340px] flex-col justify-between pt-1"
         >
           {/* Legend + Hover Readout */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
@@ -1144,7 +1094,7 @@ export const BudgetDashboardSection: React.FC<BudgetDashboardSectionProps> = ({
         >
           <div
             ref={drawerPanelRef}
-            className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl border-l border-[#D9DEE2]"
+            className="flex h-full w-full max-w-lg flex-col overflow-hidden rounded-l-3xl border-l border-[#D9DEE2] bg-white shadow-2xl"
           >
             <div className="flex items-start justify-between gap-3 border-b border-[#D9DEE2] px-6 py-4">
               <div>
@@ -1203,7 +1153,7 @@ export const BudgetDashboardSection: React.FC<BudgetDashboardSectionProps> = ({
             <div className="flex-1 overflow-y-auto px-6 py-4">
               {drawerSummary.openCommitmentsAmount > 0 &&
                 drawerSummary.availableToApproveAmount !== null && (
-                  <div className="mb-4 rounded-lg border border-[#D9DEE2] bg-[#FFF8EB] px-3.5 py-2.5 text-[12px] text-[#1B2A4A] tabular-nums">
+                  <div className="mb-4 rounded-2xl border border-[#D9DEE2] bg-[#FFF8EB] px-3.5 py-2.5 text-[12px] text-[#1B2A4A] tabular-nums">
                     Open commitments:{' '}
                     <strong>
                       {formatCurrencyAmount(drawerSummary.openCommitmentsAmount, drawerSummary.currency)}
@@ -1223,12 +1173,12 @@ export const BudgetDashboardSection: React.FC<BudgetDashboardSectionProps> = ({
               </h4>
 
               {drawerSummary.transactions.length === 0 ? (
-                <p className="mt-3 rounded-lg border border-[#E6E8EB] bg-[#FAF9F6] p-4 text-[13px] text-[#4F5C67]">
+                <p className="mt-3 rounded-2xl border border-[#E6E8EB] bg-[#FAF9F6] p-4 text-[13px] text-[#4F5C67]">
                   No posted charges recorded for {drawerSummary.departmentName} in{' '}
                   {drawerSummary.periodLabel}.
                 </p>
               ) : (
-                <ul className="mt-3 divide-y divide-[#E6E8EB] rounded-lg border border-[#E6E8EB]">
+                <ul className="mt-3 divide-y divide-[#E6E8EB] overflow-hidden rounded-2xl border border-[#E6E8EB]">
                   {drawerSummary.transactions.map((tx) => (
                     <li key={tx.id} className="px-4 py-3 text-[13px]">
                       <div className="flex items-start justify-between gap-3">

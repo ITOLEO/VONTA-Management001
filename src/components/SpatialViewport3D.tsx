@@ -47,6 +47,14 @@ import {
   SHOWCASE_GRID_CONFIG,
   type ShowcaseScreenRect,
 } from '../utils/experience3dShowcase';
+import type { WorkspaceViewportAdjustments } from './WorkspaceTransformInspector';
+import {
+  applyCameraAxisFromInspector,
+  applyCameraYawFromInspector,
+  computeCameraPoseTelemetry,
+  hasCameraPoseChanged,
+  type CameraPoseTelemetry,
+} from '../utils/cameraInspectorSync';
 
 export type ViewportModelSpec = A03ModelBuild | BuiltAreaModelSpec;
 
@@ -63,6 +71,8 @@ export interface SpatialViewportHandle {
   }) => Promise<{ blob: Blob; width: number; height: number }>;
   getCameraSnapshot: () => { position: Vec3; target: Vec3 } | null;
   applyCameraSnapshot: (cam: { position: Vec3; target: Vec3 }) => void;
+  setInspectorCameraAxis: (axis: 'x' | 'y' | 'z', value: number) => void;
+  setInspectorCameraYaw: (yawDeg: number) => void;
 }
 
 export type PrivateAnnotationDraft = Omit<
@@ -106,9 +116,13 @@ interface SpatialViewport3DProps {
   northAngleDeg?: number | null;
   showGroundCompass?: boolean;
   onCameraAzimuthChange?: (azimuthDeg: number) => void;
+  /** Emitted whenever live 3D camera position, orbit yaw, or FOV changes (orbit, zoom, pan, focus presets). */
+  onCameraPoseChange?: (pose: CameraPoseTelemetry, defaults: CameraPoseTelemetry) => void;
   readOnlyViewer?: boolean;
   /** Pure interactive showcase mode: enables orbit & zoom only, disables pan and click selection. */
   showcaseMode?: boolean;
+  /** Optional live 3D workspace inspector controls (FOV, lighting, wall opacity). */
+  viewportAdjustments?: WorkspaceViewportAdjustments;
 }
 
 const OVERALL_CAM_POS = new THREE.Vector3(6.8, 9.2, -10.4);
@@ -1182,8 +1196,10 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
       northAngleDeg = null,
       showGroundCompass = false,
       onCameraAzimuthChange,
+      onCameraPoseChange,
       readOnlyViewer = false,
       showcaseMode = false,
+      viewportAdjustments,
     },
     ref
   ) {
@@ -1206,6 +1222,7 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
     onDeleteAnnotation,
     onDrawingRejected,
     onCameraAzimuthChange,
+    onCameraPoseChange,
   });
   callbacksRef.current = {
     onSelectPin,
@@ -1219,6 +1236,7 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
     onDeleteAnnotation,
     onDrawingRejected,
     onCameraAzimuthChange,
+    onCameraPoseChange,
   };
 
   const effectiveReadOnly = readOnlyViewer || showcaseMode;
@@ -1293,12 +1311,17 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
     annotationHitTargets: THREE.Object3D[];
     annotationPickMetas: AnnotationPickMeta[];
     elementMaterials: Map<string, THREE.MeshStandardMaterial>;
+    wallElementIds: Set<string>;
+    hemiLight: THREE.HemisphereLight;
+    keyLight: THREE.DirectionalLight;
+    rimLight: THREE.DirectionalLight;
     overallPos: THREE.Vector3;
     overallTarget: THREE.Vector3;
     fitPos: THREE.Vector3;
     fitTarget: THREE.Vector3;
     requestRender: () => void;
     startCameraTransition: (pos: THREE.Vector3, target: THREE.Vector3) => void;
+    cancelCameraTransition: () => void;
     syncCameraDataset: () => void;
     clearDrawingPreview: () => void;
   } | null>(null);
@@ -1470,6 +1493,37 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
           new THREE.Vector3(cam.position.x, cam.position.y, cam.position.z),
           new THREE.Vector3(cam.target.x, cam.target.y, cam.target.z)
         );
+      },
+
+      setInspectorCameraAxis(axis, nextValue) {
+        const ctx = threeRef.current;
+        if (!ctx) return;
+        ctx.cancelCameraTransition();
+        const nextPos = applyCameraAxisFromInspector(
+          ctx.camera.position,
+          ctx.controls.target,
+          axis,
+          nextValue
+        );
+        ctx.camera.position.set(nextPos.x, nextPos.y, nextPos.z);
+        ctx.controls.update();
+        ctx.syncCameraDataset();
+        ctx.requestRender();
+      },
+
+      setInspectorCameraYaw(nextYawDeg) {
+        const ctx = threeRef.current;
+        if (!ctx) return;
+        ctx.cancelCameraTransition();
+        const nextPos = applyCameraYawFromInspector(
+          ctx.camera.position,
+          ctx.controls.target,
+          nextYawDeg
+        );
+        ctx.camera.position.set(nextPos.x, nextPos.y, nextPos.z);
+        ctx.controls.update();
+        ctx.syncCameraDataset();
+        ctx.requestRender();
       },
     }),
     []
@@ -2016,6 +2070,7 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
     };
 
     let lastReportedAzimuthDeg = Number.NaN;
+    let lastReportedPose: CameraPoseTelemetry | null = null;
     const syncCameraDataset = (posVec = camera.position, targetVec = controls.target) => {
       const el = containerRef.current;
       if (!el) return;
@@ -2030,6 +2085,13 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
       if (azDeg !== lastReportedAzimuthDeg) {
         lastReportedAzimuthDeg = azDeg;
         callbacksRef.current.onCameraAzimuthChange?.(azDeg);
+      }
+
+      const pose = computeCameraPoseTelemetry(posVec, targetVec, camera.fov);
+      if (hasCameraPoseChanged(lastReportedPose, pose)) {
+        lastReportedPose = pose;
+        const defaults = computeCameraPoseTelemetry(overallPos, overallTarget, 42);
+        callbacksRef.current.onCameraPoseChange?.(pose, defaults);
       }
 
       const rect = renderer.domElement.getBoundingClientRect();
@@ -2190,6 +2252,10 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
       };
       syncCameraDataset(pos, target);
       requestRender();
+    };
+
+    const cancelCameraTransition = () => {
+      transition = null;
     };
 
     controls.addEventListener('start', () => {
@@ -2891,12 +2957,21 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
       annotationHitTargets: [],
       annotationPickMetas: [],
       elementMaterials,
+      wallElementIds: new Set(
+        model.elements
+          .filter((el) => el.category !== 'floor_slab')
+          .map((el) => el.id)
+      ),
+      hemiLight,
+      keyLight,
+      rimLight,
       overallPos,
       overallTarget,
       fitPos,
       fitTarget,
       requestRender,
       startCameraTransition,
+      cancelCameraTransition,
       syncCameraDataset,
       clearDrawingPreview,
     };
@@ -3038,13 +3113,52 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
     }
   }, [cameraCommand, model.rooms]);
 
+  // Apply live 3D workspace declarative adjustments (FOV, lighting, wall opacity) without tearing down WebGL
+  useEffect(() => {
+    const ctx = threeRef.current;
+    if (!ctx || !viewportAdjustments) return;
+
+    // Lens FOV
+    if (Math.abs(ctx.camera.fov - viewportAdjustments.fovDeg) > 0.01) {
+      ctx.camera.fov = viewportAdjustments.fovDeg;
+      ctx.camera.updateProjectionMatrix();
+    }
+
+    // Scene lighting scale
+    const lightScale = viewportAdjustments.lightPct / 100;
+    ctx.hemiLight.intensity = 0.95 * lightScale;
+    ctx.keyLight.intensity = 1.35 * lightScale;
+    ctx.rimLight.intensity = 0.45 * lightScale;
+
+    // Wall opacity (X-ray mode for MEP & interior Pin inspection)
+    const wallAlpha = Math.max(0.25, Math.min(1, viewportAdjustments.wallOpacityPct / 100));
+    ctx.wallElementIds.forEach((elId) => {
+      const mat = ctx.elementMaterials.get(elId);
+      if (!mat) return;
+      const shouldBeTransparent = wallAlpha < 0.995;
+      if (mat.transparent !== shouldBeTransparent || Math.abs(mat.opacity - wallAlpha) > 0.005) {
+        mat.transparent = shouldBeTransparent;
+        mat.opacity = wallAlpha;
+        mat.depthWrite = !shouldBeTransparent;
+        mat.needsUpdate = true;
+      }
+    });
+
+    ctx.syncCameraDataset();
+    ctx.requestRender();
+  }, [
+    viewportAdjustments?.fovDeg,
+    viewportAdjustments?.lightPct,
+    viewportAdjustments?.wallOpacityPct,
+  ]);
+
   if (webglError) {
     return (
       <div
         data-testid="webgl-fallback"
         className="flex h-full w-full flex-col items-center justify-center bg-[#F4F3EF] p-6"
       >
-        <div className="w-full max-w-lg rounded-xl border border-[#D9DEE2] bg-white p-6">
+        <div className="w-full max-w-lg rounded-3xl border border-[#D9DEE2] bg-white p-6">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#A64011]" aria-hidden="true" />
             <div>
@@ -3070,7 +3184,7 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
             <h3 className="text-[14px] font-semibold text-[#1B2A4A]">
               Available Spatial Pins ({pins.length})
             </h3>
-            <ul className="mt-2 divide-y divide-[#D9DEE2] rounded-lg border border-[#D9DEE2]">
+            <ul className="mt-2 divide-y divide-[#D9DEE2] overflow-hidden rounded-2xl border border-[#D9DEE2]">
               {pins.map((pin) => (
                 <li key={pin.id}>
                   <button

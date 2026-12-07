@@ -8,7 +8,6 @@ import {
   Crosshair,
   Eye,
   Focus,
-  Info,
   MapPin,
   Plus,
   X,
@@ -28,7 +27,6 @@ import {
   resolvePinColorHex,
 } from '../domain/attendanceEngine';
 import type {
-  CrossCheckMeasurement,
   Department,
   LayerKey,
   RoomId,
@@ -41,21 +39,30 @@ import {
   type SpatialViewportHandle,
 } from '../components/SpatialViewport3D';
 import { ProjectNavbar } from '../components/ProjectNavbar';
-import { ContextualRail, type RailNavItem } from '../components/ContextualRail';
+import { ContextualRail } from '../components/ContextualRail';
 import { WorkspaceBuildingAreasSlot } from '../components/WorkspaceBuildingAreasSlot';
 import { WorkspaceDrawingToolbar } from '../components/WorkspaceDrawingToolbar';
 import { WorkspaceOutputActions } from '../components/WorkspaceOutputActions';
+import { DropdownMenu } from '../components/DropdownMenu';
 import { WorkspaceCompassWidget } from '../components/WorkspaceCompassWidget';
+import {
+  DEFAULT_WORKSPACE_ADJUSTMENTS,
+  WorkspaceTransformInspector,
+  type WorkspaceViewportAdjustments,
+} from '../components/WorkspaceTransformInspector';
+import type { CameraPoseTelemetry } from '../utils/cameraInspectorSync';
 import { RoomsPicker } from '../components/RoomsPicker';
 import { DepartmentPicker } from '../components/DepartmentPicker';
 import { Button } from '../components/Button';
+import { ChipGroup } from '../components/ChipGroup';
 import { WorkspaceLayersPicker } from '../components/WorkspaceLayersPicker';
 import { ColorPickerControl } from '../components/ColorPickerControl';
 import { InviteMemberModal } from '../components/InviteMemberModal';
 import { MaterialsSection } from '../components/MaterialsSection';
 import { EvidenceSection } from '../components/EvidenceSection';
 import { getProjectRoutes } from '../utils/projectRoutes';
-import type { DrawingLineStyle } from '../domain/workspaceMath';
+import { isTextEntryTarget, type DrawingLineStyle } from '../domain/workspaceMath';
+import { isRecordingShortcutActive, useShortcuts } from '../context/ShortcutsContext';
 import {
   buildWorkspaceGeometryLayerCatalog,
   filterWorkspacePins,
@@ -88,6 +95,7 @@ export function SpatialWorkspacePage() {
   } = useDemo();
   const addendum = useDemoAddendum();
   const { setMobileRailOpen } = useLayoutShell();
+  const { matchesAction } = useShortcuts();
 
   const routes = getProjectRoutes(location.pathname, state.project.slug);
   const viewportRef = useRef<SpatialViewportHandle | null>(null);
@@ -117,14 +125,50 @@ export function SpatialWorkspacePage() {
   const [departmentPickerOpen, setDepartmentPickerOpen] = useState(false);
   const [layersPickerOpen, setLayersPickerOpen] = useState(false);
   const [pinDrawerOpen, setPinDrawerOpen] = useState(false);
-  const [modelInfoOpen, setModelInfoOpen] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(true);
-  const [liveCrossCheck, setLiveCrossCheck] = useState<CrossCheckMeasurement>(model.crossCheck);
 
   // Dual compass state (syncs corner needle & ground rose with camera azimuth and verified north)
   const [cameraAzimuthDeg, setCameraAzimuthDeg] = useState(0);
   const [showGroundCompass, setShowGroundCompass] = useState(false);
+  const [viewportAdjustments, setViewportAdjustments] =
+    useState<WorkspaceViewportAdjustments>(DEFAULT_WORKSPACE_ADJUSTMENTS);
+  const [cameraDefaults, setCameraDefaults] = useState<CameraPoseTelemetry | null>(null);
+
+  const handleCameraPoseChange = useCallback(
+    (pose: CameraPoseTelemetry, defaults: CameraPoseTelemetry) => {
+      setCameraDefaults((prev) =>
+        prev &&
+        prev.x === defaults.x &&
+        prev.y === defaults.y &&
+        prev.z === defaults.z &&
+        prev.yawDeg === defaults.yawDeg &&
+        prev.fovDeg === defaults.fovDeg
+          ? prev
+          : defaults
+      );
+      setViewportAdjustments((prev) => {
+        if (
+          prev.offsetX === pose.x &&
+          prev.offsetY === pose.y &&
+          prev.offsetZ === pose.z &&
+          prev.yawDeg === pose.yawDeg &&
+          prev.fovDeg === pose.fovDeg
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          offsetX: pose.x,
+          offsetY: pose.y,
+          offsetZ: pose.z,
+          yawDeg: pose.yawDeg,
+          fovDeg: pose.fovDeg,
+        };
+      });
+    },
+    []
+  );
 
   // Private device-local 3D drawing tool preferences (separate from server-saved Pin color)
   const [activeDrawingTool, setActiveDrawingTool] = useState<DrawingToolType>('cursor');
@@ -211,6 +255,70 @@ export function SpatialWorkspacePage() {
     setDeleteMode: setDrawingDeleteMode,
     onToolActivated: handleToolActivatedFromShortcut,
   });
+
+  // Live 3D Workspace viewport shortcuts configured in Settings > Controls
+  useEffect(() => {
+    const onWorkspaceKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (isRecordingShortcutActive()) return;
+      if (isTextEntryTarget(event.target)) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+
+      if (matchesAction(event, 'wsAddPin')) {
+        event.preventDefault();
+        setCreateMode((prev) => {
+          const next = !prev;
+          if (next) {
+            setActiveDrawingTool('cursor');
+            setDrawingDeleteMode(false);
+            setPendingHit(null);
+            setVoidClickError(null);
+            setSelectedPinId(null);
+            setSelectedElementId(null);
+            setRoomsOpen(false);
+            setDepartmentPickerOpen(false);
+            setLayersPickerOpen(false);
+          } else {
+            setPendingHit(null);
+            setVoidClickError(null);
+          }
+          return next;
+        });
+        return;
+      }
+
+      if (matchesAction(event, 'wsResetView')) {
+        event.preventDefault();
+        setViewportAdjustments(DEFAULT_WORKSPACE_ADJUSTMENTS);
+        issueCameraCommand({ kind: 'overall' });
+        return;
+      }
+
+      if (matchesAction(event, 'wsToggleRooms')) {
+        event.preventDefault();
+        setRoomsOpen((prev) => !prev);
+        setDepartmentPickerOpen(false);
+        setLayersPickerOpen(false);
+        return;
+      }
+
+      if (matchesAction(event, 'wsToggleLayers')) {
+        event.preventDefault();
+        setLayersPickerOpen((prev) => !prev);
+        setRoomsOpen(false);
+        setDepartmentPickerOpen(false);
+        return;
+      }
+
+      if (matchesAction(event, 'wsToggleCompass')) {
+        event.preventDefault();
+        setShowGroundCompass((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', onWorkspaceKeyDown);
+    return () => window.removeEventListener('keydown', onWorkspaceKeyDown);
+  }, [matchesAction, issueCameraCommand]);
 
   // Apply shared view hydration (E04–E06): restores camera & layers and keeps local drawings hidden on open
   const sharedStateAppliedRef = useRef<string | null>(null);
@@ -402,36 +510,6 @@ export function SpatialWorkspacePage() {
     issueCameraCommand({ kind: 'overall' });
   }, [activeRoomId, activeDepartmentFilter, selectedPinId, layers, setSearchParams, issueCameraCommand]);
 
-  // L02: Workspace sidebar footer order: Pin list | divider | Model info | divider | Project settings
-  const workspaceFooterItems = useMemo<RailNavItem[]>(
-    () => [
-      {
-        id: 'pin-list',
-        label: 'Pin list',
-        icon: MapPin,
-        active: pinDrawerOpen,
-        badge: activeRoomId ? pinsForDrawer.length : visiblePins.length,
-        testId: 'rail-item-pin-list',
-        onClick: () => {
-          setPinDrawerOpen((v) => !v);
-          setModelInfoOpen(false);
-        },
-      },
-      {
-        id: 'model-info',
-        label: 'Model info',
-        icon: Info,
-        active: modelInfoOpen,
-        testId: 'rail-item-model-info',
-        onClick: () => {
-          setModelInfoOpen((v) => !v);
-          setPinDrawerOpen(false);
-        },
-      },
-    ],
-    [activeRoomId, pinsForDrawer.length, visiblePins.length, pinDrawerOpen, modelInfoOpen]
-  );
-
   const handleSelectPin = useCallback(
     (pinId: string, options?: { focusCamera?: boolean }) => {
       const target = state.pins.find((p) => p.id === pinId);
@@ -536,7 +614,6 @@ export function SpatialWorkspacePage() {
     setNewTitle('');
     setNewDescription('');
     setPinDrawerOpen(false);
-    setModelInfoOpen(false);
     setRoomsOpen(false);
     setDepartmentPickerOpen(false);
     setLayersPickerOpen(false);
@@ -637,9 +714,7 @@ export function SpatialWorkspacePage() {
     if (!inspectorOpen && wasOpen) {
       const opener = inspectorOpenerRef.current;
       inspectorOpenerRef.current = null;
-      const fallback =
-        document.querySelector<HTMLElement>('[data-testid="rail-item-pin-list"]') ??
-        document.querySelector<HTMLElement>('[data-testid="dock-add-pin-button"]');
+      const fallback = document.querySelector<HTMLElement>('[data-testid="dock-add-pin-button"]');
       const target = opener && opener.isConnected ? opener : fallback;
       if (target) {
         window.requestAnimationFrame(() => target.focus({ preventScroll: true }));
@@ -675,7 +750,7 @@ export function SpatialWorkspacePage() {
           </p>
           <Link
             to={routes.directoryPath}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#A64011] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#8C350E]"
+            className="vonta-btn vonta-btn-primary vonta-btn-md mt-5 gap-2"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             All projects
@@ -696,7 +771,7 @@ export function SpatialWorkspacePage() {
 
       {/* Full-Height Body Below Top Header: Shared Contextual Left Rail + Dominant 3D Workspace */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        {/* L02: Building areas at top of Workspace sidebar; footer order Pin list | Model info | Project settings */}
+        {/* Building areas at top of Workspace sidebar; footer matches Overview (Project settings + Sidebar control) */}
         <ContextualRail
           moduleLabel="Workspace"
           groups={[]}
@@ -712,7 +787,6 @@ export function SpatialWorkspacePage() {
               onSelectArea={handleSelectArea}
             />
           )}
-          footerItems={workspaceFooterItems}
           projectSettingsPath={routes.settingsPath}
         />
 
@@ -739,7 +813,7 @@ export function SpatialWorkspacePage() {
                     key={area.id}
                     type="button"
                     onClick={() => handleSelectArea(area.id)}
-                    className="rounded-xl border border-[#D9DEE2] bg-white p-5 text-left hover:border-[#D4652F]"
+                    className="rounded-3xl border border-[#D9DEE2] bg-white p-5 text-left hover:border-[#D4652F]"
                   >
                     <div className="text-[16px] leading-[22px] font-semibold text-[#1B2A4A]">
                       {area.name}
@@ -773,7 +847,6 @@ export function SpatialWorkspacePage() {
               onClearSelection={handleClearSelection}
               onCreateSurfaceHit={handleCreateSurfaceHit}
               onCreateVoidClick={handleCreateVoidClick}
-              onMeshCrossCheckMeasured={setLiveCrossCheck}
               annotations={annotations}
               selectedAnnotationId={selectedAnnotationId}
               activeDrawingTool={activeDrawingTool}
@@ -787,7 +860,9 @@ export function SpatialWorkspacePage() {
               isModelCalibrated={true}
               northAngleDeg={0}
               showGroundCompass={showGroundCompass}
+              viewportAdjustments={viewportAdjustments}
               onCameraAzimuthChange={setCameraAzimuthDeg}
+              onCameraPoseChange={handleCameraPoseChange}
               onSelectAnnotation={handleSelectAnnotation}
               onCreateAnnotation={handleCreateAnnotation}
               onDeleteAnnotation={handleDeleteAnnotation}
@@ -921,7 +996,7 @@ export function SpatialWorkspacePage() {
           {createMode && (
             <div
               role="status"
-              className="absolute left-1/2 top-3 z-20 w-[min(460px,calc(100%-24px))] -translate-x-1/2 rounded-xl border border-[#D4652F] bg-white px-4 py-2.5 shadow-md"
+              className="absolute left-1/2 top-3 z-20 w-[min(460px,calc(100%-24px))] -translate-x-1/2 rounded-2xl border border-[#D4652F] bg-white px-4 py-2.5 shadow-md"
             >
               <div className="flex items-start gap-2.5">
                 <Crosshair className="mt-0.5 h-4 w-4 shrink-0 text-[#A64011]" aria-hidden="true" />
@@ -943,7 +1018,7 @@ export function SpatialWorkspacePage() {
           {pinDrawerOpen && (
             <section
               aria-label="Spatial Pins list"
-              className="absolute bottom-20 left-3 top-[64px] z-40 flex w-[min(340px,calc(100%-24px))] flex-col overflow-hidden rounded-xl border border-[#D9DEE2] bg-white shadow-lg"
+              className="absolute bottom-20 left-3 top-[64px] z-40 flex w-[min(340px,calc(100%-24px))] flex-col overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white shadow-lg"
             >
               <div className="flex items-center justify-between border-b border-[#D9DEE2] px-4 py-3">
                 <div>
@@ -963,7 +1038,7 @@ export function SpatialWorkspacePage() {
                     data-testid="pin-list-filter-all"
                     aria-pressed={isAllPinFilterClear}
                     onClick={handleResetAllPinFilters}
-                    className={`inline-flex min-h-[34px] items-center rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${
+                    className={`inline-flex min-h-[34px] items-center rounded-full border px-3 text-[12px] font-semibold transition-colors ${
                       isAllPinFilterClear
                         ? 'border-[#1B2A4A] bg-[#1B2A4A] text-white'
                         : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -984,7 +1059,7 @@ export function SpatialWorkspacePage() {
 
               <div className="flex-1 overflow-y-auto p-3">
                 {pinsForDrawer.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-[#D9DEE2] p-4 text-center text-[14px] leading-[20px] text-[#4F5C67]">
+                  <div className="rounded-2xl border border-dashed border-[#D9DEE2] p-4 text-center text-[14px] leading-[20px] text-[#4F5C67]">
                     No Spatial Pins match the active filter.
                   </div>
                 ) : (
@@ -995,7 +1070,7 @@ export function SpatialWorkspacePage() {
                       return (
                         <li key={pin.id}>
                           <div
-                            className={`w-full rounded-lg border p-3 transition-colors ${
+                            className={`w-full rounded-2xl border p-3 transition-colors ${
                               active
                                 ? 'border-[#D4652F] bg-[#D4652F]/8'
                                 : 'border-[#D9DEE2] bg-white hover:bg-[#F4F3EF]'
@@ -1079,7 +1154,7 @@ export function SpatialWorkspacePage() {
                               handleSelectElement(el.id);
                               setPinDrawerOpen(false);
                             }}
-                            className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-[14px] leading-[20px] transition-colors ${
+                            className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[14px] leading-[20px] transition-colors ${
                               active
                                 ? 'border-[#D4652F] bg-[#D4652F]/8 font-semibold text-[#1B2A4A]'
                                 : 'border-[#D9DEE2] bg-white text-[#1B2A4A] hover:bg-[#F4F3EF]'
@@ -1098,113 +1173,12 @@ export function SpatialWorkspacePage() {
             </section>
           )}
 
-          {/* Model Info Popover (Coordinates, Source Revision & Measurement Details) */}
-          {modelInfoOpen && (
-            <section
-              aria-label="Model info"
-              className="absolute right-3 top-3 z-40 max-h-[calc(100%-96px)] w-[min(420px,calc(100%-24px))] overflow-y-auto rounded-xl border border-[#D9DEE2] bg-white p-5 shadow-lg"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-[18px] leading-[24px] font-semibold text-[#1B2A4A]">
-                    Model info
-                  </h2>
-                  <p className="mt-0.5 text-[13px] leading-[18px] font-semibold text-[#A64011]">
-                    {state.project.geometryNotice}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setModelInfoOpen(false)}
-                  aria-label="Close Model info"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#4F5C67] hover:bg-[#F4F3EF]"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-
-              <dl className="mt-3 divide-y divide-[#D9DEE2] border-y border-[#D9DEE2] text-[13px] leading-[18px]">
-                <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[#4F5C67]">Source drawing</dt>
-                  <dd className="font-medium text-[#1B2A4A]">
-                    {state.project.sheetCode} {state.project.sheetRevision} ({state.project.sheetDate})
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[#4F5C67]">Model version</dt>
-                  <dd className="font-medium text-[#1B2A4A] tabular-nums">
-                    {state.project.modelVersionId}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[#4F5C67]">Grid span</dt>
-                  <dd className="font-medium text-[#1B2A4A] tabular-nums">8,400 × 6,000 mm</dd>
-                </div>
-                <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[#4F5C67]">Walls (Ext / Part / Height)</dt>
-                  <dd className="font-medium text-[#1B2A4A] tabular-nums">150 / 100 / 3,200 mm</dd>
-                </div>
-              </dl>
-
-              <div className="mt-4 rounded-lg border border-[#D9DEE2] bg-[#F4F3EF]/60 p-3.5">
-                <div className="text-[13px] leading-[18px] font-semibold text-[#1B2A4A]">
-                  Ruang Rapat clear N–S cross-check
-                </div>
-                <dl className="mt-2 grid grid-cols-3 gap-2 text-[13px] leading-[18px] tabular-nums">
-                  <div>
-                    <dt className="text-[#4F5C67]">Measured</dt>
-                    <dd className="font-semibold text-[#1B2A4A]">
-                      {liveCrossCheck.actualMm.toLocaleString('en-US')} mm
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[#4F5C67]">Reference</dt>
-                    <dd className="font-semibold text-[#1B2A4A]">
-                      {liveCrossCheck.referenceMm.toLocaleString('en-US')} mm
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[#4F5C67]">Delta</dt>
-                    <dd className="font-semibold text-[#1B2A4A]">{liveCrossCheck.deltaMm} mm</dd>
-                  </div>
-                </dl>
-                <p className="mt-2 text-[13px] leading-[18px] text-[#4F5C67]">
-                  {liveCrossCheck.method}
-                </p>
-              </div>
-
-              <div className="mt-4">
-                <h3 className="text-[14px] leading-[20px] font-semibold text-[#1B2A4A]">
-                  Opening schedule
-                </h3>
-                <ul className="mt-2 divide-y divide-[#D9DEE2] rounded-lg border border-[#D9DEE2] text-[13px] leading-[18px]">
-                  {model.openings.map((op) => (
-                    <li key={op.id} className="flex items-center justify-between gap-2 px-3 py-2">
-                      <div>
-                        <span className="font-semibold text-[#1B2A4A]">{op.code}</span>
-                        <span className="text-[#4F5C67]"> · {op.roomLabel}</span>
-                        {op.isEstimatedPosition && (
-                          <div className="text-[12px] text-[#A64011]">
-                            Position estimated visually from A-03
-                          </div>
-                        )}
-                      </div>
-                      <span className="shrink-0 font-medium text-[#1B2A4A] tabular-nums">
-                        {op.widthMm} mm ({op.sillMm}–{op.topMm})
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-          )}
-
           {/* Compact Bottom-Center Camera, Rooms Picker & Layers Dock */}
           <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col items-center">
             {layerNotice && (
               <div
                 role="status"
-                className="pointer-events-auto mb-2 max-w-xl rounded-lg border border-[#D9DEE2] bg-white px-3.5 py-2 text-[13px] leading-[18px] text-[#1B2A4A] shadow-sm"
+                className="pointer-events-auto mb-2 max-w-xl rounded-2xl border border-[#D9DEE2] bg-white px-3.5 py-2 text-[13px] leading-[18px] text-[#1B2A4A] shadow-sm"
               >
                 {layerNotice}
               </div>
@@ -1234,7 +1208,7 @@ export function SpatialWorkspacePage() {
                 role="toolbar"
                 aria-label="Camera, rooms, Pin filters, and 3D layers controls"
                 data-testid="workspace-bottom-dock"
-                className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl border border-[#D9DEE2] bg-white px-2 py-1.5 shadow-sm"
+                className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-[#D9DEE2] bg-white px-2 py-1.5 shadow-sm"
               >
                 {/* Overall View & Rooms */}
                 <div className="flex flex-wrap items-center gap-1">
@@ -1263,7 +1237,6 @@ export function SpatialWorkspacePage() {
                         if (next) {
                           setDepartmentPickerOpen(false);
                           setLayersPickerOpen(false);
-                          setModelInfoOpen(false);
                         }
                       }}
                       onSelectRoom={handleSelectRoom}
@@ -1282,7 +1255,6 @@ export function SpatialWorkspacePage() {
                         if (next) {
                           setRoomsOpen(false);
                           setLayersPickerOpen(false);
-                          setModelInfoOpen(false);
                         }
                       }}
                       onSelectDepartment={(deptName) => {
@@ -1316,7 +1288,6 @@ export function SpatialWorkspacePage() {
                         if (next) {
                           setRoomsOpen(false);
                           setDepartmentPickerOpen(false);
-                          setModelInfoOpen(false);
                         }
                       }}
                       onToggleLayer={handleToggleGeometryLayer}
@@ -1366,6 +1337,34 @@ export function SpatialWorkspacePage() {
               </div>
             )}
           </div>
+
+          {/* Bottom-Right Upward-Expanding 3D Inspector */}
+          <div className="pointer-events-none absolute bottom-[84px] right-3 z-20 flex flex-col items-end lg:bottom-3 lg:right-3">
+            <WorkspaceTransformInspector
+              value={viewportAdjustments}
+              cameraDefaults={cameraDefaults}
+              onChange={setViewportAdjustments}
+              onAxisChange={(axis, nextVal) => {
+                viewportRef.current?.setInspectorCameraAxis(axis, nextVal);
+              }}
+              onYawChange={(nextYawDeg) => {
+                viewportRef.current?.setInspectorCameraYaw(nextYawDeg);
+              }}
+              onReset={() => {
+                setViewportAdjustments({
+                  ...DEFAULT_WORKSPACE_ADJUSTMENTS,
+                  offsetX: cameraDefaults?.x ?? DEFAULT_WORKSPACE_ADJUSTMENTS.offsetX,
+                  offsetY: cameraDefaults?.y ?? DEFAULT_WORKSPACE_ADJUSTMENTS.offsetY,
+                  offsetZ: cameraDefaults?.z ?? DEFAULT_WORKSPACE_ADJUSTMENTS.offsetZ,
+                  yawDeg: cameraDefaults?.yawDeg ?? DEFAULT_WORKSPACE_ADJUSTMENTS.yawDeg,
+                  fovDeg: cameraDefaults?.fovDeg ?? DEFAULT_WORKSPACE_ADJUSTMENTS.fovDeg,
+                });
+                issueCameraCommand({ kind: 'overall' });
+              }}
+              expandDirection="up"
+              defaultOpen={false}
+            />
+          </div>
         </main>
 
         {/* Contextual Right Inspector (Desktop overlay / Mobile touch bottom sheet — never resizes canvas or camera) */}
@@ -1375,7 +1374,7 @@ export function SpatialWorkspacePage() {
             tabIndex={-1}
             aria-label="Spatial Inspector"
             data-testid="workspace-right-inspector"
-            className="fixed inset-x-0 bottom-0 z-30 flex max-h-[76dvh] flex-col rounded-t-2xl border-t border-[#D9DEE2] bg-white shadow-xl outline-none md:absolute md:inset-y-0 md:right-0 md:left-auto md:bottom-auto md:z-30 md:h-full md:max-h-none md:w-[328px] md:rounded-none md:border-l md:border-t-0 md:shadow-2xl"
+            className="fixed inset-x-0 bottom-0 z-30 flex max-h-[76dvh] flex-col rounded-t-3xl border-t border-[#D9DEE2] bg-white shadow-xl outline-none md:absolute md:inset-y-0 md:right-0 md:left-auto md:bottom-auto md:z-30 md:h-full md:max-h-none md:w-[328px] md:rounded-none md:rounded-l-3xl md:border-l md:border-t-0 md:shadow-2xl"
           >
             {/* Mobile grab bar */}
             <div className="flex justify-center pt-2 md:hidden" aria-hidden="true">
@@ -1402,7 +1401,7 @@ export function SpatialWorkspacePage() {
                   {voidClickError && (
                     <div
                       role="alert"
-                      className="mb-4 flex items-start gap-2.5 rounded-xl border border-[#B42318]/40 bg-[#FEF3F2] p-3.5 text-[13px] leading-[18px] text-[#B42318]"
+                      className="mb-4 flex items-start gap-2.5 rounded-2xl border border-[#B42318]/40 bg-[#FEF3F2] p-3.5 text-[13px] leading-[18px] text-[#B42318]"
                     >
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>{voidClickError}</span>
@@ -1410,7 +1409,7 @@ export function SpatialWorkspacePage() {
                   )}
 
                   {!pendingHit ? (
-                    <div className="rounded-xl border border-dashed border-[#D9DEE2] bg-[#F4F3EF]/60 p-5 text-center">
+                    <div className="rounded-2xl border border-dashed border-[#D9DEE2] bg-[#F4F3EF]/60 p-5 text-center">
                       <Crosshair className="mx-auto h-6 w-6 text-[#A64011]" aria-hidden="true" />
                       <h3 className="mt-2 text-[16px] leading-[22px] font-semibold text-[#1B2A4A]">
                         Select a surface in 3D
@@ -1421,7 +1420,7 @@ export function SpatialWorkspacePage() {
                     </div>
                   ) : (
                     <form onSubmit={handleSubmitNewPin} noValidate className="space-y-4">
-                      <div className="rounded-xl border border-[#D9DEE2] bg-[#F4F3EF]/60 p-3.5 text-[13px] leading-[18px]">
+                      <div className="rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/60 p-3.5 text-[13px] leading-[18px]">
                         <div className="font-semibold text-[#1B2A4A]">{pendingHit.elementName}</div>
                         <div className="text-[#4F5C67]">
                           {pendingHit.roomName} · {pendingHit.surfaceSide}
@@ -1450,54 +1449,41 @@ export function SpatialWorkspacePage() {
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                          <label
-                            htmlFor="new-pin-dept"
-                            className="block text-[14px] leading-[20px] font-medium text-[#1B2A4A]"
-                          >
+                          <span className="mb-1 block text-[14px] leading-[20px] font-medium text-[#1B2A4A]">
                             Department
-                          </label>
-                          <select
-                            id="new-pin-dept"
-                            value={newDepartment}
-                            onChange={(e) => {
-                              const nextDeptName = e.target.value as Department;
-                              setNewDepartment(nextDeptName);
-                              if (!newPinColorManualOverride) {
-                                const match = departments.find(
-                                  (d) => d.name.toLowerCase() === nextDeptName.toLowerCase()
-                                );
-                                if (match) setNewPinColor(match.defaultPinColor);
-                              }
-                            }}
-                            className="mt-1 h-11 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[14px] text-[#1B2A4A]"
-                          >
-                            {departments.map((dept) => (
-                              <option key={dept.id} value={dept.name}>
-                                {dept.name}
-                              </option>
-                            ))}
-                          </select>
+                          </span>
+                          <DropdownMenu
+                            ariaLabel="Department"
+                            className="w-full justify-between"
+                            label={newDepartment}
+                            items={departments.map((dept) => ({
+                              label: dept.name,
+                              active: newDepartment === dept.name,
+                              onSelect: () => {
+                                const nextDeptName = dept.name as Department;
+                                setNewDepartment(nextDeptName);
+                                if (!newPinColorManualOverride) {
+                                  setNewPinColor(dept.defaultPinColor);
+                                }
+                              },
+                            }))}
+                          />
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="new-pin-assignee"
-                            className="block text-[14px] leading-[20px] font-medium text-[#1B2A4A]"
-                          >
+                          <span className="mb-1 block text-[14px] leading-[20px] font-medium text-[#1B2A4A]">
                             Assignee
-                          </label>
-                          <select
-                            id="new-pin-assignee"
-                            value={newAssignee}
-                            onChange={(e) => setNewAssignee(e.target.value)}
-                            className="mt-1 h-11 w-full rounded-lg border border-[#D9DEE2] bg-white px-3 text-[14px] text-[#1B2A4A]"
-                          >
-                            {DEMO_WORKERS.map((w) => (
-                              <option key={w.name} value={w.name}>
-                                {w.name}
-                              </option>
-                            ))}
-                          </select>
+                          </span>
+                          <DropdownMenu
+                            ariaLabel="Assignee"
+                            className="w-full justify-between"
+                            label={newAssignee}
+                            items={DEMO_WORKERS.map((w) => ({
+                              label: w.name,
+                              active: newAssignee === w.name,
+                              onSelect: () => setNewAssignee(w.name),
+                            }))}
+                          />
                         </div>
                       </div>
 
@@ -1519,7 +1505,7 @@ export function SpatialWorkspacePage() {
                       </div>
 
                       {/* Department default swatches (4 initial) + Manual color disclosure */}
-                      <div className="rounded-xl border border-[#D9DEE2] bg-[#F4F3EF]/35 p-3">
+                      <div className="rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/35 p-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[13px] font-semibold text-[#1B2A4A]">
                             Pin color
@@ -1528,36 +1514,35 @@ export function SpatialWorkspacePage() {
                             {newPinColorManualOverride ? 'Manual override' : 'Inherits department'}
                           </span>
                         </div>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {departments.slice(0, 4).map((dept) => {
-                              const active =
-                                newPinColor.toLowerCase() === dept.defaultPinColor.toLowerCase();
-                              return (
-                                <button
-                                  key={dept.id}
-                                  type="button"
-                                  data-testid={`new-pin-color-${dept.slug}`}
-                                  aria-pressed={active}
-                                  onClick={() => {
-                                    setNewPinColor(dept.defaultPinColor);
-                                    setNewPinColorManualOverride(
-                                      dept.name.toLowerCase() !== newDepartment.toLowerCase()
-                                    );
-                                  }}
-                                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
-                                    active
-                                      ? 'border-[#1B2A4A] bg-white text-[#1B2A4A]'
-                                      : 'border-[#D9DEE2] bg-white text-[#4F5C67] hover:bg-[#F4F3EF]'
-                                  }`}
-                                >
-                                  <span
-                                    className="h-3 w-3 rounded-full"
-                                    style={{ backgroundColor: dept.defaultPinColor }}
-                                  />
-                                  <span>{dept.name}</span>
-                                </button>
-                              );
-                            })}
+                        <div className="mt-2">
+                          <ChipGroup
+                            label="Pin color"
+                            multiple={false}
+                            allowDeselect={false}
+                            size="sm"
+                            value={departments
+                              .slice(0, 4)
+                              .filter(
+                                (d) =>
+                                  newPinColor.toLowerCase() === d.defaultPinColor.toLowerCase()
+                              )
+                              .map((d) => d.id)}
+                            onValueChange={(next) => {
+                              const picked = departments.find((d) => d.id === next[0]);
+                              if (picked) {
+                                setNewPinColor(picked.defaultPinColor);
+                                setNewPinColorManualOverride(
+                                  picked.name.toLowerCase() !== newDepartment.toLowerCase()
+                                );
+                              }
+                            }}
+                            options={departments.slice(0, 4).map((dept) => ({
+                              value: dept.id,
+                              label: dept.name,
+                              dotColor: dept.defaultPinColor,
+                              testId: `new-pin-color-${dept.slug}`,
+                            }))}
+                          />
                         </div>
                         <button
                           type="button"
@@ -1641,7 +1626,7 @@ export function SpatialWorkspacePage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       to={routes.pinDetailPath(selectedPin.slug)}
-                      className="inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-[#A64011] px-4 py-2 text-[14px] leading-[20px] font-semibold text-white transition-colors hover:bg-[#8C350E]"
+                      className="vonta-btn vonta-btn-primary vonta-btn-md flex-1 whitespace-nowrap"
                     >
                       Open Pin Detail
                     </Link>
@@ -1656,7 +1641,7 @@ export function SpatialWorkspacePage() {
                   </div>
 
                   {/* Location, Assignment & Anchor Coordinates (kept inside Inspector) */}
-                  <dl className="divide-y divide-[#D9DEE2] rounded-xl border border-[#D9DEE2] bg-[#F4F3EF]/40 px-3.5 text-[13px] leading-[18px]">
+                  <dl className="divide-y divide-[#D9DEE2] rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/40 px-3.5 text-[13px] leading-[18px]">
                     <div className="flex justify-between gap-3 py-2.5">
                       <dt className="text-[#4F5C67]">Room & Face</dt>
                       <dd className="text-right font-medium text-[#1B2A4A]">
@@ -1696,7 +1681,7 @@ export function SpatialWorkspacePage() {
                   </dl>
 
                   {/* Edit Pin color: 4 default department swatches + Manual color disclosure */}
-                  <div className="rounded-xl border border-[#D9DEE2] bg-white p-3">
+                  <div className="rounded-2xl border border-[#D9DEE2] bg-white p-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="text-[12px] font-semibold uppercase tracking-wide text-[#4F5C67]">
                         Pin color
@@ -1705,38 +1690,37 @@ export function SpatialWorkspacePage() {
                         {selectedPin.pinColorOverride ? 'Manual override' : 'Department default'}
                       </span>
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {departments.slice(0, 4).map((dept) => {
-                          const active =
-                            resolvePinColorHex(selectedPin.color).toLowerCase() ===
-                            dept.defaultPinColor.toLowerCase();
-                          return (
-                            <button
-                              key={dept.id}
-                              type="button"
-                              data-testid={`inspector-pin-color-${dept.slug}`}
-                              aria-pressed={active}
-                              onClick={() =>
-                                updatePinColor(
-                                  selectedPin.id,
-                                  dept.defaultPinColor,
-                                  dept.name.toLowerCase() !== selectedPin.department.toLowerCase()
-                                )
-                              }
-                              className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[12px] font-medium transition-colors ${
-                                active
-                                  ? 'border-[#1B2A4A] bg-[#F4F3EF] text-[#1B2A4A]'
-                                  : 'border-[#D9DEE2] bg-white text-[#4F5C67] hover:bg-[#F4F3EF]'
-                              }`}
-                            >
-                              <span
-                                className="h-2.5 w-2.5 rounded-full"
-                                style={{ backgroundColor: dept.defaultPinColor }}
-                              />
-                              <span>{dept.name}</span>
-                            </button>
-                          );
-                        })}
+                    <div className="mt-2">
+                      <ChipGroup
+                        label="Pin inspector color"
+                        multiple={false}
+                        allowDeselect={false}
+                        size="sm"
+                        value={departments
+                          .slice(0, 4)
+                          .filter(
+                            (d) =>
+                              resolvePinColorHex(selectedPin.color).toLowerCase() ===
+                              d.defaultPinColor.toLowerCase()
+                          )
+                          .map((d) => d.id)}
+                        onValueChange={(next) => {
+                          const picked = departments.find((d) => d.id === next[0]);
+                          if (picked) {
+                            updatePinColor(
+                              selectedPin.id,
+                              picked.defaultPinColor,
+                              picked.name.toLowerCase() !== selectedPin.department.toLowerCase()
+                            );
+                          }
+                        }}
+                        options={departments.slice(0, 4).map((dept) => ({
+                          value: dept.id,
+                          label: dept.name,
+                          dotColor: dept.defaultPinColor,
+                          testId: `inspector-pin-color-${dept.slug}`,
+                        }))}
+                      />
                     </div>
                     <button
                       type="button"
@@ -1809,7 +1793,7 @@ export function SpatialWorkspacePage() {
                     {selectedElement.description}
                   </p>
 
-                  <dl className="divide-y divide-[#D9DEE2] rounded-xl border border-[#D9DEE2] bg-[#F4F3EF]/40 px-3.5 text-[13px] leading-[18px]">
+                  <dl className="divide-y divide-[#D9DEE2] rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/40 px-3.5 text-[13px] leading-[18px]">
                     <div className="flex justify-between gap-3 py-2.5">
                       <dt className="text-[#4F5C67]">Thickness × Height</dt>
                       <dd className="font-medium text-[#1B2A4A] tabular-nums">
@@ -1831,7 +1815,7 @@ export function SpatialWorkspacePage() {
                     </h3>
 
                     {pinsOnSelectedElement.length === 0 ? (
-                      <div className="mt-2.5 rounded-xl border border-dashed border-[#D9DEE2] bg-[#F4F3EF]/40 p-4 text-[13px] leading-[18px] text-[#4F5C67]">
+                      <div className="mt-2.5 rounded-2xl border border-dashed border-[#D9DEE2] bg-[#F4F3EF]/40 p-4 text-[13px] leading-[18px] text-[#4F5C67]">
                         No Spatial Pins are anchored on this element.
                       </div>
                     ) : (
@@ -1841,7 +1825,7 @@ export function SpatialWorkspacePage() {
                             <button
                               type="button"
                               onClick={() => handleSelectPin(pin.id)}
-                              className="w-full rounded-xl border border-[#D9DEE2] bg-white p-3.5 text-left transition-colors hover:border-[#D4652F] hover:bg-[#F4F3EF]/40"
+                              className="w-full rounded-2xl border border-[#D9DEE2] bg-white p-3.5 text-left transition-colors hover:border-[#D4652F] hover:bg-[#F4F3EF]/40"
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <span className="text-[16px] leading-[22px] font-semibold text-[#1B2A4A]">
