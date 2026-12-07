@@ -290,7 +290,7 @@ export function OverviewBlueprintHub({
                 <span className="truncate">
                   {activeSlide.kind === 'combined_mep'
                     ? 'Coordinated Electrical + Plumbing Plan'
-                    : `${activeSlide.title} Summary`}
+                    : activeSlide.title}
                 </span>
                 <span className="shrink-0 font-normal text-[#4F5C67]">{activeSlide.scaleLabel}</span>
               </div>

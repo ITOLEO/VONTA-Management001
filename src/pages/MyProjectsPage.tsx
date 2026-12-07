@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { listEntries, type DemoEntry } from '../domain/localStudio';
 import {
   ArrowRight,
   LayoutGrid,
@@ -10,75 +10,39 @@ import {
   X,
 } from 'lucide-react';
 import { useDemo } from '../context/DemoContext';
-import { Alert } from '../components/Alert';
+
 import { Button } from '../components/Button';
 import { DropdownMenu } from '../components/DropdownMenu';
 import { ProjectNavbar } from '../components/ProjectNavbar';
 import { SearchField } from '../components/SearchField';
-import {
-  ALERT_AUTO_DISMISS_MS,
-  createStackedAlert,
-  pushStackedAlert,
-  removeStackedAlert,
-  type StackedAlertItem,
-} from '../utils/alertStack';
 import { getProjectRoutes } from '../utils/projectRoutes';
-import { formatProjectStatusBadgeLabel, motionTokens } from '../utils/userMenuMotion';
+import { formatProjectStatusBadgeLabel } from '../utils/userMenuMotion';
 
 type ViewMode = 'grid' | 'list';
 type StatusFilter = 'all' | 'active';
 type SortMode = 'name-asc' | 'name-desc';
 
 export function MyProjectsPage() {
-  const { state, summary } = useDemo();
+  const { state, summary, blueprintSheets } = useDemo();
   const location = useLocation();
   const navigate = useNavigate();
 
-  const reduced = Boolean(useReducedMotion());
+
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('name-asc');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
-  const [alertStack, setAlertStack] = useState<StackedAlertItem[]>([]);
+
   const [userMgmtChooserOpen, setUserMgmtChooserOpen] = useState(false);
-  const alertCounterRef = useRef(0);
-  const alertTimersRef = useRef<Map<string, number>>(new Map());
-
-  const dismissAlert = useCallback((id: string) => {
-    const timer = alertTimersRef.current.get(id);
-    if (timer !== undefined) {
-      window.clearTimeout(timer);
-      alertTimersRef.current.delete(id);
-    }
-    setAlertStack((prev) => removeStackedAlert(prev, id));
-  }, []);
-
-  const triggerCreateProjectAlert = useCallback(() => {
-    alertCounterRef.current += 1;
-    const id = `create-project-notice-${alertCounterRef.current}-${Date.now()}`;
-    const nextAlert = createStackedAlert(
-      id,
-      'warning',
-      'Contractor sign-in required',
-      'Creating new projects requires a signed-in Contractor account. Open Paviliun Kerja below to review the synthetic A-03 workspace.'
-    );
-    setAlertStack((prev) => pushStackedAlert(prev, nextAlert));
-    const timerId = window.setTimeout(() => {
-      alertTimersRef.current.delete(id);
-      setAlertStack((prev) => removeStackedAlert(prev, id));
-    }, ALERT_AUTO_DISMISS_MS);
-    alertTimersRef.current.set(id, timerId);
-  }, []);
-
-  useEffect(() => {
-    const timers = alertTimersRef.current;
-    return () => {
-      timers.forEach((timerId) => window.clearTimeout(timerId));
-      timers.clear();
-    };
-  }, []);
-
-  const projects = useMemo(() => [state.project], [state.project]);
+  const [localProjects, setLocalProjects] = useState<DemoEntry[]>([]);
+  useEffect(() => { void listEntries().then(setLocalProjects); }, []);
+  const projects = useMemo(() => [state.project, ...localProjects.map(entry => ({
+    ...state.project, id: entry.id, slug: entry.id, name: entry.name,
+    sheetCode: entry.count ? entry.code : '', sheetRevision: '',
+    locationLabel: 'Local demo', geometryNotice: entry.count + (entry.count === 1 ? ' blueprint' : ' blueprints'),
+  }))], [state.project, localProjects]);
+  const stats = (slug: string) => slug === state.project.slug ? summary : { totalPins: 0, approvedCount: 0, materialExceptionCount: 0 };
+  const overview = (slug: string) => slug === state.project.slug ? getProjectRoutes(location.pathname, slug).overviewPath : '/demo/studio/' + slug;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -91,9 +55,7 @@ export function MyProjectsPage() {
         proj.sheetRevision,
         proj.roleLabel,
         proj.locationLabel,
-        'ruang kerja',
-        'ruang rapat',
-        'ruang arsip',
+        proj.slug === state.project.slug ? 'ruang kerja ruang rapat ruang arsip' : '',
       ]
         .join(' ')
         .toLowerCase();
@@ -108,56 +70,6 @@ export function MyProjectsPage() {
   return (
     <div className="min-h-dvh flex flex-col bg-[#F4F3EF] text-[#1B2A4A]">
       <ProjectNavbar inProjectContext={false} sectionLabel="Projects" hasContextualRail={false} />
-
-      {/* Top-mounted stacked Alert notifications */}
-      <div
-        className="vonta-alert-stack"
-        data-testid="create-project-alert-stack"
-        aria-live="polite"
-      >
-        <AnimatePresence initial={false}>
-          {alertStack.map((item) => (
-            <motion.div
-              key={item.id}
-              layout={!reduced}
-              className="vonta-alert-stack-item"
-              data-testid="create-project-alert-item"
-              initial={reduced ? { opacity: 0 } : { opacity: 0, y: -18, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={
-                reduced
-                  ? { opacity: 0, transition: { duration: 0.08 } }
-                  : {
-                      opacity: 0,
-                      y: -12,
-                      scale: 0.98,
-                      transition: {
-                        duration: motionTokens.duration.fast,
-                        ease: [...motionTokens.ease.standard],
-                      },
-                    }
-              }
-              transition={
-                reduced
-                  ? { duration: 0.1 }
-                  : {
-                      duration: motionTokens.duration.standard,
-                      ease: [...motionTokens.ease.enter],
-                    }
-              }
-            >
-              <Alert
-                open
-                tone={item.tone}
-                title={item.title}
-                onDismiss={() => dismissAlert(item.id)}
-              >
-                {item.description}
-              </Alert>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
 
       <div className="flex min-h-[calc(100dvh-60px)] flex-1">
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
@@ -264,7 +176,7 @@ export function MyProjectsPage() {
 
                 <Button
                   variant="primary"
-                  onClick={triggerCreateProjectAlert}
+                  onClick={() => navigate('/demo/studio/new')}
                   data-testid="create-new-project-btn"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
@@ -304,7 +216,7 @@ export function MyProjectsPage() {
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-3">
-                  {projects.map((proj) => {
+                  {[state.project].map((proj) => {
                     const cardRoutes = getProjectRoutes(location.pathname, proj.slug);
                     return (
                       <button
@@ -369,12 +281,12 @@ export function MyProjectsPage() {
                             data-testid={`project-status-badge-${proj.slug}`}
                             className="rounded-md bg-[#DCFCE7] px-2.5 py-0.5 text-[12px] font-semibold tracking-[-0.01em] text-[#166534]"
                           >
-                            {formatProjectStatusBadgeLabel('published')}
+                            {proj.slug === state.project.slug ? formatProjectStatusBadgeLabel('published') : proj.sheetCode ? 'Draft' : 'Empty'}
                           </span>
                         </div>
 
                         <Link
-                          to={cardRoutes.overviewPath}
+                          to={overview(proj.slug)}
                           className="font-display mt-2.5 block text-[19px] leading-[24px] font-semibold tracking-[-0.025em] text-[#1B2A4A] transition-colors hover:text-[#A64011]"
                         >
                           {proj.name}
@@ -385,26 +297,26 @@ export function MyProjectsPage() {
                         </p>
 
                         <p className="mt-2.5 text-[12.5px] leading-[18px] font-semibold tracking-[0.02em] text-[#A64011]">
-                          {proj.geometryNotice}
+                          {proj.slug === state.project.slug ? blueprintSheets.length + (blueprintSheets.length === 1 ? ' blueprint · ' : ' blueprints · ') + state.project.sheetCode + ' ' + state.project.sheetRevision : proj.geometryNotice}
                         </p>
 
                         <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-[#D9DEE2] pt-3.5 text-[13px] leading-[18px]">
                           <div>
                             <dt className="text-[#4F5C67]">Pins</dt>
                             <dd className="font-display mt-0.5 font-semibold tracking-[-0.015em] text-[#1B2A4A] tabular-nums">
-                              {summary.totalPins}
+                              {stats(proj.slug).totalPins}
                             </dd>
                           </div>
                           <div>
                             <dt className="text-[#4F5C67]">Approved</dt>
                             <dd className="font-display mt-0.5 font-semibold tracking-[-0.015em] text-[#1B2A4A] tabular-nums">
-                              {summary.approvedCount}/{summary.totalPins}
+                              {stats(proj.slug).approvedCount}/{stats(proj.slug).totalPins}
                             </dd>
                           </div>
                           <div>
                             <dt className="text-[#4F5C67]">Materials</dt>
                             <dd className="font-display mt-0.5 font-semibold tracking-[-0.015em] text-[#1B2A4A] tabular-nums">
-                              {summary.materialExceptionCount} open
+                              {stats(proj.slug).materialExceptionCount} open
                             </dd>
                           </div>
                         </dl>
@@ -412,7 +324,7 @@ export function MyProjectsPage() {
 
                       <div className="mt-5 border-t border-[#D9DEE2] pt-4">
                         <Link
-                          to={cardRoutes.overviewPath}
+                          to={overview(proj.slug)}
                           data-testid={`open-project-${proj.slug}`}
                           className="vonta-btn vonta-btn-primary vonta-btn-md w-full gap-1.5"
                         >
@@ -437,7 +349,7 @@ export function MyProjectsPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <Link
-                              to={cardRoutes.overviewPath}
+                              to={overview(proj.slug)}
                               className="font-display text-[17px] leading-[22px] font-semibold tracking-[-0.025em] text-[#1B2A4A] transition-colors hover:text-[#A64011]"
                             >
                               {proj.name}
@@ -446,17 +358,17 @@ export function MyProjectsPage() {
                               data-testid={`project-status-badge-${proj.slug}`}
                               className="rounded-md bg-[#DCFCE7] px-2.5 py-0.5 text-[12px] font-semibold tracking-[-0.01em] text-[#166534]"
                             >
-                              {formatProjectStatusBadgeLabel('published')}
+                              {proj.slug === state.project.slug ? formatProjectStatusBadgeLabel('published') : proj.sheetCode ? 'Draft' : 'Empty'}
                             </span>
                           </div>
                           <div className="mt-1 text-[13px] leading-[18px] text-[#4F5C67]">
-                            {proj.roleLabel} · {proj.locationLabel} · {summary.totalPins} Pins (
-                            {summary.approvedCount}/{summary.totalPins} approved)
+                            {proj.roleLabel} · {proj.locationLabel} · {stats(proj.slug).totalPins} Pins (
+                            {stats(proj.slug).approvedCount}/{stats(proj.slug).totalPins} approved)
                           </div>
                         </div>
 
                         <Link
-                          to={cardRoutes.overviewPath}
+                          to={overview(proj.slug)}
                           data-testid={`open-project-${proj.slug}`}
                           className="vonta-btn vonta-btn-primary vonta-btn-md shrink-0 gap-1.5"
                         >

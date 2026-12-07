@@ -363,7 +363,7 @@ export function PrivateProjectsPage() {
                   <span className="text-[#4F5C67]">(Step {activeDraft.draftStep} of 3)</span>
                 </div>
                 <Link
-                  to="/projects/new"
+                  to={`/projects/new?resume=${activeDraft.id}`}
                   className="vonta-btn vonta-btn-secondary vonta-btn-sm gap-1.5 border-[#D4652F] bg-[#FFF3EB] text-[#A64011] hover:bg-[#D4652F]/15"
                 >
                   Resume draft

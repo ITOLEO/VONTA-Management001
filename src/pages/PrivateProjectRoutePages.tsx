@@ -264,7 +264,7 @@ export function PrivateSpatialWorkspacePage() {
   const routes = useMemo(() => getProjectRoutes('/projects', projectId), [projectId]);
 
   // Add Area & Add Room modals
-  const [addAreaModalOpen, setAddAreaModalOpen] = useState(false);
+  const [addAreaModalOpen, setAddAreaModalOpen] = useState(() => new URLSearchParams(window.location.search).get('upload') === '1');
   const [addRoomModalOpen, setAddRoomModalOpen] = useState(false);
 
   // New Pin form
@@ -869,8 +869,7 @@ export function PrivateSpatialWorkspacePage() {
                   {activeArea ? `${activeArea.name} · No published model` : 'No published 3D model'}
                 </h1>
                 <p className="mt-2 text-[14px] leading-[20px] text-[#4F5C67]">
-                  Upload a dimensioned blueprint, verify the generated 3D geometry, and publish it
-                  to activate this Workspace. Demo geometry is never loaded into private projects.
+                  Upload a dimensioned plan or export one from AutoCAD or SketchUp. Review the specifications before generating 3D.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                   {isContractor && (
@@ -880,7 +879,7 @@ export function PrivateSpatialWorkspacePage() {
                       onClick={() => setAddAreaModalOpen(true)}
                     >
                       <Plus className="h-4 w-4" aria-hidden="true" />
-                      Upload & publish blueprint
+                      Upload blueprint
                     </Button>
                   )}
                   <Link
@@ -1539,7 +1538,7 @@ export function PrivateSpatialWorkspacePage() {
 
       {/* Add Area & Blueprint Modal */}
       <Dialog
-        open={Boolean(addAreaModalOpen && project && accessToken)}
+        open={Boolean(addAreaModalOpen && project && accessToken && isContractor)}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setAddAreaModalOpen(false);
         }}

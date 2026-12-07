@@ -1176,3 +1176,26 @@ test('10. Checks #2, #3, #5, #6, #7, #8 via real Express HTTP: multi-area bluepr
   }
 });
 
+
+test('New drafts start empty and native drawings wait for a human review', async () => {
+  const service = new VontaDomainService(new InMemoryVontaRepository());
+  const create = (name: string) => service.createOrResumeProjectDraft(ACCOUNT_A, {
+    name, contractorDisplayName: 'PT Test Builder', projectPassword: 'TestPassword#99',
+    confirmProjectPassword: 'TestPassword#99', timezone: 'Asia/Jakarta', draftKey: name,
+  });
+  const { project: first } = await create('Site West');
+  const { project: second } = await create('Site East');
+  assert.notEqual(first.id, second.id);
+  assert.equal(second.modelVersions?.length ?? 0, 0);
+  for (const ext of ['dwg', 'skp', 'xlsx']) {
+    const result = await service.submitBlueprintJob(ACCOUNT_A, first.id, {
+      areaName: 'Floor ' + ext, sheetCode: 'S-' + ext, revision: 'R00',
+      fileName: 'plan.' + ext, mimeType: 'application/octet-stream',
+      base64Data: Buffer.from('Test source ' + ext).toString('base64'),
+      calibration: CALIBRATION_OFFICE_L1, submissionKey: 'source-' + ext,
+    });
+    assert.equal(result.job.status, 'needs_input');
+    assert.equal(result.job.builtModel, null);
+    assert.equal(result.job.proposal, null);
+  }
+});

@@ -116,7 +116,7 @@ export function PrivateProjectOverviewPage() {
     const loadPreviews = async () => {
       const next: Record<string, string> = {};
       for (const asset of project.assets ?? []) {
-        if (asset.mimeType === 'application/pdf') continue;
+        if (!asset.mimeType.startsWith('image/')) continue;
         if (asset.status === 'removed') continue;
         const url = await privateApi.fetchPrivateAssetBlobUrl(accessToken, asset.privateFileUrl);
         if (cancelled) {
@@ -349,7 +349,7 @@ export function PrivateProjectOverviewPage() {
                           its first blueprint-derived 3D model.
                         </p>
                         <Link
-                          to="/projects/new"
+                          to={`/projects/new?resume=${project.id}`}
                           data-testid="resume-setup-wizard-cta"
                           className="vonta-btn vonta-btn-primary vonta-btn-sm mt-3 gap-1.5"
                         >
@@ -380,6 +380,10 @@ export function PrivateProjectOverviewPage() {
               </div>
 
               <div className="min-w-0">
+                {lightboxSheets.length === 0 && isContractor && <div className="mb-5">
+                  <p className="mb-3">Upload a plan or export a drawing from AutoCAD or SketchUp.</p>
+                  <Link className="vonta-btn vonta-btn-primary vonta-btn-md" to={routes.workspacePath+'?upload=1'}>Upload blueprint</Link>
+                </div>}
                 <OverviewBlueprintHub
                   wholeBuilding={buildingSummary.wholeBuilding}
                   departmentStrip={buildingSummary.departmentStrip}

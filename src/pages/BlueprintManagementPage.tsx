@@ -14,7 +14,7 @@ import {
   RefreshCw,
   Upload,
 } from 'lucide-react';
-import { useDemo } from '../context/DemoContext';
+import { useOptionalDemo } from '../context/DemoContext';
 import { useAuth } from '../context/AuthContext';
 import { usePrivateProjects } from '../context/PrivateProjectsContext';
 import { privateApi } from '../data/privateApi';
@@ -47,7 +47,7 @@ interface BlueprintManagementPageProps {
 export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) {
   const { project: projectParam = '' } = useParams();
   const location = useLocation();
-  const demo = useDemo();
+  const demo = useOptionalDemo();
   const { accessToken } = useAuth();
   const { activeProject, loadActiveProject } = usePrivateProjects();
 
@@ -94,7 +94,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
     void (async () => {
       const next: Record<string, string> = {};
       for (const asset of liveProject.assets ?? []) {
-        if (asset.mimeType === 'application/pdf' || asset.status === 'removed') continue;
+        if (!asset.mimeType.startsWith('image/') || asset.status === 'removed') continue;
         const u = await privateApi.fetchPrivateAssetBlobUrl(accessToken, asset.privateFileUrl);
         if (cancelled) {
           if (u) URL.revokeObjectURL(u);
@@ -114,15 +114,15 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
   }, [mode, accessToken, liveProject?.id, liveProject?.assets]);
 
   const departments = useMemo(() => {
-    if (mode === 'demo') return demo.departments;
+    if (mode === 'demo') return demo?.departments ?? [];
     return ensureProjectDepartments(liveProject?.id ?? projectParam, null);
-  }, [mode, demo.departments, liveProject?.id, projectParam]);
+  }, [mode, demo?.departments, liveProject?.id, projectParam]);
 
   const sheets = useMemo<BlueprintSheetRecord[]>(() => {
-    if (mode === 'demo') return demo.blueprintSheets;
+    if (mode === 'demo') return demo?.blueprintSheets ?? [];
     if (!liveProject) return [];
     return buildLiveBlueprintSheets(liveProject, departments, blobUrls);
-  }, [mode, demo.blueprintSheets, liveProject, departments, blobUrls]);
+  }, [mode, demo?.blueprintSheets, liveProject, departments, blobUrls]);
 
   const filteredSheets = useMemo(
     () =>
@@ -138,7 +138,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
     const map = new Map<string, string>();
     if (mode === 'demo') {
       map.set('area-a03-ground', 'Ground Floor');
-      map.set('area-a04-level2', 'Level 2 Studio');
+
     } else if (liveProject?.areas) {
       for (const a of liveProject.areas) map.set(a.id, a.name);
     }
@@ -152,9 +152,9 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
     () =>
       getProjectRoutes(
         mode === 'demo' ? location.pathname : '/projects',
-        mode === 'demo' ? demo.state.project.slug : projectParam
+        mode === 'demo' ? demo?.state.project.slug ?? projectParam : projectParam
       ),
-    [mode, location.pathname, demo.state.project.slug, projectParam]
+    [mode, location.pathname, demo?.state.project.slug, projectParam]
   );
 
   const railGroups = useMemo(() => buildOverviewRailGroups(routes, 'blueprints'), [routes]);
@@ -208,6 +208,10 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
 
     const selectedArea = areaOptions.find((a) => a.id === uploadAreaId);
 
+    if (!demo || !uploadFileName) {
+      setUploadError('Choose a source drawing first.');
+      return;
+    }
     const res = demo.uploadBlueprintSheet({
       sheetCode: uploadCode,
       title: uploadTitle,
@@ -230,7 +234,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
     }
 
     setUploadSuccess(
-      `Registered ${res.sheet.sheetCode} (${res.sheet.departmentNames.join(' + ')}) with job ${res.sheet.processingJobId}.`
+      `Registered ${res.sheet.sheetCode} (${res.sheet.departmentNames.join(' + ')}) as a reference.`
     );
     setUploadCode('');
     setUploadTitle('');
@@ -243,7 +247,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
 
   const getModelElementsForSheet = (sheet: BlueprintSheetRecord) => {
     if (mode === 'demo') {
-      return demo.model.elements;
+      return sheet.id === 'bp-a03-r00' ? demo?.model.elements ?? [] : [];
     }
     const published = liveProject?.modelVersions?.find(
       (v) => v.id === sheet.modelVersionId && v.status === 'published'
@@ -306,7 +310,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                 <div className="flex flex-wrap items-center gap-2">
                   {mode === 'live' ? (
                     <Link
-                      to="/projects/new"
+                      to={routes.workspacePath+'?upload=1'}
                       className="vonta-btn vonta-btn-primary vonta-btn-md gap-2"
                     >
                       <Upload className="h-4 w-4" aria-hidden="true" />
@@ -821,7 +825,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                                   variant="primary"
                                   size="sm"
                                   className="mt-3"
-                                  onClick={() => demo.publishBlueprintSheetDraft(sheet.id)}
+                                  onClick={() => demo?.publishBlueprintSheetDraft(sheet.id)}
                                 >
                                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                                   Verify &amp; publish preview (Demo)
@@ -845,7 +849,7 @@ export function BlueprintManagementPage({ mode }: BlueprintManagementPageProps) 
                                   variant="danger"
                                   size="sm"
                                   className="mt-3"
-                                  onClick={() => demo.retryBlueprintSheet(sheet.id)}
+                                  onClick={() => demo?.retryBlueprintSheet(sheet.id)}
                                 >
                                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                                   Retry extraction

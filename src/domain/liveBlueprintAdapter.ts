@@ -1,3 +1,4 @@
+import { sheetFields, type SheetInfo } from './sheetIntake';
 import type { AuthorizedProject } from './accountTypes';
 import type { ProjectDepartment } from './departmentCatalog';
 import {
@@ -63,15 +64,15 @@ export function buildLiveBlueprintSheets(
       pageNumber: asset.planPage || 1,
       totalPages: asset.planPage || 1,
       sheetCode: asset.sheetCode,
-      title: `${asset.areaName} — ${asset.sheetCode}`,
+      title: asset.calibration.specifications?.title || `${asset.areaName} — ${asset.sheetCode}`,
       revision: asset.revision,
       issueDate: new Date(asset.updatedAt).toLocaleDateString('en-GB', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
       }),
-      author: project.contractorDisplayName,
-      floorLabel: asset.areaName,
+      author: asset.calibration.specifications?.author || project.contractorDisplayName,
+      floorLabel: asset.calibration.specifications?.floor || asset.areaName,
       areaId: asset.areaId,
       areaName: asset.areaName,
       departmentIds: deptIds,
@@ -82,10 +83,10 @@ export function buildLiveBlueprintSheets(
       scaleLabel: `Calibrated ${asset.calibration.knownLengthMm.toLocaleString('en-US')} mm (${asset.calibration.unit})`,
       hasVerifiedNorth: false,
       northAngleDeg: null,
-      previewSrc: asset.mimeType === 'application/pdf' ? null : (blobUrlsByAssetId[asset.id] ?? null),
+      previewSrc: !asset.mimeType.startsWith('image/') ? null : (blobUrlsByAssetId[asset.id] ?? null),
       previewMissingReason:
-        asset.mimeType === 'application/pdf'
-          ? 'PDF source stored privately — open source or manage calibration in Blueprint management.'
+        !asset.mimeType.startsWith('image/')
+          ? 'Source stored privately — open source or manage calibration in Blueprint management.'
           : blobUrlsByAssetId[asset.id]
             ? null
             : 'Loading private blueprint preview…',
@@ -122,7 +123,7 @@ export function buildLiveBlueprintSheets(
             value: `Height ${asset.calibration.wallHeightMm} mm · Exterior ${asset.calibration.exteriorWallMm} mm · Interior ${asset.calibration.interiorWallMm} mm`,
             status: 'verified',
           },
-          { label: 'North reference', value: 'Not specified on this sheet.', status: 'not_specified' },
+          { label: 'North reference', value: asset.calibration.specifications?.north ? asset.calibration.specifications.north + '°' : 'Unspecified', status: asset.calibration.specifications?.north ? 'verified' : 'not_specified' },
         ],
         constructionContent: [
           {
@@ -132,7 +133,9 @@ export function buildLiveBlueprintSheets(
               : 'Needs review',
             status: publishedModel ? 'verified' : 'needs_review',
           },
-          { label: 'Schedules & notes', value: 'Not specified on this sheet.', status: 'not_specified' },
+          ...Object.entries(asset.calibration.specifications ?? {}).filter(([,value]) => value).map(([key,value]) => ({
+            label: sheetFields[key as keyof SheetInfo] ?? key, value:String(value), status:'verified' as const,
+          })),
         ],
         provenance: [
           { label: 'Source file', value: `${asset.fileName} (page ${asset.planPage || 1})`, status: 'verified' },

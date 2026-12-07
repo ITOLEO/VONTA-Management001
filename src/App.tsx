@@ -23,6 +23,7 @@ const ProjectOverviewPage = lazy(() =>
 const SpatialWorkspacePage = lazy(() =>
   import('./pages/SpatialWorkspacePage').then((m) => ({ default: m.SpatialWorkspacePage })),
 );
+const LocalStudio = lazy(() => import('./pages/LocalStudio'));
 const NewProjectWizardPage = lazy(() =>
   import('./pages/NewProjectWizardPage').then((m) => ({ default: m.NewProjectWizardPage })),
 );
@@ -182,6 +183,7 @@ export default function App() {
                       />
                       <Route path="dashboard" element={<Navigate to="/demo/projects" replace />} />
                       <Route path="projects" element={<MyProjectsPage />} />
+                      <Route path="studio/:id/:tab?" element={<LocalStudio />} />
                       <Route path="projects/:project" element={<ProjectOverviewPage />} />
                       <Route
                         path="projects/:project/blueprints"

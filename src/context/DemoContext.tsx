@@ -225,9 +225,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     () =>
       buildBuildingSummarySlides(blueprintSheets, departments, {
         projectName: state.project.name,
-        storyCount: 2,
-        hasVerifiedElevationModel: true,
-        floorLabels: ['Ground Floor (0.00 m)', 'Level 2 (+3.20 m)', 'Roof (+6.40 m)'],
+        storyCount: new Set(blueprintSheets.filter(sheet => !sheet.isSuperseded).map(sheet => sheet.areaId)).size,
+        hasVerifiedElevationModel: false,
       }),
     [blueprintSheets, departments, state.project.name]
   );
@@ -237,6 +236,10 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       const sheetCode = input.sheetCode.trim().toUpperCase();
       const title = input.title.trim();
       const revision = input.revision.trim() || 'R00';
+      if (!input.fileName) return {ok:false as const, error:'Choose the original source file.'};
+      if (blueprintSheets.some(sheet => sheet.sheetCode.toUpperCase() === sheetCode && sheet.revision.toUpperCase() === revision.toUpperCase())) {
+        return {ok:false as const, error:'This sheet and revision are already registered.'};
+      }
       if (!sheetCode) {
         return { ok: false as const, error: 'Drawing code is required (for example A-06 or MEP-103).' };
       }
@@ -262,10 +265,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         month: 'short',
         year: 'numeric',
       });
-      const previewState: BlueprintModelPreviewState =
-        input.classification === 'plan' || input.classification === 'coordination'
-          ? 'needs_review'
-          : 'reference_only';
+      const previewState: BlueprintModelPreviewState = 'reference_only';
 
       const sheet: BlueprintSheetRecord = {
         id,
@@ -292,11 +292,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         northAngleDeg: null,
         previewSrc: input.previewDataUrl ?? null,
         modelPreviewState: previewState,
-        modelPreviewReason:
-          previewState === 'needs_review'
-            ? 'Demo upload accepted — draft geometry ready for Contractor verification before publication.'
-            : 'Reference-only drawing stored in register; supports existing area models.',
-        processingJobId: `job-${id}`,
+        modelPreviewReason: 'Reference drawing. Open a new demo project to create a separate model.',
+        previewMissingReason: input.previewDataUrl ? null : 'No image preview available for this source.',
         notes: [
           input.notes?.trim() ||
             `Uploaded into ${deptNames.join(' + ')} (${input.fileName || 'local fixture'}).`,
@@ -322,7 +319,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
           ],
           provenance: [
             { label: 'Source file', value: input.fileName || `${sheetCode}-${revision}.pdf`, status: 'verified' },
-            { label: 'Review status', value: previewState === 'needs_review' ? 'Needs review' : 'Reference only', status: previewState === 'needs_review' ? 'needs_review' : 'verified' },
+            { label: 'Review status', value: 'Reference only', status: 'verified' },
           ],
         },
         isDemoFixture: true,
@@ -337,7 +334,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       }
       return { ok: true as const, sheet };
     },
-    [departments, state.project.id, state.areas, extraBlueprints]
+    [departments, state.project.id, state.areas, extraBlueprints, blueprintSheets]
   );
 
   const retryBlueprintSheet = useCallback((sheetId: string) => {
@@ -521,6 +518,10 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   );
 
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
+}
+
+export function useOptionalDemo() {
+  return useContext(DemoContext);
 }
 
 export function useDemo(): DemoContextValue {

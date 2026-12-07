@@ -1,3 +1,4 @@
+import { createStressRegister } from './register.fixture';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -58,7 +59,7 @@ test('Stage B — B02/B03: Multi-storey side elevation & ONE shared Electrical +
   assert.equal(added.ok, true);
   if (!added.ok) return;
 
-  const sheets = createDemoBlueprintRegister('proj-paviliun-kerja-a03', added.departments);
+  const sheets = createStressRegister('proj-paviliun-kerja-a03', added.departments);
   assert.ok(sheets.length >= 60, `Expected 60+ sheets, got ${sheets.length}`);
 
   const { wholeBuilding, departmentStrip } = buildBuildingSummarySlides(sheets, added.departments, {
@@ -115,7 +116,7 @@ test('Stage B — Missing elevation source on 2-storey project displays truthful
 
 test('Stage B — B04: 62-sheet register includes multi-page PDF, duplicate titles across floors, superseded sheet, missing preview, and natural sorting', () => {
   const depts = seedDefaultDepartments('proj-paviliun-kerja-a03');
-  const sheets = createDemoBlueprintRegister('proj-paviliun-kerja-a03', depts);
+  const sheets = createStressRegister('proj-paviliun-kerja-a03', depts);
   const sorted = sortBlueprintSheets(sheets, depts);
 
   // Multi-page structural PDF shares sourceFileId across 6 pages
@@ -137,4 +138,9 @@ test('Stage B — B04: 62-sheet register includes multi-page PDF, duplicate titl
   // Missing preview sheet explicitly communicates missing preview
   const missingPreview = sorted.find((s) => Boolean(s.previewMissingReason));
   assert.ok(missingPreview, 'Expected a fixture sheet with explicit missing preview reason');
+});
+
+test('Paviliun exposes only its uploaded source', () => {
+  const sheets = createDemoBlueprintRegister('proj-paviliun-kerja-a03', seedDefaultDepartments('proj-paviliun-kerja-a03'));
+  assert.deepEqual(sheets.map(sheet => [sheet.sheetCode, sheet.revision, sheet.previewSrc]), [['A-03', 'R00', '/media/paviliun-a03.png']]);
 });

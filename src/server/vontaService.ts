@@ -100,7 +100,7 @@ export interface StoredPrivateAssetBlob {
   assetId: string;
   projectId: string;
   fileName: string;
-  mimeType: 'application/pdf' | 'image/png' | 'image/jpeg';
+  mimeType: 'application/pdf' | 'image/png' | 'image/jpeg' | 'application/octet-stream';
   buffer: Buffer;
 }
 
@@ -184,7 +184,7 @@ export class SupabasePrivateAssetStorage implements PrivateAssetStorage {
       assetId,
       projectId,
       fileName: String(assetRow.file_name),
-      mimeType: assetRow.mime_type as 'application/pdf' | 'image/png' | 'image/jpeg',
+      mimeType: assetRow.mime_type as 'application/pdf' | 'image/png' | 'image/jpeg' | 'application/octet-stream',
       buffer: Buffer.from(ab),
     };
   }
@@ -342,7 +342,7 @@ export interface VontaStoreRepository {
     sheetCode: string;
     revision: string;
     fileName: string;
-    mimeType: 'application/pdf' | 'image/png' | 'image/jpeg';
+    mimeType: 'application/pdf' | 'image/png' | 'image/jpeg' | 'application/octet-stream';
     sizeBytes: number;
     storagePath: string;
     planPage: number;
@@ -943,7 +943,7 @@ export class VontaDomainService {
     };
 
     const assetId = randomUUID();
-    const mimeType = input.mimeType as 'application/pdf' | 'image/png' | 'image/jpeg';
+    const mimeType = input.mimeType as 'application/pdf' | 'image/png' | 'image/jpeg' | 'application/octet-stream';
     const storagePath = await this.assetStorage.put({
       assetId,
       projectId: project.id,
@@ -1047,6 +1047,15 @@ export class VontaDomainService {
     job: ProcessingJobRecord,
     base64Data: string
   ): Promise<ProcessingJobRecord> {
+    if (asset.mimeType === 'application/octet-stream') {
+      const manual: ProcessingJobRecord = {
+        ...job, status: 'needs_input', updatedAt: this.nowFn().toISOString(),
+      };
+      await this.repo.updateJob(manual);
+      await this.repo.updateAssetStatus(project.id, asset.id, 'uploaded');
+      await this.repo.updateBlueprintStatus(project.id, asset.id, 'uploaded');
+      return manual;
+    }
     const startedJob: ProcessingJobRecord = {
       ...job,
       status: 'processing',
@@ -3174,7 +3183,7 @@ export class SupabaseVontaRepository implements VontaStoreRepository {
       sheetCode: String(row.sheet_code),
       revision: String(row.revision),
       fileName: String(row.file_name),
-      mimeType: row.mime_type as 'application/pdf' | 'image/png' | 'image/jpeg',
+      mimeType: row.mime_type as 'application/pdf' | 'image/png' | 'image/jpeg' | 'application/octet-stream',
       sizeBytes: Number(row.size_bytes ?? 0),
       planPage: Number(row.plan_page ?? 1),
       planRegion: row.plan_region as PlanRegionNormalized,
@@ -3222,7 +3231,7 @@ export class SupabaseVontaRepository implements VontaStoreRepository {
     sheetCode: string;
     revision: string;
     fileName: string;
-    mimeType: 'application/pdf' | 'image/png' | 'image/jpeg';
+    mimeType: 'application/pdf' | 'image/png' | 'image/jpeg' | 'application/octet-stream';
     sizeBytes: number;
     storagePath: string;
     planPage: number;
@@ -4054,7 +4063,7 @@ export class InMemoryVontaRepository implements VontaStoreRepository {
     sheetCode: string;
     revision: string;
     fileName: string;
-    mimeType: 'application/pdf' | 'image/png' | 'image/jpeg';
+    mimeType: 'application/pdf' | 'image/png' | 'image/jpeg' | 'application/octet-stream';
     sizeBytes: number;
     storagePath: string;
     planPage: number;

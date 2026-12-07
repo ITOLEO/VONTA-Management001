@@ -1,3 +1,5 @@
+import { acceptedSources, sourceType, sourceHelp, sheetInfo } from '../domain/sheetIntake';
+import { SheetFields } from './SheetFields';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -64,7 +66,7 @@ function readFileAsBase64AndDimensions(file: File): Promise<{
     reader.onload = () => {
       const result = String(reader.result || '');
       const base64Data = result.includes(',') ? result.split(',')[1] : result;
-      if (file.type === 'application/pdf') {
+      if (!file.type.startsWith('image/')) {
         resolve({ base64Data, previewUrl: null, widthPx: 1600, heightPx: 1130 });
         return;
       }
@@ -99,6 +101,8 @@ export function BlueprintReviewStudio({
   onPublished,
   onCancel,
 }: BlueprintReviewStudioProps) {
+  const [specifications, setSpecifications] = useState(() => sheetInfo(''));
+  const [confirmed, setConfirmed] = useState(false);
   // Form & upload state
   const [areaName, setAreaName] = useState(
     targetAreaName || (mode === 'add-area' ? `Level ${(project.areas?.length ?? 1) + 1}` : 'Ground Floor')
@@ -146,9 +150,9 @@ export function BlueprintReviewStudio({
   const [editingProposal, setEditingProposal] = useState<BlueprintGeometryProposal | null>(
     initialJob?.proposal ?? null
   );
-  const [manualWidthMm, setManualWidthMm] = useState(9600);
-  const [manualDepthMm, setManualDepthMm] = useState(6400);
-  const [manualRoomName, setManualRoomName] = useState('Main Hall');
+  const [manualWidthMm, setManualWidthMm] = useState(0);
+  const [manualDepthMm, setManualDepthMm] = useState(0);
+  const [manualRoomName, setManualRoomName] = useState('');
   const [savingProposal, setSavingProposal] = useState(false);
   const [proposalError, setProposalError] = useState<string | null>(null);
 
@@ -174,7 +178,7 @@ export function BlueprintReviewStudio({
   }, [activeJob, project.assets]);
 
   useEffect(() => {
-    if (!activeAsset || localPreviewUrl || activeAsset.mimeType === 'application/pdf') return;
+    if (!activeAsset || localPreviewUrl || !activeAsset.mimeType.startsWith('image/')) return;
     let revokedUrl: string | null = null;
     let active = true;
     void privateApi
@@ -220,6 +224,10 @@ export function BlueprintReviewStudio({
       return;
     }
 
+    const mime = sourceType(file.name);
+    file = new File([file], file.name, { type: mime });
+    setSpecifications(sheetInfo(file.name));
+    setConfirmed(false);
     const check = validateBlueprintUploadFile({
       fileName: file.name,
       mimeType: file.type,
@@ -264,11 +272,16 @@ export function BlueprintReviewStudio({
     setSubmitError(null);
 
     if (!selectedFile || !fileBase64) {
-      setFileError('Select a single-floor PDF, PNG, or JPG blueprint file first.');
+      setFileError('Select a blueprint file first.');
       return;
     }
 
+    if (!confirmed || !specifications.title.trim()) {
+      setSubmitError('Check the sheet title and confirm the specifications before processing.');
+      return;
+    }
     const calibration: BlueprintCalibration = {
+      specifications,
       unit,
       pointA,
       pointB,
@@ -341,12 +354,17 @@ export function BlueprintReviewStudio({
 
   const handleStartManualDraft = async () => {
     if (!activeJob || !activeAsset) return;
+    if (manualWidthMm < 1500 || manualDepthMm < 1500) {
+      setProposalError('Enter the measured width and depth in mm (minimum 1500 each).');
+      return;
+    }
     const starter = createBlankCalibratedFootprintProposal(
       activeAsset.calibration,
       manualWidthMm,
       manualDepthMm,
       manualRoomName.trim() || 'Main Space'
     );
+    starter.openings = [];
     setEditingProposal(starter);
     await handleSaveProposal(starter);
   };
@@ -468,7 +486,7 @@ export function BlueprintReviewStudio({
 
       {/* STAGE A: Upload + Scale Calibration (when no durable job yet) */}
       {!activeJob ? (
-        <form onSubmit={handleUploadAndProcess} noValidate className="space-y-5">
+        <form onSubmit={handleUploadAndProcess} onChange={()=>setConfirmed(false)} className="space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <div className="sm:col-span-2">
               <label htmlFor="bp-area-name" className="block text-[14px] font-medium text-[#1B2A4A]">
@@ -534,16 +552,20 @@ export function BlueprintReviewStudio({
               maxFiles={1}
               maxSize={12 * 1024 * 1024}
               compactAt={1}
-              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+              accept={acceptedSources}
               inputTestId="blueprint-file-input"
-              label="Single-floor dimensioned blueprint (PDF, PNG, or JPG)"
-              description="Drop, paste, or choose a blueprint file from your device"
+              label="Upload blueprint"
+              description={sourceHelp}
               note="Stored privately for authorized project members only (max 12 MB)."
               onFilesChange={(files) => {
                 void processSelectedFile(files[0] ?? null);
               }}
             />
 
+            {selectedFile && <SheetFields info={specifications} change={next=>{setSpecifications(next);setConfirmed(false)}}/>}
+            {selectedFile?.type === 'application/pdf' && (
+              <iframe title="PDF blueprint" className="h-96 w-full" src={'data:application/pdf;base64,'+fileBase64+'#page='+planPage}/>
+            )}
             {selectedFile?.type === 'application/pdf' && (
               <div className="flex items-center gap-3 rounded-2xl border border-[#D9DEE2] bg-white px-4 py-3">
                 <label htmlFor="bp-plan-page" className="text-[13px] font-medium text-[#1B2A4A]">
@@ -708,6 +730,10 @@ export function BlueprintReviewStudio({
             </div>
           </div>
 
+          {selectedFile && <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={confirmed} onChange={e=>{e.stopPropagation();setConfirmed(e.target.checked)}}/>
+            I checked the source, sheet specifications and calibration.
+          </label>}
           {uploading && (
             <div className="rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/60 p-3.5">
               <div className="flex justify-between text-[13px] font-medium text-[#1B2A4A]">
@@ -746,7 +772,7 @@ export function BlueprintReviewStudio({
               data-testid="upload-process-blueprint-btn"
             >
               <FileUp className="h-4 w-4" aria-hidden="true" />
-              {uploading ? 'Processing…' : 'Upload & generate 3D proposal'}
+              {uploading ? 'Processing…' : selectedFile?.type === 'application/octet-stream' ? 'Upload & enter dimensions' : 'Upload & generate 3D proposal'}
             </Button>
           </div>
         </form>
@@ -785,7 +811,7 @@ export function BlueprintReviewStudio({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {activeJob.status !== 'published' && (
+                {activeJob.status !== 'published' && activeJob.status !== 'needs_input' && (
                   <Button
                     type="button"
                     variant="secondary"
@@ -813,15 +839,13 @@ export function BlueprintReviewStudio({
           </div>
 
           {/* Explicit Contractor Manual Calibrated Drafting when AI failed/unavailable */}
-          {!editingProposal && activeJob.status === 'failed' && activeAsset && (
+          {!editingProposal && ['failed','needs_input'].includes(activeJob.status) && activeAsset && (
             <div className="rounded-3xl border border-[#D9DEE2] bg-white p-5">
               <h3 className="text-[16px] font-semibold text-[#1B2A4A]">
                 Draft calibrated walls manually for review
               </h3>
               <p className="mt-1 text-[13px] leading-[19px] text-[#4F5C67]">
-                Automated extraction is unavailable right now and your project remains a draft. You
-                can retry once the AI provider is ready, or explicitly enter calibrated outer
-                dimensions below to build and inspect the deterministic 3D model yourself.
+                Use verified outer dimensions from the source file. Review the walls, openings and rooms before publishing.
               </p>
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
                 <div>
@@ -829,8 +853,8 @@ export function BlueprintReviewStudio({
                   <input
                     type="number"
                     min={1500}
-                    value={manualWidthMm}
-                    onChange={(e) => setManualWidthMm(Number(e.target.value) || 6000)}
+                    value={manualWidthMm || ''}
+                    onChange={(e) => setManualWidthMm(Number(e.target.value))}
                     className="mt-1 h-10 w-full rounded-lg border border-[#D9DEE2] px-3 text-[14px] tabular-nums"
                   />
                 </div>
@@ -839,8 +863,8 @@ export function BlueprintReviewStudio({
                   <input
                     type="number"
                     min={1500}
-                    value={manualDepthMm}
-                    onChange={(e) => setManualDepthMm(Number(e.target.value) || 4000)}
+                    value={manualDepthMm || ''}
+                    onChange={(e) => setManualDepthMm(Number(e.target.value))}
                     className="mt-1 h-10 w-full rounded-lg border border-[#D9DEE2] px-3 text-[14px] tabular-nums"
                   />
                 </div>
@@ -859,6 +883,7 @@ export function BlueprintReviewStudio({
                     variant="primary"
                     size="sm"
                     loading={savingProposal}
+                    disabled={manualWidthMm < 1500 || manualDepthMm < 1500}
                     onClick={() => void handleStartManualDraft()}
                     className="w-full"
                   >
@@ -888,7 +913,7 @@ export function BlueprintReviewStudio({
                     />
                   ) : (
                     <div className="p-4 text-center text-[13px] text-[#4F5C67]">
-                      PDF page {activeAsset?.planPage ?? 1} stored privately ({activeAsset?.fileName})
+                      {activeAsset?.mimeType === 'application/pdf' ? 'PDF page ' + (activeAsset.planPage ?? 1) : 'Source'} stored privately ({activeAsset?.fileName})
                     </div>
                   )}
                 </div>

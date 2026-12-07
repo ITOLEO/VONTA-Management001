@@ -84,6 +84,7 @@ export function ProjectOverviewPage() {
     );
   }
 
+  const linkedDepartments = new Set(blueprintSheets.flatMap(sheet => sheet.departmentIds)).size;
   const activeArea = state.areas[0];
   const missingEvidenceCount = state.pins.filter(
     (p) => !p.evidence.before || !p.evidence.after
@@ -156,7 +157,7 @@ export function ProjectOverviewPage() {
                       {state.project.name}
                     </h1>
                     <p className="mt-1 text-[15px] leading-[22px] text-[#4F5C67]">
-                      2-Storey Pavilion · Ground Floor &amp; Level 2 Studio
+                      {state.project.locationLabel}
                     </p>
 
                     <p className="mt-3 text-[13px] leading-[18px] font-medium text-[#A64011]">
@@ -184,7 +185,7 @@ export function ProjectOverviewPage() {
                       <div className="flex items-center justify-between gap-4 py-2.5">
                         <dt className="text-[#4F5C67]">Blueprint register</dt>
                         <dd className="font-medium text-[#1B2A4A] tabular-nums">
-                          {blueprintSheets.length} sheets · {departments.length} departments
+                          {blueprintSheets.length} {blueprintSheets.length === 1 ? 'sheet' : 'sheets'} · {linkedDepartments} linked {linkedDepartments === 1 ? 'department' : 'departments'}
                         </dd>
                       </div>
                       <div className="flex items-center justify-between gap-4 py-2.5">

@@ -11,7 +11,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useDemo } from '../context/DemoContext';
+import { useOptionalDemo } from '../context/DemoContext';
 import { useAuth } from '../context/AuthContext';
 import { usePrivateProjects } from '../context/PrivateProjectsContext';
 import { privateApi } from '../data/privateApi';
@@ -63,7 +63,7 @@ function StatusPill({ status }: { status: TranscriptionField['status'] }) {
 export function BlueprintDetailPage({ mode }: BlueprintDetailPageProps) {
   const { project: projectParam = '', sheetId = '' } = useParams();
   const location = useLocation();
-  const demo = useDemo();
+  const demo = useOptionalDemo();
   const { accessToken } = useAuth();
   const { activeProject, loadActiveProject } = usePrivateProjects();
 
@@ -94,7 +94,7 @@ export function BlueprintDetailPage({ mode }: BlueprintDetailPageProps) {
     void (async () => {
       const next: Record<string, string> = {};
       for (const asset of liveProject.assets ?? []) {
-        if (asset.mimeType === 'application/pdf' || asset.status === 'removed') continue;
+        if (!asset.mimeType.startsWith('image/') || asset.status === 'removed') continue;
         const u = await privateApi.fetchPrivateAssetBlobUrl(accessToken, asset.privateFileUrl);
         if (cancelled) {
           if (u) URL.revokeObjectURL(u);
@@ -114,15 +114,15 @@ export function BlueprintDetailPage({ mode }: BlueprintDetailPageProps) {
   }, [mode, accessToken, liveProject?.id, liveProject?.assets]);
 
   const departments = useMemo(() => {
-    if (mode === 'demo') return demo.departments;
+    if (mode === 'demo') return demo?.departments ?? [];
     return ensureProjectDepartments(liveProject?.id ?? projectParam, null);
-  }, [mode, demo.departments, liveProject?.id, projectParam]);
+  }, [mode, demo?.departments, liveProject?.id, projectParam]);
 
   const sheets = useMemo<BlueprintSheetRecord[]>(() => {
-    if (mode === 'demo') return demo.blueprintSheets;
+    if (mode === 'demo') return demo?.blueprintSheets ?? [];
     if (!liveProject) return [];
     return buildLiveBlueprintSheets(liveProject, departments, blobUrls);
-  }, [mode, demo.blueprintSheets, liveProject, departments, blobUrls]);
+  }, [mode, demo?.blueprintSheets, liveProject, departments, blobUrls]);
 
   const sheet = useMemo(
     () => sheets.find((s) => s.id === sheetId || s.sheetCode.toLowerCase() === sheetId.toLowerCase()) ?? null,
@@ -133,9 +133,9 @@ export function BlueprintDetailPage({ mode }: BlueprintDetailPageProps) {
     () =>
       getProjectRoutes(
         mode === 'demo' ? location.pathname : '/projects',
-        mode === 'demo' ? demo.state.project.slug : projectParam
+        mode === 'demo' ? demo?.state.project.slug ?? projectParam : projectParam
       ),
-    [mode, location.pathname, demo.state.project.slug, projectParam]
+    [mode, location.pathname, demo?.state.project.slug, projectParam]
   );
 
   const railGroups = useMemo(() => buildOverviewRailGroups(routes, 'blueprints'), [routes]);

@@ -46,6 +46,7 @@ function getOrCreateDraftKey(userId: string): string {
 
 export function NewProjectWizardPage() {
   const navigate = useNavigate();
+  const resumeId = new URLSearchParams(window.location.search).get('resume');
   const { user, profile, accessToken } = useAuth();
   const { syncProjectInCache } = usePrivateProjects();
 
@@ -85,16 +86,17 @@ export function NewProjectWizardPage() {
 
   // Load any existing server-side resumable draft for the signed-in user
   useEffect(() => {
-    if (!accessToken) {
+    if (!accessToken || !resumeId) {
+      if (profile?.displayName) setContractorDisplayName(profile.displayName);
       setLoadingDraft(false);
       return;
     }
     let mounted = true;
     privateApi
-      .getActiveDraft(accessToken)
-      .then(({ draft }) => {
+      .getProject(accessToken, resumeId)
+      .then(({ project: draft }) => {
         if (!mounted) return;
-        if (draft) {
+        if (draft?.status === 'draft') {
           setDraftProject(draft);
           setName(draft.name);
           setContractorDisplayName(draft.contractorDisplayName);
@@ -157,6 +159,13 @@ export function NewProjectWizardPage() {
       setProjectPassword('');
       setConfirmProjectPassword('');
       setResumedNotice(res.resumed);
+      if (user) sessionStorage.removeItem('vonta_project_draft_key_'+user.id);
+      const startEmpty = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'empty';
+      if (startEmpty) {
+        navigate('/projects/'+res.project.id);
+        return;
+      }
+      window.history.replaceState(window.history.state, '', '/projects/new?resume='+res.project.id);
       setStep(2);
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -419,6 +428,7 @@ export function NewProjectWizardPage() {
               )}
 
               <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#D9DEE2] pt-4">
+                {!draftProject && <button type="submit" value="empty" disabled={savingStep1} className="vonta-btn vonta-btn-secondary vonta-btn-md">Start empty</button>}
                 <Button
                   type="submit"
                   variant="primary"
@@ -445,7 +455,7 @@ export function NewProjectWizardPage() {
                 to={`/projects/${draftProject.id}`}
                 className="inline-flex min-h-[40px] items-center rounded-lg border border-[#D9DEE2] bg-white px-3.5 text-[14px] font-medium text-[#1B2A4A] hover:bg-[#F4F3EF]"
               >
-                Save as draft & open Overview
+                Open project overview
               </Link>
             </div>
 

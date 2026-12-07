@@ -189,7 +189,7 @@ export function PrivateProjectSettingsPage() {
     const loadPreviews = async () => {
       const next: Record<string, string> = {};
       for (const asset of project.assets ?? []) {
-        if (asset.mimeType === 'application/pdf' || asset.status === 'removed') continue;
+        if (!asset.mimeType.startsWith('image/') || asset.status === 'removed') continue;
         const url = await privateApi.fetchPrivateAssetBlobUrl(accessToken, asset.privateFileUrl);
         if (cancelled) {
           if (url) URL.revokeObjectURL(url);

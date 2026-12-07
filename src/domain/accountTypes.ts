@@ -76,6 +76,7 @@ export interface Point2D {
 }
 
 export interface BlueprintCalibration {
+  specifications?: import('./sheetIntake').SheetInfo;
   unit: CalibrationUnit;
   /** Two reference points in normalized image coordinates (0..1) */
   pointA: Point2D;
@@ -169,7 +170,7 @@ export interface BlueprintAssetRecord {
   sheetCode: string;
   revision: string;
   fileName: string;
-  mimeType: 'application/pdf' | 'image/png' | 'image/jpeg';
+  mimeType: 'application/pdf' | 'image/png' | 'image/jpeg' | 'application/octet-stream';
   sizeBytes: number;
   planPage: number;
   planRegion: PlanRegionNormalized;

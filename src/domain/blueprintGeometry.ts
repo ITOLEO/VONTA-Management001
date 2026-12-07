@@ -1,3 +1,4 @@
+import { sourceType, sheetFields } from './sheetIntake';
 import type {
   BlueprintCalibration,
   BlueprintGeometryProposal,
@@ -37,18 +38,12 @@ export function validateBlueprintUploadFile(input: {
   mimeType: string;
   sizeBytes: number;
 }): FileValidationResult {
-  const lower = input.fileName.trim().toLowerCase();
-  const extAllowed =
-    lower.endsWith('.pdf') ||
-    lower.endsWith('.png') ||
-    lower.endsWith('.jpg') ||
-    lower.endsWith('.jpeg');
-
-  if (!ALLOWED_BLUEPRINT_MIMES.has(input.mimeType) || !extAllowed) {
+  const expected = sourceType(input.fileName);
+  if (!expected || input.mimeType !== expected) {
     return {
       valid: false,
       code: 'UNSUPPORTED_FILE',
-      message: 'Unsupported file format. Upload a single-floor PDF, PNG, or JPG drawing.',
+      message: 'Unsupported file format. Choose a PDF, image, CAD, SketchUp or Workspace export.',
     };
   }
   if (input.sizeBytes <= 0) {
@@ -111,6 +106,11 @@ export function validateCalibration(cal: BlueprintCalibration | null | undefined
   const errors: string[] = [];
   if (!cal) {
     return ['Scale calibration is required before processing a blueprint.'];
+  }
+  const specs = cal.specifications;
+  if (specs !== undefined && (!specs || typeof specs !== 'object' || Array.isArray(specs) ||
+    Object.entries(specs).some(([key,value]) => !Object.hasOwn(sheetFields,key) || typeof value !== 'string' || value.length > 500))) {
+    errors.push('Invalid blueprint specifications.');
   }
   if (!Number.isFinite(cal.knownLengthMm) || cal.knownLengthMm < 100) {
     errors.push('Missing or invalid known calibration length (minimum 100 mm).');
