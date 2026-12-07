@@ -1,3 +1,4 @@
+import {MaterialLedger} from '../components/MaterialLedger';
 import { LiveBudget } from './LiveBudget';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -2484,7 +2485,7 @@ export function PrivateModuleUnavailablePage({ moduleKey }: { moduleKey: string 
           projectSettingsPath={routes.settingsPath}
         />
         <main className="flex min-w-0 flex-1 items-start justify-center px-4 py-12">
-          {activeModule==='accounting' && project ? (
+          {activeModule==='warehouse' && project ? <MaterialLedger key={project.id} id={project.id} role={project.membership.role}/> : activeModule==='accounting' && project ? (
             <div className="w-full space-y-2">
               <Breadcrumb
                 items={[

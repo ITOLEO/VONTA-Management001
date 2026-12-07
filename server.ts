@@ -1,3 +1,4 @@
+import {fieldStore} from './src/server/fieldStore';
 import { randomUUID } from 'node:crypto';
 import { isProjectLead } from './src/domain/accountTypes.ts';
 import 'dotenv/config';
@@ -167,7 +168,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
   async function requireAddendumActor(
     req: Request,
     res: Response
-  ): Promise<{ actor: AuthenticatedActor; addendum: VontaAddendumService } | null> {
+  ): Promise<{ actor: AuthenticatedActor; save?:()=>Promise<void>; addendum: VontaAddendumService } | null> {
     const header = req.headers.authorization;
     if (!header || !header.startsWith('Bearer ')) {
       res.status(401).json({
@@ -218,6 +219,9 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
       data.user.email.split('@')[0] ||
       'User';
 
+    let store;
+    try{store=await fieldStore(defaultSupabaseAdmin,req.params.projectId,req.params.shareId,data.user.id)}
+    catch{res.status(403).json({message:'Project access or field storage unavailable.'});return null}
     return {
       actor: {
         userId: data.user.id,
@@ -225,7 +229,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
         email: data.user.email,
         displayName,
       },
-      addendum: activeAddendum,
+      addendum: store.service,save:store.save,
     };
   }
 
@@ -256,8 +260,14 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
         defaultSupabaseAdmin.from('demo_account_activity').select('role,last_sign_in_at'),
       ]);
       if (users.error || activity.error) { res.status(503).json({message:'Account directory unavailable. Check migrations and Auth configuration.'}); return; }
+      const [totals, counts,demoProjects]=await Promise.all([
+        defaultSupabaseAdmin.from('admin_platform_counts').select('*').single(),
+        defaultSupabaseAdmin.from('admin_project_counts').select('*').in('created_by',users.data.users.map(u=>u.id)),
+        defaultSupabaseAdmin.from('demo_project_events').select('id',{count:'exact',head:true})
+      ]);
       res.json({
-        accounts:users.data.users.map(u => ({id:u.id,email:u.email,createdAt:u.created_at,lastSignIn:u.last_sign_in_at})),
+        totals:totals.data?{...totals.data,...(demoProjects.error?{}:{demo_projects:demoProjects.count})}:null,
+        accounts:users.data.users.map(u => ({id:u.id,projects:counts.error?null:counts.data?.find(c=>c.created_by===u.id)?.created??0,email:u.email,createdAt:u.created_at,lastSignIn:u.last_sign_in_at})),
         nextPage:users.data.nextPage ?? null,
         demos:demoAccounts.map(a => ({...a,lastSignIn:activity.data.find(row=>row.role===a.role)?.last_sign_in_at ?? null})),
       });
@@ -769,6 +779,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
     if (!auth) return;
     try {
       const members = auth.addendum.listProjectMembers(auth.actor, req.params.projectId);
+      await auth.save?.();
       res.json({ members });
     } catch (err) {
       handleRouteError(res, err);
@@ -785,6 +796,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
         req.params.userId,
         req.body ?? {}
       );
+      await auth.save?.();
       res.json({ member });
     } catch (err) {
       handleRouteError(res, err);
@@ -806,6 +818,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
       const result = auth.addendum.getWorkerAttendanceOverview(auth.actor, req.params.projectId, {
         workDate,
       });
+      await auth.save?.();
       res.json(result);
     } catch (err) {
       handleRouteError(res, err);
@@ -821,6 +834,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
         req.params.projectId,
         req.params.obligationId
       );
+      await auth.save?.();
       res.json(result);
     } catch (err) {
       handleRouteError(res, err);
@@ -836,6 +850,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
         mimeType: String(req.body?.mimeType ?? ''),
         base64Data: String(req.body?.base64Data ?? req.body?.dataUrl ?? ''),
       });
+      await auth.save?.();
       res.status(201).json({ photo: meta });
     } catch (err) {
       handleRouteError(res, err);
@@ -872,6 +887,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
         reason: String(req.body?.reason ?? ''),
         evidencePhotoIds: Array.isArray(req.body?.evidencePhotoIds) ? req.body.evidencePhotoIds : [],
       });
+      await auth.save?.();
       res.status(201).json(result);
     } catch (err) {
       handleRouteError(res, err);
@@ -884,6 +900,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
     try {
       const queue = auth.addendum.listMandorReviewQueue(auth.actor, req.params.projectId);
       const unassigned = auth.addendum.listUnassignedIzinRequests(auth.actor, req.params.projectId);
+      await auth.save?.();
       res.json({ queue, unassigned });
     } catch (err) {
       handleRouteError(res, err);
@@ -907,6 +924,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
             typeof req.body?.expectedVersion === 'number' ? req.body.expectedVersion : undefined,
         }
       );
+      await auth.save?.();
       res.json(result);
     } catch (err) {
       handleRouteError(res, err);
@@ -934,6 +952,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
         req.params.projectId,
         { timezone, division }
       );
+      await auth.save?.();
       res.json(result);
     } catch (err) {
       handleRouteError(res, err);
@@ -952,6 +971,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
         modelVersionId: String(req.body?.modelVersionId ?? ''),
         areaId: String(req.body?.areaId ?? ''),
       });
+      await auth.save?.();
       res.json(result);
     } catch (err) {
       handleRouteError(res, err);
@@ -967,6 +987,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
         req.params.projectId,
         (req.body ?? {}) as Record<string, unknown>
       );
+      await auth.save?.();
       res.status(201).json(result);
     } catch (err) {
       handleRouteError(res, err);
@@ -985,6 +1006,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
         req.params.shareId,
         accessMode
       );
+      await auth.save?.();
       res.json(result);
     } catch (err) {
       handleRouteError(res, err);
@@ -1000,6 +1022,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
         req.params.projectId,
         req.params.shareId
       );
+      await auth.save?.();
       res.json(result);
     } catch (err) {
       handleRouteError(res, err);
@@ -1012,15 +1035,17 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
     try {
       const result = auth.addendum.resolveWorkspaceShare(auth.actor, req.params.shareId);
       res.setHeader('Cache-Control', 'private, no-store');
+      await auth.save?.();
       res.json(result);
     } catch (err) {
       handleRouteError(res, err);
     }
   });
 
-  app.get('/api/public/workspace/shares/:token', (req, res) => {
+  app.get('/api/public/workspace/shares/:token', async (req, res) => {
     try {
-      const result = defaultAddendumService.resolvePublicWorkspaceShare(req.params.token);
+      const service=defaultSupabaseAdmin?(await fieldStore(defaultSupabaseAdmin,undefined,req.params.token)).service:activeAddendum;
+      const result = service.resolvePublicWorkspaceShare(req.params.token);
       res.setHeader('Cache-Control', 'no-store');
       res.json(result);
     } catch (err) {

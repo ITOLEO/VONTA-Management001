@@ -176,6 +176,22 @@ export class VontaAddendumService {
     this.nowFn = nowFn;
   }
 
+  snapshot(){
+    return {records:[...this.records],requests:[...this.izinRequests],byShift:[...this.izinByObligation],
+      photos:[...this.evidenceBlobs].map(([id,v])=>({id,meta:v.meta,data:v.buffer.toString('base64')})),
+      history:this.attendanceHistory,shares:[...this.workspaceShares.values()],audit:this.outputAuditLog,
+      grants:Object.fromEntries([...this.members.values()].map(m=>[m.membershipId,{download:m.canDownloadWorkspaceView,share:m.canShareWorkspaceView,mandor:m.hasMandorGrant,division:m.division,team:m.teamId}]))};
+  }
+  restore(saved:ReturnType<VontaAddendumService['snapshot']>){
+    for(const [k,v] of saved.records)this.records.set(k,v);
+    for(const [k,v] of saved.requests)this.izinRequests.set(k,v);
+    for(const [k,v] of saved.byShift)this.izinByObligation.set(k,v);
+    for(const p of saved.photos)this.evidenceBlobs.set(p.id,{meta:p.meta,buffer:Buffer.from(p.data,'base64')});
+    for(const share of saved.shares)this.workspaceShares.set(share.id,share);
+    this.attendanceHistory.push(...saved.history);
+    this.outputAuditLog.push(...saved.audit);
+  }
+
   /** Test/runtime clock injection for deterministic boundary testing */
   setClock(nowFn: () => Date): void {
     this.nowFn = nowFn;
