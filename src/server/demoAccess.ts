@@ -223,6 +223,12 @@ export function sampleAccessRouter(client: SupabaseClient | null, deploymentKey?
     next();
   });
 
+  router.post('/project-created',async(req,res)=>{
+    if(!client||!isSameOriginRequest(req)||readDemoFromCookie(req,key)?.role!=='architect'){res.sendStatus(403);return}
+    if(!/^[a-f0-9-]{36}$/.test(req.body?.id)){res.sendStatus(400);return}
+    const {error}=await client.from('demo_project_events').upsert({id:req.body.id},{ignoreDuplicates:true});
+    res.sendStatus(error?503:204);
+  });
   router.post('/blueprint-review', async (req, res) => {
     if (!isSameOriginRequest(req) || req.headers['content-type']?.split(';')[0] !== 'application/json') {
       res.status(403).json({ message: 'Open this form in VONTA.' });

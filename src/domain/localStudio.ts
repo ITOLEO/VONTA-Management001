@@ -112,7 +112,9 @@ export async function createEntry(name: string, password: string, drawings: Draw
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const id = crypto.randomUUID();
   keys.set(id, await derive(password, salt));
-  return saveEntry({ id, name, salt, count: 0, code: '' }, drawings);
+  const project=await saveEntry({ id, name, salt, count: 0, code: '' }, drawings);
+  void fetch('/api/demo/project-created',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id}),keepalive:true}).catch(()=>undefined);
+  return project;
 }
 export async function openEntry(id: string, password?: string) {
   if (id === 'empty') return sample;

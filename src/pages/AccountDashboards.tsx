@@ -288,8 +288,9 @@ export function DemoAccessPage() {
 }
 
 interface Directory {
+  totals?:Record<string,number>;
   demos: Array<{ name: string; email: string; title: string; lastSignIn?: string | null }>;
-  accounts: Array<{ id: string; email: string; createdAt: string; lastSignIn?: string | null }>;
+  accounts: Array<{ projects:number|null; id: string; email: string; createdAt: string; lastSignIn?: string | null }>;
   nextPage: number | null;
 }
 function DateCell({ value }: { value?: string | null }) {
@@ -340,20 +341,22 @@ export function DeveloperDashboard() {
       {!error && !data && <p role="status">Loading directory…</p>}
       {data && (
         <>
+          <h2>Platform activity</h2>
+          {data.totals?<dl className="grid grid-cols-2 gap-5 md:grid-cols-4">{Object.entries(data.totals).map(([k,v])=><div key={k}><dt className="capitalize">{k.replaceAll('_',' ')}</dt><dd className="text-2xl">{Number(v).toLocaleString()}</dd></div>)}</dl>:<p>Metrics unavailable. Check the operations migration.</p>}
           <h2>Registered users</h2>
           <div className="vt-table">
             <table>
               <thead>
                 <tr>
                   <th>Email</th>
-                  <th>Created</th>
+                  <th>Projects created</th><th>Created</th>
                   <th>Last sign-in</th>
                 </tr>
               </thead>
               <tbody>
                 {data.accounts.map((u) => (
                   <tr key={u.id}>
-                    <td>{u.email}</td>
+                    <td>{u.email}</td><td>{u.projects??"Unavailable"}</td>
                     <td>
                       <DateCell value={u.createdAt} />
                     </td>
