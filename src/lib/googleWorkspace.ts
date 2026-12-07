@@ -119,3 +119,91 @@ export async function saveDriveBrief(brief: ProjectBrief) {
   const data = await res.json();
   return 'https://drive.google.com/open?id=' + encodeURIComponent(data.id);
 }
+
+const pickerKey = import.meta.env.VITE_GOOGLE_PICKER_API_KEY;
+const appId = import.meta.env.VITE_GOOGLE_APP_ID;
+export const pickerConfigured = Boolean(googleConfigured && pickerKey && appId);
+type PickerResult = { action: string; docs?: { id: string; name: string; mimeType: string }[] };
+interface PickerBuilder {
+  setAppId(value: string): PickerBuilder;
+  setOAuthToken(value: string): PickerBuilder;
+  setDeveloperKey(value: string): PickerBuilder;
+  addView(view: string): PickerBuilder;
+  setCallback(callback: (data: PickerResult) => void): PickerBuilder;
+  build(): { setVisible(visible: boolean): void };
+}
+type PickerWindow = Window & {
+  gapi?: {
+    load: (
+      name: string,
+      options: {
+        callback: () => void;
+        onerror: () => void;
+        timeout: number;
+        ontimeout: () => void;
+      },
+    ) => void;
+  };
+  google?: { picker?: { PickerBuilder: new () => PickerBuilder } };
+};
+const host = window as PickerWindow;
+let pickerLoader: Promise<void> | undefined;
+export async function preparePicker() {
+  if (!pickerConfigured) throw Error('Google Drive Picker is not configured.');
+  await prepareGoogle();
+  if (host.google?.picker) return;
+  await (pickerLoader ??= new Promise<void>((resolve, reject) => {
+    const fail = () => {
+      pickerLoader = undefined;
+      reject(Error('Could not load Google Picker.'));
+    };
+    const load = () =>
+      host.gapi?.load('picker', {
+        callback: resolve,
+        onerror: fail,
+        timeout: 15000,
+        ontimeout: fail,
+      });
+    if (host.gapi) return load();
+    const script = document.createElement('script');
+    script.src = 'https://apis.google.com/js/api.js';
+    script.onload = load;
+    script.onerror = fail;
+    document.head.append(script);
+  }));
+}
+export async function pickDrawing() {
+  const token = await authorize('https://www.googleapis.com/auth/drive.file');
+  const picker = host.google?.picker;
+  if (!picker) throw Error('Google Picker is unavailable.');
+  const doc = await new Promise<NonNullable<PickerResult['docs']>[number] | undefined>(
+    (resolve) => {
+      new picker.PickerBuilder()
+        .setAppId(appId)
+        .setOAuthToken(token)
+        .setDeveloperKey(pickerKey)
+        .addView('all')
+        .setCallback((result) => {
+          if (result.action === 'picked') resolve(result.docs?.[0]);
+          if (result.action === 'cancel') resolve(undefined);
+        })
+        .build()
+        .setVisible(true);
+    },
+  );
+  if (!doc) return;
+  const native = doc.mimeType.startsWith('application/vnd.google-apps.');
+  const path = native ? '/export?mimeType=application%2Fpdf' : '?alt=media';
+  const response = await fetch(
+    'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(doc.id) + path,
+    { headers: { Authorization: 'Bearer ' + token } },
+  );
+  if (!response.ok)
+    throw Error(
+      'Drive cannot export this item. Choose a downloadable file, Doc, Sheet, Slide or Drawing.',
+    );
+  const blob = await response.blob();
+  return new File([blob], doc.name + (native ? '.pdf' : ''), {
+    type: native ? 'application/pdf' : blob.type,
+  });
+}

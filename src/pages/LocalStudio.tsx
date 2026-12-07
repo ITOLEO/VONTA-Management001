@@ -1,9 +1,18 @@
+import { PasswordStrength } from '../components/PasswordStrength';
+import { PasswordField } from '../components/PasswordField';
+import { Button } from '../components/Button';
+import { FileDropzone } from '../components/FileDropzone';
+import { PlanSources } from '../components/PlanSources';
+import { PlanAnalysis, generatePlan } from '../components/PlanAnalysis';
+import { useAuth } from '../context/AuthContext';
+import { validateCalibration } from '../domain/blueprintGeometry';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { FileUp, Box, ArrowLeft } from 'lucide-react';
 import {
   createEntry,
-  manualModel,
+  drawingModel,
+  drawingCalibration,
   openEntry,
   saveEntry,
   type Drawing,
@@ -14,8 +23,7 @@ import { OrbitableModelPreview } from '../components/OrbitableModelPreview';
 import { SheetFields } from '../components/SheetFields';
 
 const input = 'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5';
-const primary =
-  'inline-flex items-center justify-center gap-2 rounded-full bg-[#a64011] px-5 py-2.5 font-semibold text-white disabled:opacity-50';
+
 const dimensions = {
   page: 'Page',
   width: 'Width (mm)',
@@ -63,6 +71,10 @@ export default function LocalStudioRoute() {
 }
 function LocalStudio() {
   const { id = 'new', tab } = useParams();
+  const { accessToken } = useAuth();
+  const [passwordValue, setPasswordValue] = useState('');
+  const [analysis, setAnalysis] = useState('idle');
+  const [manual, setManual] = useState(false);
   const create = id === 'new';
   const navigate = useNavigate();
   const [project, setProject] = useState<Project | null>();
@@ -115,6 +127,8 @@ function LocalStudio() {
       const name = String(values.get('name')).trim();
       if (!name) throw Error('Enter a project name.');
       if (password !== values.get('confirm')) throw Error('Project passwords must match.');
+      if (!empty && !files.length) throw Error('Choose a file or select Start empty.');
+      if (password.length < 8) throw Error('Use at least 8 characters.');
       const items = empty ? [] : await Promise.all(files.map(readDrawing));
       if (new Set(items.map((item) => item.data)).size !== items.length)
         throw Error('Remove duplicate files before continuing.');
@@ -124,6 +138,8 @@ function LocalStudio() {
   }
   async function add(file: File) {
     if (!project) return;
+    setAnalysis('idle');
+    setManual(false);
     const next = await readDrawing(file);
     if (drawings.some((item) => item.data === next.data))
       throw Error('This file already exists in the project.');
@@ -143,8 +159,33 @@ function LocalStudio() {
       if (!project) return;
       if (!draft.code.trim() || !draft.info.title.trim() || !draft.revision.trim())
         throw Error('Enter a title, sheet code and revision.');
-      if (generate) manualModel(draft);
-      const updated = { ...draft, generated: generate };
+      const updated: Drawing = {
+        ...draft,
+        generated: generate,
+        proposal: undefined,
+        reviewedPage: analysis === 'ready' ? draft.page : draft.reviewedPage,
+      };
+      if (generate) {
+        if (analysis === 'loading' || analysis === 'blocked')
+          throw Error('Select a valid floor plan before generating.');
+        const calibration = drawingCalibration(draft);
+        const errors = validateCalibration(calibration);
+        if (errors.length) throw Error(errors[0]);
+        if (!manual) {
+          updated.proposal = await generatePlan(
+            {
+              fileName: draft.fileName,
+              base64Data: draft.data.split(',')[1],
+              planPage: draft.page,
+            },
+            accessToken,
+            { sheetCode: draft.code, areaName: draft.info.floor || draft.info.title, calibration },
+          );
+        }
+        drawingModel(updated);
+      }
+      setManual(false);
+      setAnalysis('idle');
       const list = drawings.some((item) => item.id === draft.id)
         ? drawings.map((item) => (item.id === draft.id ? updated : item))
         : [...drawings, updated];
@@ -156,6 +197,7 @@ function LocalStudio() {
     });
   }
   const draft = sheet ?? (tab === 'review' ? current : undefined);
+  const model = current?.generated && !draft ? drawingModel(current) : null;
   return (
     <div className="min-h-screen bg-white text-sm text-[#1b2a4a]">
       <header className="flex flex-wrap items-center gap-6 border-b border-slate-200 px-6 py-4">
@@ -172,6 +214,8 @@ function LocalStudio() {
                 to={base + (i ? '/spatial' : '')}
                 onClick={() => {
                   setSheet(undefined);
+                  setAnalysis('idle');
+                  setManual(false);
                   setError('');
                 }}
               >
@@ -184,8 +228,8 @@ function LocalStudio() {
       <main className="mx-auto max-w-7xl p-5 md:p-10">
         <p className="mb-5 text-slate-600">
           {id === 'empty'
-            ? 'Empty demo · resets when you leave this project.'
-            : 'Local demo · project files stay in this browser. Use a private account for shared projects.'}
+            ? 'Empty demo · resets on exit. PDF, DXF and image uploads are sent to Gemini for analysis.'
+            : 'Local demo · drawings are saved in this browser. PDF, DXF and image uploads are sent to Gemini for analysis.'}
         </p>
         {error && (
           <div
@@ -206,55 +250,74 @@ function LocalStudio() {
                 <input name="name" required maxLength={100} className={input} />
               </label>
             )}
-            <label className="block">
-              Project password
-              <input
-                required
-                type="password"
-                minLength={8}
-                name="password"
-                autoComplete={create ? 'new-password' : 'current-password'}
-                className={input}
-              />
-            </label>
-            {create && (
+            {create ? (
               <>
-                <label className="block">
-                  Confirm password
-                  <input
-                    required
-                    name="confirm"
-                    type="password"
-                    autoComplete="new-password"
-                    className={input}
-                  />
-                </label>
-                <div className="flex gap-6">
+                <PasswordStrength
+                  label="Project password"
+                  name="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={passwordValue}
+                  onValueChange={setPasswordValue}
+                  showSuggest
+                  placeholder="Minimum 8 characters"
+                />
+                <PasswordField
+                  label="Confirm password"
+                  required
+                  name="confirm"
+                  autoComplete="new-password"
+                  placeholder="Re-enter project password"
+                />
+                <div className="flex gap-2" role="group" aria-label="Starting point">
                   {['Upload blueprint', 'Start empty'].map((title, i) => (
-                    <label key={title}>
-                      <input type="radio" checked={empty === !!i} onChange={() => setEmpty(!!i)} />{' '}
+                    <Button
+                      key={title}
+                      type="button"
+                      variant={empty === !!i ? 'navy' : 'secondary'}
+                      aria-pressed={empty === !!i}
+                      onClick={() => {
+                        setEmpty(!!i);
+                        setFiles([]);
+                      }}
+                    >
                       {title}
-                    </label>
+                    </Button>
                   ))}
                 </div>
                 {!empty && (
-                  <label className="block text-slate-600">
-                    {sourceHelp}
-                    <input
-                      type="file"
+                  <>
+                    <FileDropzone
                       multiple
-                      required
+                      maxFiles={12}
                       accept={acceptedSources}
-                      className={input}
-                      onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+                      maxSize={12 * 1024 * 1024}
+                      onFilesChange={setFiles}
+                      label="Upload blueprints"
+                      description={sourceHelp}
+                      note="Use one sheet per file. Online analysis supports up to 3 MB per sheet."
                     />
-                  </label>
+                    <PlanSources onFile={(file) => setFiles([file])} />
+                    {files.length > 0 && (
+                      <p className="break-words">
+                        Selected for review · {files.map((file) => file.name).join(', ')}
+                      </p>
+                    )}
+                  </>
                 )}
               </>
+            ) : (
+              <PasswordField
+                label="Project password"
+                required
+                name="password"
+                autoComplete="current-password"
+              />
             )}
-            <button className={primary} disabled={busy}>
+            <Button type="submit" loading={busy}>
               {create ? (empty ? 'Create empty project' : 'Create & review') : 'Unlock project'}
-            </button>
+            </Button>
           </form>
         ) : !project ? (
           <p>Opening project…</p>
@@ -286,60 +349,141 @@ function LocalStudio() {
                 )}
               </div>
               <p className="mt-4 text-slate-600">
-                Enter verified measurements. The local 3D preview builds a rectangular perimeter
-                from your dimensions. Interior details stay in the sheet notes.
+                Check the floor plan, page and measurements. Gemini proposes walls, partitions,
+                rooms and openings. Check the resulting 3D preview against the source before use.
               </p>
             </section>
-            <section className="space-y-5">
-              <div className="grid grid-cols-2 gap-3">
-                {(['code', 'revision'] as const).map((key) => (
-                  <label key={key}>
-                    {key === 'code' ? 'Sheet code' : 'Revision'}
-                    <input
-                      required
-                      className={input}
-                      value={draft[key]}
-                      onChange={(e) => setSheet({ ...draft, [key]: e.target.value })}
-                    />
-                  </label>
-                ))}
-              </div>
-              <SheetFields info={draft.info} change={(info) => setSheet({ ...draft, info })} />
-              <h2 className="font-semibold">Model dimensions</h2>
-              <div className="grid grid-cols-2 gap-3">
-                {(Object.keys(dimensions) as (keyof typeof dimensions)[]).map((key) => (
-                  <label key={key}>
-                    {dimensions[key]}
-                    <input
-                      required
-                      type="number"
-                      min={['width', 'depth'].includes(key) ? 1500 : key === 'height' ? 1800 : 1}
-                      max={key === 'exterior' || key === 'interior' ? 1000 : 1000000}
-                      className={input}
-                      value={draft[key] || ''}
-                      onChange={(e) => setSheet({ ...draft, [key]: Number(e.target.value) })}
-                    />
-                  </label>
-                ))}
-              </div>
-              <div className="flex gap-4">
-                <button disabled={busy} formNoValidate value="save">
-                  Save draft
-                </button>
-                <button disabled={busy} className={primary} value="generate">
-                  <Box size={17} /> Generate 3D
-                </button>
-              </div>
-            </section>
+            <div>
+              <PlanAnalysis
+                key={draft.id}
+                token={accessToken}
+                source={{
+                  fileName: draft.fileName,
+                  base64Data: draft.data.split(',')[1],
+                  planPage: draft.page,
+                }}
+                auto={draft.reviewedPage !== draft.page}
+                onState={setAnalysis}
+                apply={({ info, sizes, code, revision }) => {
+                  const { width, depth, height, exterior, interior } = sizes;
+                  setSheet({
+                    ...draft,
+                    info: { ...draft.info, ...info },
+                    code: code || draft.code,
+                    revision: revision || draft.revision,
+                    width: width ?? draft.width,
+                    depth: depth ?? draft.depth,
+                    height: height ?? draft.height,
+                    exterior: exterior ?? draft.exterior,
+                    interior: interior ?? draft.interior,
+                  });
+                }}
+              />
+              <fieldset disabled={busy || analysis === 'loading'} className="space-y-5">
+                <div className="grid grid-cols-2 gap-3">
+                  {(['code', 'revision'] as const).map((key) => (
+                    <label key={key}>
+                      {key === 'code' ? 'Sheet code' : 'Revision'}
+                      <input
+                        required
+                        className={input}
+                        value={draft[key]}
+                        onChange={(e) => setSheet({ ...draft, [key]: e.target.value })}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <SheetFields info={draft.info} change={(info) => setSheet({ ...draft, info })} />
+                <h2 className="font-semibold">Model dimensions</h2>
+                <div className="grid grid-cols-2 gap-3">
+                  {(Object.keys(dimensions) as (keyof typeof dimensions)[]).map((key) => (
+                    <label
+                      key={key}
+                      hidden={key === 'page' && sourceType(draft.fileName) !== 'application/pdf'}
+                    >
+                      {dimensions[key]}
+                      <input
+                        required
+                        type="number"
+                        min={['width', 'depth'].includes(key) ? 1500 : key === 'height' ? 1800 : 1}
+                        max={key === 'exterior' || key === 'interior' ? 1000 : 1000000}
+                        className={input}
+                        value={draft[key] || ''}
+                        onChange={(e) => {
+                          const value = Number(e.target.value);
+                          setSheet(
+                            key === 'page'
+                              ? {
+                                  ...draft,
+                                  page: value,
+                                  reviewedPage: undefined,
+                                  info: sheetInfo(draft.fileName),
+                                  width: 0,
+                                  depth: 0,
+                                  height: 0,
+                                  exterior: 0,
+                                  interior: 0,
+                                  code: sheetInfo(draft.fileName).title,
+                                  revision: 'R00',
+                                }
+                              : { ...draft, [key]: value },
+                          );
+                        }}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={manual}
+                    onChange={(e) => setManual(e.target.checked)}
+                  />
+                  Manual perimeter only · no AI interiors
+                </label>
+                <div className="flex gap-4">
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    disabled={busy}
+                    formNoValidate
+                    value="save"
+                  >
+                    Save draft
+                  </Button>
+                  <Button
+                    type="submit"
+                    loading={busy}
+                    disabled={
+                      analysis === 'blocked' ||
+                      (!manual &&
+                        sourceType(draft.fileName) === 'application/octet-stream' &&
+                        !/\.dxf$/i.test(draft.fileName))
+                    }
+                    value="generate"
+                  >
+                    <Box size={17} /> {manual ? 'Build perimeter' : 'Generate 3D'}
+                  </Button>
+                </div>
+              </fieldset>
+            </div>
           </form>
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-4">
               <h1 className="text-3xl font-semibold">{workspace ? 'Workspace' : project.name}</h1>
-              <label className={primary + ' cursor-pointer'}>
+              <Button
+                type="button"
+                onClick={() => document.getElementById('studio-upload')?.click()}
+                disabled={busy}
+              >
+                <FileUp size={17} />
+                Upload blueprint
+              </Button>
+              <label hidden>
                 <FileUp size={17} /> Upload blueprint
                 <input
-                  className="sr-only"
+                  id="studio-upload"
                   disabled={busy}
                   type="file"
                   accept={acceptedSources}
@@ -373,20 +517,51 @@ function LocalStudio() {
                 <section>
                   <div className="mb-4 flex justify-between">
                     <h2 className="text-xl font-semibold">{current.info.title}</h2>
-                    <button className="text-orange-800" onClick={() => setSheet(current)}>
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setAnalysis('idle');
+                        setManual(false);
+                        setSheet(current);
+                      }}
+                    >
                       Edit specifications
-                    </button>
+                    </Button>
                   </div>
-                  {current.generated ? (
+                  {current.generated && (
+                    <p className="mb-3 text-slate-600">
+                      {current.proposal
+                        ? current.proposal.walls.length +
+                          ' walls · ' +
+                          current.proposal.rooms.length +
+                          ' rooms · ' +
+                          current.proposal.openings.length +
+                          ' openings · Review required'
+                        : 'Manual perimeter only'}
+                    </p>
+                  )}
+                  {model && (
+                    <p className="mb-2 text-sm">
+                      Model span {model.footprintWidthMm} × {model.footprintDepthMm} mm · Entered
+                      dimensions {current.width} × {current.depth} mm
+                    </p>
+                  )}
+                  {model ? (
                     <OrbitableModelPreview
-                      elements={manualModel(current).elements}
+                      elements={model.elements}
                       label={current.code}
                       heightClass="h-[57vh]"
                     />
                   ) : (
-                    <button className={primary} onClick={() => setSheet(current)}>
+                    <Button
+                      onClick={() => {
+                        setAnalysis('idle');
+                        setManual(false);
+                        setSheet(current);
+                      }}
+                    >
                       Review before generating 3D
-                    </button>
+                    </Button>
                   )}
                 </section>
               </div>
@@ -399,6 +574,7 @@ function LocalStudio() {
                   blueprint to review it here.
                 </p>
                 <p className="max-w-xl text-slate-600">{sourceHelp}</p>
+                <PlanSources onFile={(file) => void run(() => add(file))} />
               </section>
             )}
           </>

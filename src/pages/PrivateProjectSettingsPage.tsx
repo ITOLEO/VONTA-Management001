@@ -1195,7 +1195,7 @@ export function PrivateProjectSettingsPage() {
                               size="sm"
                               onClick={() => openReplaceModalForBlueprint(matchedBp)}
                             >
-                              Replace blueprint
+                              Edit specifications / replace
                             </Button>
                             <Button
                               type="button"
@@ -1260,7 +1260,7 @@ export function PrivateProjectSettingsPage() {
                         variant="secondary"
                         onClick={() => openReplaceModalForBlueprint(selectedDangerBlueprint)}
                       >
-                        Replace blueprint
+                        Edit specifications / replace
                       </Button>
                       <Button
                         type="button"

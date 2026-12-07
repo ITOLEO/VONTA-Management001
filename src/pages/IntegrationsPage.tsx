@@ -107,7 +107,7 @@ export function IntegrationsPage({ mode = 'public' }: { mode?: 'public' | 'sampl
           <p>
             Install the extension through Extension Manager. Under Extensions, choose{' '}
             <b>VONTA — Prepare plan for AutoCAD</b>. Export a full-scale DWG or DXF using File →
-            Export → 2D Graphic.
+            Export → 2D Graphic. For direct upload, hide the roof and upper levels, show dimensions and choose VONTA — Export visible plan PNG.
           </p>
           <a className="vt-under" href="/plugins/vonta-plan.rbz" download>
             Download SketchUp extension
@@ -118,7 +118,7 @@ export function IntegrationsPage({ mode = 'public' }: { mode?: 'public' | 'sampl
           <p>
             Open the CAD drawing, add dimensions, and select the sheet layout. On Windows, load the
             VONTA routine with APPLOAD. Run <b>VONTAPDF</b> to plot a PDF. On macOS, plot the layout
-            to PDF from the Print dialog.
+            to PDF from the Print dialog. Alternatively, save the 2D floor plan as ASCII DXF with model-space linework.
           </p>
           <a className="vt-under" href="/plugins/vonta-sheet.lsp" download>
             Download AutoCAD routine

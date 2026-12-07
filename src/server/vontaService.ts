@@ -1047,7 +1047,7 @@ export class VontaDomainService {
     job: ProcessingJobRecord,
     base64Data: string
   ): Promise<ProcessingJobRecord> {
-    if (asset.mimeType === 'application/octet-stream') {
+    if (asset.mimeType === 'application/octet-stream' && !/\.dxf$/i.test(asset.fileName)) {
       const manual: ProcessingJobRecord = {
         ...job, status: 'needs_input', updatedAt: this.nowFn().toISOString(),
       };

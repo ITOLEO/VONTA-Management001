@@ -7,11 +7,7 @@ import {
 } from '../utils/vontaAiModeration';
 
 const rawEnvModel = process.env.GEMINI_MODEL?.trim();
-export const VONTA_AI_CHAT_MODEL =
-  rawEnvModel && rawEnvModel !== 'gemini-3.5-flash-lite'
-    ? rawEnvModel
-    : 'gemini-3.1-flash-lite';
-const FALLBACK_TEXT_MODEL = 'gemini-4-hydrogen';
+export const VONTA_AI_CHAT_MODEL = rawEnvModel || 'gemini-3.5-flash-lite';
 
 export interface VontaAiHistoryTurn {
   role: 'user' | 'assistant';
@@ -186,10 +182,7 @@ export class GeminiVontaAiService implements VontaAiChatProvider {
     ].join('\n');
 
     let rawJsonText = '';
-    const modelsToTry =
-      VONTA_AI_CHAT_MODEL === FALLBACK_TEXT_MODEL
-        ? [VONTA_AI_CHAT_MODEL]
-        : [VONTA_AI_CHAT_MODEL, FALLBACK_TEXT_MODEL];
+    const modelsToTry = [VONTA_AI_CHAT_MODEL];
 
     let lastErr: unknown = null;
     for (let i = 0; i < modelsToTry.length; i++) {

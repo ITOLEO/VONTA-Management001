@@ -19,10 +19,12 @@ Use Node 24 and npm. Run `npm ci`, then `npm run dev`. Run `npm run lint`, `npm 
 | SUPABASE_SECRET_KEY | Server verification, private storage, and the developer directory |
 | GEMINI_API_KEY | Server-side blueprint extraction |
 | GEMINI_MODEL | Blueprint model ID. The default is gemini-3.5-flash-lite |
-| GOOGLE_CLIENT_ID | Optional public web OAuth client ID for Gmail drafts and Drive exports |
+| GOOGLE_CLIENT_ID | Web OAuth client ID for Gmail drafts, Drive imports and exports |
+| VITE_GOOGLE_APP_ID | Google Cloud project number for Picker |
+| VITE_GOOGLE_PICKER_API_KEY | Public browser key restricted to Google Picker API and the deployed origins |
 
 4. In Supabase Auth, set the site URL to the deployed origin. Allow that origin with `/auth/callback` and `/auth/reset-password`. Configure email delivery for verification and recovery.
-5. For the Google connection, enable the Gmail and Drive APIs. Configure the OAuth consent screen and the deployed origin under authorized JavaScript origins. Request `gmail.compose` for a draft and `drive.file` for a new handoff file. A workspace administrator or Google may require app verification. Users approve each connection in the browser. The application keeps Google access tokens in memory.
+5. For the Google connection, enable the Gmail, Picker and Drive APIs. Configure the OAuth consent screen and the deployed origin under authorized JavaScript origins. Request `gmail.compose` for a draft and `drive.file` for user-selected files and a new handoff file. A workspace administrator or Google may require app verification. Users approve each connection in the browser. The application keeps Google access tokens in memory.
 6. Assign the official developer to a verified Supabase Auth account. In a trusted administrator session, set `app_metadata.vonta_platform_role` to `developer` for that account. Preserve existing metadata. Refresh the session. The Administration link appears in the landing page footer. The official route is `/admin`. Its API verifies the bearer token and the server-controlled claim on every directory request.
 
 ## Demo accounts
@@ -39,6 +41,14 @@ Open `/demo/access`. All six sample accounts use the public demo password `demo1
 | admin-demo | admin-demo@demo.vonta.example |
 
 A demo cookie grants access to sample data only. Production accounts use Supabase Auth and active project memberships. All Vercel function instances in one deployment accept the same sample session, even before you configure Supabase. The build generates a private sample signer outside the web assets. Local development uses a temporary signer.
+
+## Blueprint review
+
+Use a private session or enter the architect demo. Select a dimensioned sheet. VONTA sends PDF, PNG, JPG or supported ASCII DXF to Gemini. Use a single sheet up to 3 MB for automatic field suggestions. For PDFs, select the correct page. The full document goes to the provider. Check the proposed values. Supply missing dimensions in mm. The application uses the reviewed width, depth, wall heights and wall thicknesses to request geometry. Check room boundaries and openings against the source before publishing. Text schedules provide context for extraction. They do not create dedicated plumbing or electrical models.
+
+In Project settings, select Edit specifications / replace, then Edit saved specifications. This retrieves the original private file. Publish a new revision after checking the affected pins. The previous version stays in history. Local demo changes are stored in this browser. Site B resets on exit.
+
+For SketchUp, hide higher levels and the roof. Show dimensions and use Extensions → VONTA — Export visible plan PNG. The extension restores the camera. For AutoCAD use the plotted PDF or a 2D ASCII DXF. The DXF reader uses model-space primitives, not arbitrary block definitions. Explode blocks in a copy or use PDF for complex drawings. DWG and SKP files are reference attachments. For Google Drive, use Import from Drive. Docs, Sheets, Slides and Drawings are exported as PDF with the user's permission. Select a single floor plan before generating.
 
 ## Project workflows
 

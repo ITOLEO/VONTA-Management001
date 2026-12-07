@@ -1893,6 +1893,7 @@ export const SpatialViewport3D = forwardRef<SpatialViewportHandle, SpatialViewpo
 
         const mesh = new THREE.Mesh(geo, mat);
         mesh.position.set(box.center.x, box.center.y, box.center.z);
+        mesh.rotation.y = box.rotationY ?? 0;
         mesh.userData.elementId = element.id;
         mesh.userData.boxKind = box.kind;
 

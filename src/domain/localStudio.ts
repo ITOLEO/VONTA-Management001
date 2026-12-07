@@ -24,6 +24,8 @@ export interface Drawing {
   exterior: number;
   interior: number;
   generated: boolean;
+  reviewedPage?: number;
+  proposal?: import('./accountTypes').BlueprintGeometryProposal;
 }
 interface RecordData extends DemoEntry {
   salt?: Uint8Array<ArrayBuffer>;
@@ -122,8 +124,11 @@ export async function openEntry(id: string, password?: string) {
   keys.set(id, key);
   return { ...row, drawings: JSON.parse(new TextDecoder().decode(bytes)) as Drawing[] };
 }
-export function manualModel(d: Drawing) {
-  const calibration = {
+export function drawingCalibration(d: Drawing) {
+  return {
+    specifications: d.info,
+    footprintWidthMm: d.width,
+    footprintDepthMm: d.depth,
     unit: 'mm' as const,
     pointA: { x: 0, y: 0 },
     pointB: { x: 1, y: 0 },
@@ -135,13 +140,18 @@ export function manualModel(d: Drawing) {
     exteriorWallMm: d.exterior,
     interiorWallMm: d.interior,
   };
-  const proposal = createBlankCalibratedFootprintProposal(
-    calibration,
-    d.width,
-    d.depth,
-    d.info.floor || d.info.title,
-  );
-  proposal.openings = [];
+}
+export function drawingModel(d: Drawing) {
+  const calibration = drawingCalibration(d);
+  const proposal =
+    d.proposal ??
+    createBlankCalibratedFootprintProposal(
+      calibration,
+      d.width,
+      d.depth,
+      d.info.floor || d.info.title,
+    );
+  if (!d.proposal) proposal.openings = [];
   return buildDeterministicAreaModel({
     versionId: d.id,
     areaId: d.id,

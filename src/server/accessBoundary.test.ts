@@ -231,6 +231,10 @@ test('Architect demo activates directly only after SQL migration tables and auth
   const cookie = 'vonta_sample=' + enterRes.cookies.vonta_sample.value;
   assert.equal(enterRes.cookies.vonta_sample.options.httpOnly, true);
 
+  const reviewUrl='/api/demo/blueprint-review';
+  const headers = {'content-type':'application/json'};
+  assert.equal((await callApp(migratedApp,reviewUrl,'POST',{},headers)).statusCode,401);
+  assert.equal((await callApp(migratedApp,reviewUrl,'POST',{},{...headers,cookie})).statusCode,400);
   const sessionRes = await callApp(migratedApp, '/api/demo/session', 'GET', {}, { cookie });
   assert.deepEqual(sessionRes._getJSONData(), { role: 'architect', migrationReady: true });
 

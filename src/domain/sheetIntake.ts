@@ -54,7 +54,7 @@ export function sourceType(name: string) {
   return extension && Object.hasOwn(sourceTypes, extension) ? sourceTypes[extension] : '';
 }
 export const sourceHelp =
-  'PDF, PNG, JPG · AutoCAD DWG / DXF · SketchUp SKP / LayOut · Google Workspace exports. For a visual plan, export a scaled PDF. Native files and cloud shortcuts require manual dimensions.';
+  'Gemini reads PDF, JPG, PNG and 2D ASCII DXF. Plot DWG to PDF or export a SketchUp plan to PNG. Other native files are references only.';
 export const sheetFields = {
   title: 'Drawing title',
   discipline: 'Discipline',

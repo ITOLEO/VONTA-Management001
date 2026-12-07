@@ -27,6 +27,7 @@ export interface Vec3 {
 }
 
 export interface BuildingBoxSpec {
+  rotationY?: number;
   id: string;
   elementId: string;
   kind: 'wall' | 'slab' | 'frame' | 'glass' | 'door_leaf';

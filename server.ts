@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isProjectLead } from './src/domain/accountTypes.ts';
 import 'dotenv/config';
+import { planReview } from './src/server/planReview.ts';
 import { sampleAccessRouter } from './src/server/demoAccess.ts';
 import { demoAccounts, isDeveloper } from './src/domain/demoAccounts.ts';
 import express, { type Request, type Response } from 'express';
@@ -229,6 +230,18 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
   }
 
   app.use('/api/demo', sampleAccessRouter(defaultSupabaseAdmin, options?.demoSigningKey));
+  app.post('/api/blueprint-review', async (req, res) => {
+    if (!req.is('application/json') || req.get('sec-fetch-site') === 'cross-site') {
+      res.status(403).json({ message: 'Open this form in VONTA.' });
+      return;
+    }
+    try {
+      const auth = await requireAuthenticatedActor(req, res);
+      if (auth) await planReview(req, res, auth.actor.userId);
+    } catch {
+      if (!res.headersSent) res.status(500).json({ message: 'Cannot analyze this file right now.' });
+    }
+  });
   app.get('/api/admin/directory', async (req, res) => {
     res.setHeader('Cache-Control', 'private, no-store');
     try {

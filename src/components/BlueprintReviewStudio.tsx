@@ -1,3 +1,5 @@
+import { PlanAnalysis } from './PlanAnalysis';
+import { PlanSources } from './PlanSources';
 import { acceptedSources, sourceType, sourceHelp, sheetInfo } from '../domain/sheetIntake';
 import { SheetFields } from './SheetFields';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -102,19 +104,24 @@ export function BlueprintReviewStudio({
   onCancel,
 }: BlueprintReviewStudioProps) {
   const [specifications, setSpecifications] = useState(() => sheetInfo(''));
+  const [analysis, setAnalysis] = useState('idle');
+  const [restored, setRestored] = useState(false);
+  const sourceSerial = useRef(0);
   const [confirmed, setConfirmed] = useState(false);
   // Form & upload state
   const [areaName, setAreaName] = useState(
-    targetAreaName || (mode === 'add-area' ? `Level ${(project.areas?.length ?? 1) + 1}` : 'Ground Floor')
+    targetAreaName ||
+      (mode === 'add-area' ? `Level ${(project.areas?.length ?? 1) + 1}` : 'Ground Floor'),
   );
   const [isRegisteredInCommonFrame, setIsRegisteredInCommonFrame] = useState(mode === 'initial');
   const [sheetCode, setSheetCode] = useState(
-    replacesModelVersion?.sheetCode || (mode === 'add-area' ? `A-0${(project.areas?.length ?? 1) + 1}` : 'A-01')
+    replacesModelVersion?.sheetCode ||
+      (mode === 'add-area' ? `A-0${(project.areas?.length ?? 1) + 1}` : 'A-01'),
   );
   const [revision, setRevision] = useState(
     mode === 'replace' && replacesModelVersion
       ? `R0${Number(replacesModelVersion.revision.replace(/\D/g, '') || '0') + 1}`
-      : 'R00'
+      : 'R00',
   );
   const [planPage, setPlanPage] = useState(1);
 
@@ -148,7 +155,7 @@ export function BlueprintReviewStudio({
 
   // Manual geometry / correction editor state
   const [editingProposal, setEditingProposal] = useState<BlueprintGeometryProposal | null>(
-    initialJob?.proposal ?? null
+    initialJob?.proposal ?? null,
   );
   const [manualWidthMm, setManualWidthMm] = useState(0);
   const [manualDepthMm, setManualDepthMm] = useState(0);
@@ -197,9 +204,11 @@ export function BlueprintReviewStudio({
     };
   }, [accessToken, activeAsset?.id, localPreviewUrl]);
 
+  const useOverallSpan =
+    !localPreviewUrl && !knownLengthInput && manualWidthMm > 0 && manualDepthMm > 0;
   const knownLengthMm = useMemo(
     () => unitValueToMm(Number(knownLengthInput), unit),
-    [knownLengthInput, unit]
+    [knownLengthInput, unit],
   );
 
   const scaleResult = useMemo(
@@ -211,10 +220,39 @@ export function BlueprintReviewStudio({
         imageHeightPx,
         knownLengthMm,
       }),
-    [pointA, pointB, imageWidthPx, imageHeightPx, knownLengthMm]
+    [pointA, pointB, imageWidthPx, imageHeightPx, knownLengthMm],
   );
 
-  const processSelectedFile = async (file: File | null) => {
+  const processSelectedFile = async (file: File | null, saved?: BlueprintAssetRecord) => {
+    const serial = ++sourceSerial.current;
+    setAnalysis('idle');
+    setSelectedFile(null);
+    setFileBase64('');
+    setLocalPreviewUrl(null);
+    setRestored(Boolean(saved));
+    setConfirmed(false);
+    setPlanPage(saved?.planPage ?? 1);
+    setKnownLengthInput('');
+    setManualWidthMm(0);
+    setManualDepthMm(0);
+    setPointA({ x: 0.14, y: 0.22 });
+    setPointB({ x: 0.84, y: 0.22 });
+    setWallHeightMm(0);
+    setExteriorWallMm(0);
+    setInteriorWallMm(0);
+    if (saved) {
+      const cal = saved.calibration;
+      setPointA(cal.pointA);
+      setPointB(cal.pointB);
+      setUnit('mm');
+      setKnownLengthInput(String(cal.knownLengthMm));
+      setWallHeightMm(cal.wallHeightMm);
+      setExteriorWallMm(cal.exteriorWallMm);
+      setInteriorWallMm(cal.interiorWallMm);
+      setManualWidthMm(cal.footprintWidthMm ?? 0);
+      setManualDepthMm(cal.footprintDepthMm ?? 0);
+      setSheetCode(saved.sheetCode);
+    }
     setFileError(null);
     setSubmitError(null);
     if (!file) {
@@ -226,7 +264,7 @@ export function BlueprintReviewStudio({
 
     const mime = sourceType(file.name);
     file = new File([file], file.name, { type: mime });
-    setSpecifications(sheetInfo(file.name));
+    setSpecifications({ ...sheetInfo(file.name), ...saved?.calibration.specifications });
     setConfirmed(false);
     const check = validateBlueprintUploadFile({
       fileName: file.name,
@@ -243,6 +281,7 @@ export function BlueprintReviewStudio({
 
     try {
       const read = await readFileAsBase64AndDimensions(file);
+      if (serial !== sourceSerial.current) return;
       setSelectedFile(file);
       setFileBase64(read.base64Data);
       setLocalPreviewUrl(read.previewUrl);
@@ -250,19 +289,37 @@ export function BlueprintReviewStudio({
       setImageHeightPx(read.heightPx);
       submissionKeyRef.current = `sub-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     } catch (err) {
-      setFileError(err instanceof Error ? err.message : 'Failed to read blueprint file.');
+      if (serial === sourceSerial.current)
+        setFileError(err instanceof Error ? err.message : 'Failed to read blueprint file.');
     }
   };
 
+  async function editSavedSource(asset: BlueprintAssetRecord) {
+    const serial = ++sourceSerial.current;
+    try {
+      const response = await fetch(asset.privateFileUrl, {
+        headers: { Authorization: 'Bearer ' + accessToken },
+      });
+      if (!response.ok) throw Error();
+      const file = new File([await response.blob()], asset.fileName, { type: asset.mimeType });
+      if (serial === sourceSerial.current) await processSelectedFile(file, asset);
+    } catch {
+      if (serial === sourceSerial.current)
+        setFileError('Cannot open the saved drawing. Check your project access.');
+    }
+  }
   const handleCanvasCalibrationClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.min(0.98, Math.max(0.02, (e.clientX - rect.left) / rect.width));
     const y = Math.min(0.98, Math.max(0.02, (e.clientY - rect.top) / rect.height));
+    if (analysis === 'loading') return;
     if (placingPoint === 'A') {
       setPointA({ x, y });
+      setConfirmed(false);
       setPlacingPoint('B');
     } else {
       setPointB({ x, y });
+      setConfirmed(false);
       setPlacingPoint('A');
     }
   };
@@ -276,12 +333,15 @@ export function BlueprintReviewStudio({
       return;
     }
 
+    if (analysis === 'blocked' || analysis === 'loading') return;
     if (!confirmed || !specifications.title.trim()) {
       setSubmitError('Check the sheet title and confirm the specifications before processing.');
       return;
     }
     const calibration: BlueprintCalibration = {
       specifications,
+      footprintWidthMm: manualWidthMm || undefined,
+      footprintDepthMm: manualDepthMm || undefined,
       unit,
       pointA,
       pointB,
@@ -289,6 +349,17 @@ export function BlueprintReviewStudio({
       imageWidthPx,
       imageHeightPx,
       mmPerPixel: scaleResult.ok ? scaleResult.mmPerPixel : 0,
+      ...(useOverallSpan
+        ? {
+            unit: 'mm' as const,
+            pointA: { x: 0, y: 0 },
+            pointB: { x: 1, y: 0 },
+            knownLengthMm: manualWidthMm,
+            imageWidthPx: manualWidthMm,
+            imageHeightPx: manualDepthMm,
+            mmPerPixel: 1,
+          }
+        : {}),
       wallHeightMm,
       exteriorWallMm,
       interiorWallMm,
@@ -322,14 +393,14 @@ export function BlueprintReviewStudio({
           mode: mode === 'replace' ? 'replacement' : 'initial',
           replacesModelVersionId: replacesModelVersion?.id ?? null,
         },
-        (pct) => setUploadPercent(pct)
+        (pct) => setUploadPercent(pct),
       );
       setActiveJob(res.job);
       setEditingProposal(res.job.proposal ?? null);
       onProjectUpdated(res.project);
     } catch (err) {
       setSubmitError(
-        err instanceof ApiClientError ? err.message : 'Blueprint upload failed. Try again.'
+        err instanceof ApiClientError ? err.message : 'Blueprint upload failed. Try again.',
       );
     } finally {
       setUploading(false);
@@ -362,7 +433,7 @@ export function BlueprintReviewStudio({
       activeAsset.calibration,
       manualWidthMm,
       manualDepthMm,
-      manualRoomName.trim() || 'Main Space'
+      manualRoomName.trim() || 'Main Space',
     );
     starter.openings = [];
     setEditingProposal(starter);
@@ -384,7 +455,7 @@ export function BlueprintReviewStudio({
       onProjectUpdated(res.project);
     } catch (err) {
       setProposalError(
-        err instanceof ApiClientError ? err.message : 'Could not validate geometry proposal.'
+        err instanceof ApiClientError ? err.message : 'Could not validate geometry proposal.',
       );
     } finally {
       setSavingProposal(false);
@@ -451,7 +522,9 @@ export function BlueprintReviewStudio({
         setPublishError(err.message);
       } else {
         setPublishError(
-          err instanceof ApiClientError ? err.message : 'Model verification and publication failed.'
+          err instanceof ApiClientError
+            ? err.message
+            : 'Model verification and publication failed.',
         );
       }
     } finally {
@@ -477,8 +550,9 @@ export function BlueprintReviewStudio({
           </p>
           {currentBlueprintAsset && (
             <div className="mt-2 text-[12px] text-[#4F5C67]">
-              Current source file: <span className="font-mono">{currentBlueprintAsset.fileName}</span>{' '}
-              · Wall height {currentBlueprintAsset.calibration.wallHeightMm} mm
+              Current source file:{' '}
+              <span className="font-mono">{currentBlueprintAsset.fileName}</span> · Wall height{' '}
+              {currentBlueprintAsset.calibration.wallHeightMm} mm
             </div>
           )}
         </div>
@@ -486,10 +560,17 @@ export function BlueprintReviewStudio({
 
       {/* STAGE A: Upload + Scale Calibration (when no durable job yet) */}
       {!activeJob ? (
-        <form onSubmit={handleUploadAndProcess} onChange={()=>setConfirmed(false)} className="space-y-5">
+        <form
+          onSubmit={handleUploadAndProcess}
+          onChange={() => setConfirmed(false)}
+          className="space-y-5"
+        >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <div className="sm:col-span-2">
-              <label htmlFor="bp-area-name" className="block text-[14px] font-medium text-[#1B2A4A]">
+              <label
+                htmlFor="bp-area-name"
+                className="block text-[14px] font-medium text-[#1B2A4A]"
+              >
                 Area name <span className="text-[#B42318]">*</span>
               </label>
               <input
@@ -503,7 +584,10 @@ export function BlueprintReviewStudio({
             </div>
 
             <div>
-              <label htmlFor="bp-sheet-code" className="block text-[14px] font-medium text-[#1B2A4A]">
+              <label
+                htmlFor="bp-sheet-code"
+                className="block text-[14px] font-medium text-[#1B2A4A]"
+              >
                 Sheet code <span className="text-[#B42318]">*</span>
               </label>
               <input
@@ -547,7 +631,18 @@ export function BlueprintReviewStudio({
 
           {/* File dropzone */}
           <div className="space-y-3">
+            {currentBlueprintAsset && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void editSavedSource(currentBlueprintAsset)}
+              >
+                Edit saved specifications
+              </Button>
+            )}
+            <PlanSources onFile={(file) => void processSelectedFile(file)} />
             <FileDropzone
+              key={restored ? 'saved' : 'upload'}
               multiple={false}
               maxFiles={1}
               maxSize={12 * 1024 * 1024}
@@ -556,15 +651,82 @@ export function BlueprintReviewStudio({
               inputTestId="blueprint-file-input"
               label="Upload blueprint"
               description={sourceHelp}
-              note="Stored privately for authorized project members only (max 12 MB)."
+              note="Gemini analyzes PDF, ASCII DXF and image files automatically. For online review use one sheet under 3 MB."
               onFilesChange={(files) => {
                 void processSelectedFile(files[0] ?? null);
               }}
             />
 
-            {selectedFile && <SheetFields info={specifications} change={next=>{setSpecifications(next);setConfirmed(false)}}/>}
+            {selectedFile && (
+              <>
+                <p className="break-all text-sm">Reviewing {selectedFile.name}</p>
+                <PlanAnalysis
+                  key={submissionKeyRef.current}
+                  source={{ fileName: selectedFile.name, base64Data: fileBase64, planPage }}
+                  token={accessToken}
+                  auto={!restored || planPage !== currentBlueprintAsset?.planPage}
+                  onState={(state) => {
+                    setAnalysis(state);
+                    setConfirmed(false);
+                  }}
+                  apply={({ info, sizes, code, revision: rev }) => {
+                    setSpecifications((v) => ({ ...v, ...info }));
+                    if (code) setSheetCode(code);
+                    if (rev && mode !== 'replace') setRevision(rev);
+                    if (info.floor && !targetAreaName) setAreaName(info.floor);
+                    if (sizes.height) setWallHeightMm(sizes.height);
+                    if (sizes.exterior) setExteriorWallMm(sizes.exterior);
+                    if (sizes.interior) setInteriorWallMm(sizes.interior);
+                    if (sizes.width) setManualWidthMm(sizes.width);
+                    if (sizes.depth) setManualDepthMm(sizes.depth);
+                    const { ax, ay, bx, by, distance } = sizes;
+                    if (ax != null && ay != null && bx != null && by != null && distance) {
+                      setPointA({ x: ax, y: ay });
+                      setPointB({ x: bx, y: by });
+                      setUnit('mm');
+                      setKnownLengthInput(String(distance));
+                    }
+                  }}
+                />
+                <fieldset disabled={analysis === 'loading'} className="space-y-4">
+                  <SheetFields
+                    info={specifications}
+                    change={(next) => {
+                      setSpecifications(next);
+                      setConfirmed(false);
+                    }}
+                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <label>
+                      Overall width (mm)
+                      <input
+                        className="block w-full rounded-lg border p-2"
+                        type="number"
+                        min="1500"
+                        value={manualWidthMm || ''}
+                        onChange={(e) => setManualWidthMm(Number(e.target.value))}
+                      />
+                    </label>
+                    <label>
+                      Overall depth (mm)
+                      <input
+                        className="block w-full rounded-lg border p-2"
+                        type="number"
+                        min="1500"
+                        value={manualDepthMm || ''}
+                        onChange={(e) => setManualDepthMm(Number(e.target.value))}
+                      />
+                    </label>
+                  </div>
+                </fieldset>
+              </>
+            )}
             {selectedFile?.type === 'application/pdf' && (
-              <iframe title="PDF blueprint" className="h-96 w-full" src={'data:application/pdf;base64,'+fileBase64+'#page='+planPage}/>
+              <iframe
+                title="PDF blueprint"
+                className="h-96 w-full"
+                src={'data:application/pdf;base64,' + fileBase64 + '#page=' + planPage}
+              />
             )}
             {selectedFile?.type === 'application/pdf' && (
               <div className="flex items-center gap-3 rounded-2xl border border-[#D9DEE2] bg-white px-4 py-3">
@@ -576,7 +738,21 @@ export function BlueprintReviewStudio({
                   type="number"
                   min={1}
                   value={planPage}
-                  onChange={(e) => setPlanPage(Math.max(1, Number(e.target.value) || 1))}
+                  onChange={(e) => {
+                    const page = Math.max(1, Number(e.target.value) || 1);
+                    if (page === planPage) return;
+                    setRestored(false);
+                    setPlanPage(page);
+                    setSpecifications(sheetInfo(selectedFile.name));
+                    setSheetCode('');
+                    setRevision('');
+                    setKnownLengthInput('');
+                    setWallHeightMm(0);
+                    setExteriorWallMm(0);
+                    setInteriorWallMm(0);
+                    setManualDepthMm(0);
+                    setManualWidthMm(0);
+                  }}
                   className="h-9 w-24 rounded-lg border border-[#D9DEE2] bg-white px-2.5 text-[14px] text-[#1B2A4A]"
                 />
               </div>
@@ -610,12 +786,12 @@ export function BlueprintReviewStudio({
             {previewImgSrc && (
               <div
                 onClick={handleCanvasCalibrationClick}
-                className="relative mt-3 cursor-crosshair overflow-hidden rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]"
+                className="relative mx-auto mt-3 w-fit max-w-full cursor-crosshair overflow-hidden rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]"
               >
                 <img
                   src={previewImgSrc}
                   alt="Uploaded blueprint calibration preview"
-                  className="block max-h-[340px] w-full object-contain select-none"
+                  className="block max-h-[340px] w-auto max-w-full select-none"
                 />
                 <svg
                   className="pointer-events-none absolute inset-0 h-full w-full"
@@ -637,13 +813,16 @@ export function BlueprintReviewStudio({
               </div>
             )}
 
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <fieldset
+              disabled={analysis === 'loading'}
+              className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
+            >
               <div className="lg:col-span-2">
                 <label
                   htmlFor="bp-known-length"
                   className="block text-[13px] font-medium text-[#1B2A4A]"
                 >
-                  Known distance (A → B) <span className="text-[#B42318]">*</span>
+                  Known distance (A → B) {useOverallSpan ? '(optional)' : '*'}
                 </label>
                 <div className="mt-1 flex gap-2">
                   <input
@@ -654,7 +833,9 @@ export function BlueprintReviewStudio({
                     step="any"
                     value={knownLengthInput}
                     onChange={(e) => setKnownLengthInput(e.target.value)}
-                    placeholder={unit === 'm' ? 'e.g. 9.6' : unit === 'cm' ? 'e.g. 960' : 'e.g. 9600'}
+                    placeholder={
+                      unit === 'm' ? 'e.g. 9.6' : unit === 'cm' ? 'e.g. 960' : 'e.g. 9600'
+                    }
                     className="h-11 w-full rounded-lg border border-[#D9DEE2] px-3 text-[15px] text-[#1B2A4A]"
                   />
                   <DropdownMenu
@@ -663,14 +844,19 @@ export function BlueprintReviewStudio({
                     items={(['mm', 'cm', 'm'] as CalibrationUnit[]).map((u) => ({
                       label: u,
                       active: unit === u,
-                      onSelect: () => setUnit(u),
+                      onSelect: () => {
+                        setConfirmed(false);
+                        setUnit(u);
+                      },
                     }))}
                   />
                 </div>
                 <p className="mt-1 text-[12px] text-[#4F5C67] tabular-nums">
-                  {scaleResult.ok
-                    ? `Calibrated: ${knownLengthMm.toLocaleString('en-US')} mm (${scaleResult.mmPerPixel.toFixed(2)} mm/px)`
-                    : 'Required before processing'}
+                  {useOverallSpan
+                    ? 'Using the confirmed overall width and depth.'
+                    : scaleResult.ok
+                      ? `Calibrated: ${knownLengthMm.toLocaleString('en-US')} mm (${scaleResult.mmPerPixel.toFixed(2)} mm/px)`
+                      : 'Required before processing'}
                 </p>
               </div>
 
@@ -686,8 +872,8 @@ export function BlueprintReviewStudio({
                   type="number"
                   min={1800}
                   max={12000}
-                  value={wallHeightMm}
-                  onChange={(e) => setWallHeightMm(Number(e.target.value) || 3200)}
+                  value={wallHeightMm || ''}
+                  onChange={(e) => setWallHeightMm(Number(e.target.value))}
                   className="mt-1 h-11 w-full rounded-lg border border-[#D9DEE2] px-3 text-[15px] text-[#1B2A4A] tabular-nums"
                 />
               </div>
@@ -704,8 +890,8 @@ export function BlueprintReviewStudio({
                   type="number"
                   min={50}
                   max={1000}
-                  value={exteriorWallMm}
-                  onChange={(e) => setExteriorWallMm(Number(e.target.value) || 150)}
+                  value={exteriorWallMm || ''}
+                  onChange={(e) => setExteriorWallMm(Number(e.target.value))}
                   className="mt-1 h-11 w-full rounded-lg border border-[#D9DEE2] px-3 text-[15px] text-[#1B2A4A] tabular-nums"
                 />
               </div>
@@ -722,18 +908,27 @@ export function BlueprintReviewStudio({
                   type="number"
                   min={50}
                   max={600}
-                  value={interiorWallMm}
-                  onChange={(e) => setInteriorWallMm(Number(e.target.value) || 100)}
+                  value={interiorWallMm || ''}
+                  onChange={(e) => setInteriorWallMm(Number(e.target.value))}
                   className="mt-1 h-11 w-full rounded-lg border border-[#D9DEE2] px-3 text-[15px] text-[#1B2A4A] tabular-nums"
                 />
               </div>
-            </div>
+            </fieldset>
           </div>
 
-          {selectedFile && <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={confirmed} onChange={e=>{e.stopPropagation();setConfirmed(e.target.checked)}}/>
-            I checked the source, sheet specifications and calibration.
-          </label>}
+          {selectedFile && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  setConfirmed(e.target.checked);
+                }}
+              />
+              I checked the source, sheet specifications and calibration.
+            </label>
+          )}
           {uploading && (
             <div className="rounded-2xl border border-[#D9DEE2] bg-[#F4F3EF]/60 p-3.5">
               <div className="flex justify-between text-[13px] font-medium text-[#1B2A4A]">
@@ -768,11 +963,17 @@ export function BlueprintReviewStudio({
             <Button
               type="submit"
               variant="primary"
+              disabled={analysis === 'loading' || analysis === 'blocked'}
               loading={uploading}
               data-testid="upload-process-blueprint-btn"
             >
               <FileUp className="h-4 w-4" aria-hidden="true" />
-              {uploading ? 'Processing…' : selectedFile?.type === 'application/octet-stream' ? 'Upload & enter dimensions' : 'Upload & generate 3D proposal'}
+              {uploading
+                ? 'Processing…'
+                : selectedFile?.type === 'application/octet-stream' &&
+                    !/\.dxf$/i.test(selectedFile.name)
+                  ? 'Upload & enter dimensions'
+                  : 'Upload & generate 3D proposal'}
             </Button>
           </div>
         </form>
@@ -831,7 +1032,9 @@ export function BlueprintReviewStudio({
               <div className="mt-3 flex items-start gap-2 text-[13px] leading-[19px] text-[#B42318]">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <div>
-                  <span className="font-semibold">{activeJob.errorCode || 'PROCESSING_FAILED'}:</span>{' '}
+                  <span className="font-semibold">
+                    {activeJob.errorCode || 'PROCESSING_FAILED'}:
+                  </span>{' '}
                   {activeJob.errorMessage}
                 </div>
               </div>
@@ -839,60 +1042,69 @@ export function BlueprintReviewStudio({
           </div>
 
           {/* Explicit Contractor Manual Calibrated Drafting when AI failed/unavailable */}
-          {!editingProposal && ['failed','needs_input'].includes(activeJob.status) && activeAsset && (
-            <div className="rounded-3xl border border-[#D9DEE2] bg-white p-5">
-              <h3 className="text-[16px] font-semibold text-[#1B2A4A]">
-                Draft calibrated walls manually for review
-              </h3>
-              <p className="mt-1 text-[13px] leading-[19px] text-[#4F5C67]">
-                Use verified outer dimensions from the source file. Review the walls, openings and rooms before publishing.
-              </p>
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
-                <div>
-                  <label className="block text-[13px] font-medium text-[#1B2A4A]">Width (mm)</label>
-                  <input
-                    type="number"
-                    min={1500}
-                    value={manualWidthMm || ''}
-                    onChange={(e) => setManualWidthMm(Number(e.target.value))}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#D9DEE2] px-3 text-[14px] tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[13px] font-medium text-[#1B2A4A]">Depth (mm)</label>
-                  <input
-                    type="number"
-                    min={1500}
-                    value={manualDepthMm || ''}
-                    onChange={(e) => setManualDepthMm(Number(e.target.value))}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#D9DEE2] px-3 text-[14px] tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[13px] font-medium text-[#1B2A4A]">Primary room</label>
-                  <input
-                    type="text"
-                    value={manualRoomName}
-                    onChange={(e) => setManualRoomName(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#D9DEE2] px-3 text-[14px]"
-                  />
-                </div>
-                <div className="flex items-end">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    loading={savingProposal}
-                    disabled={manualWidthMm < 1500 || manualDepthMm < 1500}
-                    onClick={() => void handleStartManualDraft()}
-                    className="w-full"
-                  >
-                    Build 3D preview
-                  </Button>
+          {!editingProposal &&
+            ['failed', 'needs_input'].includes(activeJob.status) &&
+            activeAsset && (
+              <div className="rounded-3xl border border-[#D9DEE2] bg-white p-5">
+                <h3 className="text-[16px] font-semibold text-[#1B2A4A]">
+                  Draft calibrated walls manually for review
+                </h3>
+                <p className="mt-1 text-[13px] leading-[19px] text-[#4F5C67]">
+                  Use verified outer dimensions from the source file. Review the walls, openings and
+                  rooms before publishing.
+                </p>
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
+                  <div>
+                    <label className="block text-[13px] font-medium text-[#1B2A4A]">
+                      Width (mm)
+                    </label>
+                    <input
+                      type="number"
+                      min={1500}
+                      value={manualWidthMm || ''}
+                      onChange={(e) => setManualWidthMm(Number(e.target.value))}
+                      className="mt-1 h-10 w-full rounded-lg border border-[#D9DEE2] px-3 text-[14px] tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[13px] font-medium text-[#1B2A4A]">
+                      Depth (mm)
+                    </label>
+                    <input
+                      type="number"
+                      min={1500}
+                      value={manualDepthMm || ''}
+                      onChange={(e) => setManualDepthMm(Number(e.target.value))}
+                      className="mt-1 h-10 w-full rounded-lg border border-[#D9DEE2] px-3 text-[14px] tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[13px] font-medium text-[#1B2A4A]">
+                      Primary room
+                    </label>
+                    <input
+                      type="text"
+                      value={manualRoomName}
+                      onChange={(e) => setManualRoomName(e.target.value)}
+                      className="mt-1 h-10 w-full rounded-lg border border-[#D9DEE2] px-3 text-[14px]"
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      loading={savingProposal}
+                      disabled={manualWidthMm < 1500 || manualDepthMm < 1500}
+                      onClick={() => void handleStartManualDraft()}
+                      className="w-full"
+                    >
+                      Build 3D preview
+                    </Button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
           {/* Side-by-Side 2D Blueprint + Live 3D Deterministic Review */}
           {activeJob.builtModel && (
@@ -913,7 +1125,10 @@ export function BlueprintReviewStudio({
                     />
                   ) : (
                     <div className="p-4 text-center text-[13px] text-[#4F5C67]">
-                      {activeAsset?.mimeType === 'application/pdf' ? 'PDF page ' + (activeAsset.planPage ?? 1) : 'Source'} stored privately ({activeAsset?.fileName})
+                      {activeAsset?.mimeType === 'application/pdf'
+                        ? 'PDF page ' + (activeAsset.planPage ?? 1)
+                        : 'Source'}{' '}
+                      stored privately ({activeAsset?.fileName})
                     </div>
                   )}
                 </div>
@@ -1125,7 +1340,10 @@ export function BlueprintReviewStudio({
               className="rounded-3xl border border-[#B42318]/35 bg-[#FEF3F2]/60 p-5"
             >
               <div className="flex items-start gap-2.5">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#B42318]" aria-hidden="true" />
+                <AlertTriangle
+                  className="mt-0.5 h-5 w-5 shrink-0 text-[#B42318]"
+                  aria-hidden="true"
+                />
                 <div>
                   <h3 className="text-[16px] font-semibold text-[#1B2A4A]">
                     Explicit Pin remap or revalidation required ({affectedPins.length})
@@ -1145,7 +1363,7 @@ export function BlueprintReviewStudio({
                     action: 'revalidate' as const,
                   };
                   const wallOptions = activeJob.builtModel!.elements.filter(
-                    (el) => el.category !== 'floor_slab'
+                    (el) => el.category !== 'floor_slab',
                   );
 
                   return (
@@ -1212,7 +1430,8 @@ export function BlueprintReviewStudio({
                             size="sm"
                             ariaLabel={`Target wall for ${imp.title}`}
                             label={(() => {
-                              const currentId = decision.targetElementId || wallOptions[0]?.id || '';
+                              const currentId =
+                                decision.targetElementId || wallOptions[0]?.id || '';
                               const current = wallOptions.find((w) => w.id === currentId);
                               return current ? `${current.name} (${current.id})` : 'Select element';
                             })()}

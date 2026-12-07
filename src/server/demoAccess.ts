@@ -1,3 +1,4 @@
+import { planReview } from './planReview';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Router, type CookieOptions, type Request } from 'express';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -220,6 +221,23 @@ export function sampleAccessRouter(client: SupabaseClient | null, deploymentKey?
   router.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'private, no-store');
     next();
+  });
+
+  router.post('/blueprint-review', async (req, res) => {
+    if (!isSameOriginRequest(req) || req.headers['content-type']?.split(';')[0] !== 'application/json') {
+      res.status(403).json({ message: 'Open this form in VONTA.' });
+      return;
+    }
+    const demo = readDemoFromCookie(req, key);
+    if (demo?.role !== 'architect') {
+      res.status(401).json({message:'Enter the architect demo first.'});
+      return;
+    }
+    try {
+      await planReview(req, res, 'demo:' + demo.role);
+    } catch {
+      if (!res.headersSent) res.status(500).json({ message: 'Cannot analyze this file right now.' });
+    }
   });
 
   router.get('/status', async (_req, res) => {

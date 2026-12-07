@@ -29,7 +29,11 @@ export function OrbitableModelPreview({
 
     let renderer: THREE.WebGLRenderer | null = null;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: 'low-power',
+      });
     } catch {
       setWebglError(true);
       return;
@@ -58,29 +62,43 @@ export function OrbitableModelPreview({
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xe6e8eb, roughness: 0.78 });
     const partMat = new THREE.MeshStandardMaterial({ color: 0xd5dce3, roughness: 0.8 });
     const slabMat = new THREE.MeshStandardMaterial({ color: 0xcbd2d9, roughness: 0.9 });
-    const edgeMat = new THREE.LineBasicMaterial({ color: 0x1b2a4a, transparent: true, opacity: 0.35 });
-    disposables.push(wallMat, partMat, slabMat, edgeMat);
+    const edgeMat = new THREE.LineBasicMaterial({
+      color: 0x1b2a4a,
+      transparent: true,
+      opacity: 0.35,
+    });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0x84b8d1,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+    });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x4f5c67, roughness: 0.55 });
+    disposables.push(wallMat, partMat, slabMat, edgeMat, glassMat, frameMat);
 
     for (const el of elements) {
       for (const box of el.boxes) {
-        if (box.kind === 'glass' || box.kind === 'frame' || box.kind === 'door_leaf') continue;
         const geom = new THREE.BoxGeometry(box.size.x, box.size.y, box.size.z);
         disposables.push(geom);
         const mat =
-          box.kind === 'slab'
-            ? slabMat
-            : el.category === 'interior_partition'
-              ? partMat
-              : wallMat;
+          box.kind === 'frame'
+            ? frameMat
+            : box.kind === 'glass'
+              ? glassMat
+              : box.kind === 'slab'
+                ? slabMat
+                : el.category === 'interior_partition'
+                  ? partMat
+                  : wallMat;
         const mesh = new THREE.Mesh(geom, mat);
         mesh.position.set(box.center.x, box.center.y, box.center.z);
+        mesh.rotation.y = box.rotationY ?? 0;
         group.add(mesh);
 
         const edges = new THREE.EdgesGeometry(geom);
         disposables.push(edges);
         const lines = new THREE.LineSegments(edges, edgeMat);
-        lines.position.copy(mesh.position);
-        group.add(lines);
+        mesh.add(lines);
       }
     }
 
@@ -97,7 +115,7 @@ export function OrbitableModelPreview({
     const initialPos = new THREE.Vector3(
       center.x + maxDim * 0.95,
       center.y + maxDim * 0.85,
-      center.z + maxDim * 0.95
+      center.z + maxDim * 0.95,
     );
     camera.position.copy(initialPos);
 

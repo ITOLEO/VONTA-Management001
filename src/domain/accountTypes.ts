@@ -76,6 +76,8 @@ export interface Point2D {
 }
 
 export interface BlueprintCalibration {
+  footprintWidthMm?: number;
+  footprintDepthMm?: number;
   specifications?: import('./sheetIntake').SheetInfo;
   unit: CalibrationUnit;
   /** Two reference points in normalized image coordinates (0..1) */

@@ -23,6 +23,7 @@ export const ALLOWED_BLUEPRINT_MIMES = new Set([
   'application/pdf',
   'image/png',
   'image/jpeg',
+  'application/octet-stream',
 ]);
 
 export const MAX_BLUEPRINT_FILE_BYTES = 12 * 1024 * 1024; // 12 MB
@@ -83,7 +84,12 @@ export function computeCalibratedScaleMmPerPx(input: {
   if (!Number.isFinite(input.knownLengthMm) || input.knownLengthMm < 100) {
     return { ok: false, error: 'Enter a known calibration length of at least 100 mm.' };
   }
-  if (input.imageWidthPx <= 0 || input.imageHeightPx <= 0) {
+  if (
+    !Number.isFinite(input.imageWidthPx) ||
+    !Number.isFinite(input.imageHeightPx) ||
+    input.imageWidthPx <= 0 ||
+    input.imageHeightPx <= 0
+  ) {
     return { ok: false, error: 'Image pixel dimensions are required for scale calibration.' };
   }
   const dx = (input.pointB.x - input.pointA.x) * input.imageWidthPx;
@@ -107,9 +113,29 @@ export function validateCalibration(cal: BlueprintCalibration | null | undefined
   if (!cal) {
     return ['Scale calibration is required before processing a blueprint.'];
   }
+  if (
+    [cal.footprintWidthMm, cal.footprintDepthMm].some(
+      (v) => v !== undefined && (!Number.isFinite(v) || v < 1500 || v > 1000000),
+    )
+  )
+    errors.push('Verify the footprint dimensions in millimetres.');
+  if (
+    ![cal.pointA?.x, cal.pointA?.y, cal.pointB?.x, cal.pointB?.y].every(
+      (n) => Number.isFinite(n) && n >= 0 && n <= 1,
+    )
+  )
+    return ['Calibration points must be inside the drawing.'];
   const specs = cal.specifications;
-  if (specs !== undefined && (!specs || typeof specs !== 'object' || Array.isArray(specs) ||
-    Object.entries(specs).some(([key,value]) => !Object.hasOwn(sheetFields,key) || typeof value !== 'string' || value.length > 500))) {
+  if (
+    specs !== undefined &&
+    (!specs ||
+      typeof specs !== 'object' ||
+      Array.isArray(specs) ||
+      Object.entries(specs).some(
+        ([key, value]) =>
+          !Object.hasOwn(sheetFields, key) || typeof value !== 'string' || value.length > 500,
+      ))
+  ) {
     errors.push('Invalid blueprint specifications.');
   }
   if (!Number.isFinite(cal.knownLengthMm) || cal.knownLengthMm < 100) {
@@ -128,7 +154,11 @@ export function validateCalibration(cal: BlueprintCalibration | null | undefined
   if (!Number.isFinite(cal.wallHeightMm) || cal.wallHeightMm < 1800 || cal.wallHeightMm > 12000) {
     errors.push('Wall height must be between 1,800 mm and 12,000 mm.');
   }
-  if (!Number.isFinite(cal.exteriorWallMm) || cal.exteriorWallMm < 50 || cal.exteriorWallMm > 1000) {
+  if (
+    !Number.isFinite(cal.exteriorWallMm) ||
+    cal.exteriorWallMm < 50 ||
+    cal.exteriorWallMm > 1000
+  ) {
     errors.push('Exterior wall thickness must be between 50 mm and 1,000 mm.');
   }
   if (!Number.isFinite(cal.interiorWallMm) || cal.interiorWallMm < 50 || cal.interiorWallMm > 600) {
@@ -165,12 +195,16 @@ export function validateClosedRoomBoundary(input: {
   if (!Array.isArray(input.polygonMm) || input.polygonMm.length < 3) {
     return {
       valid: false,
-      error: 'A room label alone cannot establish a verified boundary. Mark at least 3 closed points on the calibrated plan.',
+      error:
+        'A room label alone cannot establish a verified boundary. Mark at least 3 closed points on the calibrated plan.',
     };
   }
   for (const pt of input.polygonMm) {
     if (!Number.isFinite(pt.xMm) || !Number.isFinite(pt.zMm)) {
-      return { valid: false, error: 'Room boundary points must have finite millimeter coordinates.' };
+      return {
+        valid: false,
+        error: 'Room boundary points must have finite millimeter coordinates.',
+      };
     }
   }
   const areaSqm = computePolygonAreaSqm(input.polygonMm);
@@ -189,7 +223,7 @@ export interface GeometryProposalValidation {
 }
 
 export function validateGeometryProposal(
-  proposal: BlueprintGeometryProposal
+  proposal: BlueprintGeometryProposal,
 ): GeometryProposalValidation {
   const errors: string[] = [];
 
@@ -214,7 +248,18 @@ export function validateGeometryProposal(
       }
     }
 
-    for (const op of proposal.openings ?? []) {
+    const ids = new Set<string>();
+    const occupied = new Map<string, number>();
+    for (const op of [...(proposal.openings ?? [])].sort((a, b) => a.offsetMm - b.offsetMm)) {
+      if (!op.id || ids.has(op.id)) errors.push('Opening IDs must be unique.');
+      ids.add(op.id);
+      if (op.offsetMm < (occupied.get(op.wallId) ?? 0))
+        errors.push('Overlapping openings on wall ' + op.wallId);
+      occupied.set(op.wallId, op.offsetMm + op.widthMm);
+      if (![op.widthMm, op.sillMm, op.topMm, op.offsetMm].every(Number.isFinite)) {
+        errors.push('An opening has incomplete dimensions.');
+        continue;
+      }
       const host = proposal.walls.find((w) => w.id === op.wallId);
       if (!host) {
         errors.push(`Opening "${op.code}" references unknown wall "${op.wallId}".`);
@@ -244,7 +289,7 @@ function buildWallBoxesWithOpenings(
   wall: ProposedWallSegment,
   openings: ProposedOpening[],
   offsetCenterXMm: number,
-  offsetCenterZMm: number
+  offsetCenterZMm: number,
 ): BuildingBoxSpec[] {
   const x1 = (wall.startXMm - offsetCenterXMm) / 1000;
   const z1 = (wall.startZMm - offsetCenterZMm) / 1000;
@@ -257,28 +302,32 @@ function buildWallBoxesWithOpenings(
   const thickM = wall.thicknessMm / 1000;
   const heightM = wall.heightMm / 1000;
 
-  // Axis-aligned walls support full opening cutouts (lintel, sill, glazing, jambs) cleanly
-  const isAlongX = Math.abs(dz) <= Math.abs(dx) * 0.08;
-  const isAlongZ = Math.abs(dx) <= Math.abs(dz) * 0.08;
+  const isAlongX = Math.abs(dz) < 1e-8;
+  const isAlongZ = Math.abs(dx) < 1e-8;
 
+  // Cut openings in wall-local space, then rotate each segment around its start point.
   if (!isAlongX && !isAlongZ) {
-    // Diagonal fallback: bounding box representation along dominant span
-    return [
-      {
-        id: `${wall.id}-seg-0`,
-        elementId: wall.id,
-        kind: 'wall',
-        center: { x: (x1 + x2) / 2, y: heightM / 2, z: (z1 + z2) / 2 },
-        size: {
-          x: Math.max(thickM, Math.abs(dx)),
-          y: heightM,
-          z: Math.max(thickM, Math.abs(dz)),
-        },
+    const local = buildWallBoxesWithOpenings(
+      { ...wall, startXMm: 0, startZMm: 0, endXMm: lenM * 1000, endZMm: 0 },
+      openings,
+      0,
+      0,
+    );
+    return local.map((box) => ({
+      ...box,
+      rotationY: -Math.atan2(dz, dx),
+      center: {
+        x: x1 + (box.center.x * dx) / lenM - (box.center.z * dz) / lenM,
+        y: box.center.y,
+        z: z1 + (box.center.x * dz) / lenM + (box.center.z * dx) / lenM,
       },
-    ];
+    }));
   }
 
-  const sortedOpenings = [...openings].sort((a, b) => a.offsetMm - b.offsetMm);
+  const reversed = isAlongX ? dx < 0 : dz < 0;
+  const sortedOpenings = [...openings].sort((a, b) =>
+    reversed ? b.offsetMm - a.offsetMm : a.offsetMm - b.offsetMm,
+  );
   const boxes: BuildingBoxSpec[] = [];
 
   if (isAlongX) {
@@ -342,7 +391,11 @@ function buildWallBoxesWithOpenings(
             elementId: wall.id,
             kind: 'glass',
             center: { x: mid, y: sillM + winH / 2, z: zCenter },
-            size: { x: Math.max(0.05, span - frameT * 2), y: Math.max(0.05, winH - frameT * 2), z: 0.02 },
+            size: {
+              x: Math.max(0.05, span - frameT * 2),
+              y: Math.max(0.05, winH - frameT * 2),
+              z: 0.02,
+            },
           },
           {
             id: `${wall.id}-frame-b-${op.id}`,
@@ -357,7 +410,7 @@ function buildWallBoxesWithOpenings(
             kind: 'frame',
             center: { x: mid, y: topM - frameT / 2, z: zCenter },
             size: { x: span, y: frameT, z: thickM * 0.72 },
-          }
+          },
         );
       } else {
         boxes.push(
@@ -381,7 +434,7 @@ function buildWallBoxesWithOpenings(
             kind: 'frame',
             center: { x: mid, y: topM - frameT / 2, z: zCenter },
             size: { x: span, y: frameT, z: thickM * 1.06 },
-          }
+          },
         );
       }
       cursor = clampedEnd;
@@ -461,7 +514,11 @@ function buildWallBoxesWithOpenings(
           elementId: wall.id,
           kind: 'glass',
           center: { x: xCenter, y: sillM + winH / 2, z: mid },
-          size: { x: 0.02, y: Math.max(0.05, winH - frameT * 2), z: Math.max(0.05, span - frameT * 2) },
+          size: {
+            x: 0.02,
+            y: Math.max(0.05, winH - frameT * 2),
+            z: Math.max(0.05, span - frameT * 2),
+          },
         },
         {
           id: `${wall.id}-frame-b-${op.id}`,
@@ -476,7 +533,7 @@ function buildWallBoxesWithOpenings(
           kind: 'frame',
           center: { x: xCenter, y: topM - frameT / 2, z: mid },
           size: { x: thickM * 0.72, y: frameT, z: span },
-        }
+        },
       );
     } else {
       boxes.push(
@@ -500,7 +557,7 @@ function buildWallBoxesWithOpenings(
           kind: 'frame',
           center: { x: xCenter, y: topM - frameT / 2, z: mid },
           size: { x: thickM * 1.06, y: frameT, z: span },
-        }
+        },
       );
     }
     cursor = clampedEnd;
@@ -599,7 +656,9 @@ export function buildDeterministicAreaModel(params: {
 
   for (const wall of params.proposal.walls) {
     const wallOpenings = (params.proposal.openings ?? []).filter((o) => o.wallId === wall.id);
-    const lengthMm = Math.round(Math.hypot(wall.endXMm - wall.startXMm, wall.endZMm - wall.startZMm));
+    const lengthMm = Math.round(
+      Math.hypot(wall.endXMm - wall.startXMm, wall.endZMm - wall.startZMm),
+    );
     const boxes = buildWallBoxesWithOpenings(wall, wallOpenings, centerXMm, centerZMm);
 
     elements.push({
@@ -634,7 +693,7 @@ export function buildDeterministicAreaModel(params: {
   }
 
   const rooms: RoomDefinition[] = (params.proposal.rooms ?? []).map((room) =>
-    buildRoomDefinitionFromBoundary(room, params.areaId, centerXMm, centerZMm)
+    buildRoomDefinitionFromBoundary(room, params.areaId, centerXMm, centerZMm),
   );
 
   // Independent cross-check from built wall bounding boxes (overall N-S or E-W span)
@@ -647,10 +706,14 @@ export function buildDeterministicAreaModel(params: {
   let minBoxX = Infinity;
   let maxBoxX = -Infinity;
   for (const b of wallBoxes) {
-    minBoxZ = Math.min(minBoxZ, b.center.z - b.size.z / 2);
-    maxBoxZ = Math.max(maxBoxZ, b.center.z + b.size.z / 2);
-    minBoxX = Math.min(minBoxX, b.center.x - b.size.x / 2);
-    maxBoxX = Math.max(maxBoxX, b.center.x + b.size.x / 2);
+    const cos = Math.abs(Math.cos(b.rotationY ?? 0)),
+      sin = Math.abs(Math.sin(b.rotationY ?? 0));
+    const sizeZ = b.size.z * cos + b.size.x * sin;
+    const sizeX = b.size.x * cos + b.size.z * sin;
+    minBoxZ = Math.min(minBoxZ, b.center.z - sizeZ / 2);
+    maxBoxZ = Math.max(maxBoxZ, b.center.z + sizeZ / 2);
+    minBoxX = Math.min(minBoxX, b.center.x - sizeX / 2);
+    maxBoxX = Math.max(maxBoxX, b.center.x + sizeX / 2);
   }
 
   const actualDepthMm = Math.round((maxBoxZ - minBoxZ) * 1000);
@@ -694,7 +757,7 @@ export function buildRoomDefinitionFromBoundary(
   room: ProposedRoomBoundary,
   areaId: string,
   centerXMm: number,
-  centerZMm: number
+  centerZMm: number,
 ): RoomDefinition {
   const polygon = room.polygonMm.map((pt) => ({
     x: Math.round(((pt.xMm - centerXMm) / 1000) * 1000) / 1000,
@@ -735,7 +798,7 @@ export function classifyGenericSurfaceHit(
   rooms: RoomDefinition[],
   element: BuildingElementSpec,
   point: Vec3,
-  normal: Vec3
+  normal: Vec3,
 ): { roomId: string; roomName: string; surfaceSide: string } {
   // Find room containing (point.x, point.z) or nearest room center
   let matched = rooms.find(
@@ -743,13 +806,13 @@ export function classifyGenericSurfaceHit(
       point.x >= r.bounds.minX - 0.15 &&
       point.x <= r.bounds.maxX + 0.15 &&
       point.z >= r.bounds.minZ - 0.15 &&
-      point.z <= r.bounds.maxZ + 0.15
+      point.z <= r.bounds.maxZ + 0.15,
   );
   if (!matched && rooms.length > 0) {
     matched = [...rooms].sort(
       (a, b) =>
         Math.hypot(a.center.x - point.x, a.center.z - point.z) -
-        Math.hypot(b.center.x - point.x, b.center.z - point.z)
+        Math.hypot(b.center.x - point.x, b.center.z - point.z),
     )[0];
   }
 
@@ -783,7 +846,7 @@ export function classifyGenericSurfaceHit(
  */
 export function evaluatePinAnchorImpact(
   existingPins: ProjectPinRecord[],
-  nextModel: BuiltAreaModelSpec
+  nextModel: BuiltAreaModelSpec,
 ): PinAnchorImpact[] {
   const impacts: PinAnchorImpact[] = [];
 
@@ -811,9 +874,12 @@ export function evaluatePinAnchorImpact(
       const halfX = box.size.x / 2;
       const halfY = box.size.y / 2;
       const halfZ = box.size.z / 2;
-      const dx = Math.max(0, Math.abs(pin.position.x - box.center.x) - halfX);
+      const angle = box.rotationY ?? 0,
+        px = pin.position.x - box.center.x,
+        pz = pin.position.z - box.center.z;
+      const dx = Math.max(0, Math.abs(px * Math.cos(angle) - pz * Math.sin(angle)) - halfX);
       const dy = Math.max(0, Math.abs(pin.position.y - box.center.y) - halfY);
-      const dz = Math.max(0, Math.abs(pin.position.z - box.center.z) - halfZ);
+      const dz = Math.max(0, Math.abs(px * Math.sin(angle) + pz * Math.cos(angle)) - halfZ);
       const dist = Math.hypot(dx, dy, dz);
       if (dist < minDist) minDist = dist;
     }
@@ -844,7 +910,7 @@ export function createBlankCalibratedFootprintProposal(
   calibration: BlueprintCalibration,
   widthMm: number,
   depthMm: number,
-  roomName = 'Main Space'
+  roomName = 'Main Space',
 ): BlueprintGeometryProposal {
   const w = Math.max(1500, Math.round(widthMm));
   const d = Math.max(1500, Math.round(depthMm));
