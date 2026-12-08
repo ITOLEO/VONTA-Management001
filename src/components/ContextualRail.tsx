@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Check, PanelLeft, Settings, X } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Check, PanelLeft, Settings, Sparkles, X } from 'lucide-react';
 import { useLayoutShell } from '../context/LayoutShellContext';
+import { useOptionalDemoAddendum } from '../context/DemoAddendumContext';
+import { usePrivateProjects } from '../context/PrivateProjectsContext';
+import { canUseProjectAiAgent } from '../utils/projectAiAgent';
+import { ProjectAiAgentPanel } from './ProjectAiAgentPanel';
 import {
   computeRailLayoutState,
   SIDEBAR_CLOSE_DELAY_MS,
@@ -91,7 +95,27 @@ export function ContextualRail({
   projectSettingsPath,
   projectSettingsActive = false,
 }: ContextualRailProps) {
-  const { sidebarMode, setSidebarMode, mobileRailOpen, setMobileRailOpen } = useLayoutShell();
+  const location = useLocation();
+  const demoAddendum = useOptionalDemoAddendum();
+  const { activeProject } = usePrivateProjects();
+  const {
+    sidebarMode,
+    setSidebarMode,
+    mobileRailOpen,
+    setMobileRailOpen,
+    aiAgentOpen,
+    setAiAgentOpen,
+  } = useLayoutShell();
+
+  const isDemoRoute = location.pathname.startsWith('/demo/');
+  const activeRole =
+    isDemoRoute || demoAddendum
+      ? demoAddendum?.activePersona.role ?? null
+      : activeProject?.membership.role ?? null;
+  const isProjectAiEligible = Boolean(
+    (projectSettingsPath || activeProject || demoAddendum) && canUseProjectAiAgent(activeRole)
+  );
+  const aiPanelActive = isProjectAiEligible && aiAgentOpen;
 
   const [hoverExpanded, setHoverExpanded] = useState(false);
   const [focusWithin, setFocusWithin] = useState(false);
@@ -115,6 +139,13 @@ export function ContextualRail({
   }, []);
 
   useEffect(() => () => clearCloseTimer(), [clearCloseTimer]);
+
+  // Close AI Agent mode automatically if user switches to an ineligible role (e.g., Worker)
+  useEffect(() => {
+    if (!isProjectAiEligible && aiAgentOpen) {
+      setAiAgentOpen(false);
+    }
+  }, [isProjectAiEligible, aiAgentOpen, setAiAgentOpen]);
 
   const layoutState = computeRailLayoutState({
     mode: sidebarMode,
@@ -229,6 +260,7 @@ export function ContextualRail({
 
   const handlePointerLeave = (e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType === 'touch') return;
+    if (aiPanelActive) return;
     if (sidebarMode !== 'hover') return;
     if (controlMenuOpen) return;
     scheduleHoverClose();
@@ -474,6 +506,45 @@ export function ContextualRail({
         )}
       </nav>
 
+      {/* VONTA AI Agent trigger placed directly above Settings & Sidebar control (Contractor & Architect only) */}
+      {isProjectAiEligible && (
+        <div
+          data-testid="rail-ai-agent-slot"
+          className={`shrink-0 border-t border-[#E6E8EB] bg-white ${
+            expanded ? 'px-2.5 py-2' : 'flex justify-center px-[6px] py-2'
+          }`}
+        >
+          <button
+            type="button"
+            data-testid="rail-ai-agent-trigger"
+            aria-label={expanded ? 'Open VONTA AI Agent' : 'VONTA AI Agent'}
+            aria-pressed={aiPanelActive}
+            onClick={() => {
+              clearCloseTimer();
+              setControlMenuOpen(false);
+              setAiAgentOpen(true);
+            }}
+            className={`group relative flex h-10 cursor-pointer items-center rounded-xl border border-[#D4652F]/35 bg-[#FFF3EB]/75 text-left text-[13.5px] leading-[20px] font-semibold text-[#A64011] transition-colors hover:border-[#D4652F]/60 hover:bg-[#FFF3EB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE] ${
+              expanded ? 'w-full gap-2 px-2.5' : 'w-10 justify-center'
+            }`}
+          >
+            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#D4652F]/15 text-[#D4652F]">
+              <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </span>
+            {expanded ? (
+              <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                <span className="truncate">VONTA AI Agent</span>
+                <span className="shrink-0 rounded-md bg-white/80 px-1.5 py-0.5 text-[10.5px] font-semibold tracking-wide text-[#A64011] uppercase">
+                  AI
+                </span>
+              </span>
+            ) : (
+              renderCollapsedTooltip('VONTA AI Agent')
+            )}
+          </button>
+        </div>
+      )}
+
       {(projectSettingsPath || hasFooterItems || showSidebarControl) && (
         <div
           data-testid="rail-footer-section"
@@ -640,30 +711,50 @@ export function ContextualRail({
 
   const panelTransitionClass = reducedMotion
     ? 'transition-none'
-    : layoutState.visualExpanded
-      ? 'transition-[width,box-shadow] duration-[110ms] ease-out'
+    : aiPanelActive || layoutState.visualExpanded
+      ? 'transition-[width,box-shadow] duration-[150ms] ease-out'
       : 'transition-[width,box-shadow] duration-[220ms] ease-in-out';
 
-  const slotWidthClass = layoutState.slotWidthPx === 256 ? 'w-[256px]' : 'w-[52px]';
-  const panelWidthClass = layoutState.panelWidthPx === 256 ? 'w-[256px]' : 'w-[52px]';
-  const panelShadowClass = layoutState.isFloatingOverlay ? 'shadow-xl' : 'shadow-none';
+  const slotWidthClass = aiPanelActive
+    ? sidebarMode === 'expanded'
+      ? 'w-[372px]'
+      : 'w-[52px]'
+    : layoutState.slotWidthPx === 256
+      ? 'w-[256px]'
+      : 'w-[52px]';
+  const panelWidthClass = aiPanelActive
+    ? 'w-[372px]'
+    : layoutState.panelWidthPx === 256
+      ? 'w-[256px]'
+      : 'w-[52px]';
+  const panelShadowClass =
+    aiPanelActive && sidebarMode !== 'expanded'
+      ? 'shadow-2xl'
+      : layoutState.isFloatingOverlay
+        ? 'shadow-xl'
+        : 'shadow-none';
 
   return (
     <>
-      {/* Desktop layout slot: 256 px ONLY in persistent Expanded mode; 52 px in Collapsed and Expand on hover */}
+      {/* Desktop layout slot: 256 px in Expanded (372 px when AI Agent active in Expanded); 52 px in Collapsed / Hover */}
       <div
         data-testid="contextual-rail-slot"
-        data-mode={sidebarMode}
+        data-mode={aiPanelActive ? 'ai-agent' : sidebarMode}
         className={`relative hidden shrink-0 md:block ${slotWidthClass}`}
       >
         <aside
           ref={asideRef}
-          aria-label={`${moduleLabel} sidebar`}
+          aria-label={aiPanelActive ? 'VONTA AI Agent sidebar' : `${moduleLabel} sidebar`}
           data-testid="contextual-rail"
           data-module={moduleLabel}
-          data-mode={sidebarMode}
-          data-expanded={layoutState.visualExpanded ? 'true' : 'false'}
-          data-floating={layoutState.isFloatingOverlay ? 'true' : 'false'}
+          data-mode={aiPanelActive ? 'ai-agent' : sidebarMode}
+          data-ai-agent={aiPanelActive ? 'true' : 'false'}
+          data-expanded={aiPanelActive || layoutState.visualExpanded ? 'true' : 'false'}
+          data-floating={
+            (aiPanelActive && sidebarMode !== 'expanded') || layoutState.isFloatingOverlay
+              ? 'true'
+              : 'false'
+          }
           data-pinned={sidebarMode === 'expanded' ? 'true' : 'false'}
           onPointerEnter={handlePointerEnter}
           onPointerMove={handlePointerMove}
@@ -672,11 +763,20 @@ export function ContextualRail({
           onFocusCapture={handleFocusCapture}
           onBlurCapture={handleBlurCapture}
           onKeyDown={handleRailKeyDown}
-          className={`fixed left-0 top-[60px] z-30 flex h-[calc(100dvh-60px)] flex-col border-r border-[#D9DEE2] bg-white ${
-            layoutState.visualExpanded ? 'overflow-visible' : 'overflow-visible'
-          } ${panelTransitionClass} ${panelWidthClass} ${panelShadowClass}`}
+          className={`fixed left-0 top-[60px] z-30 flex h-[calc(100dvh-60px)] flex-col border-r border-[#D9DEE2] bg-white overflow-visible ${panelTransitionClass} ${panelWidthClass} ${panelShadowClass}`}
         >
-          {renderRailBody(layoutState.visualExpanded, false, true)}
+          {aiPanelActive ? (
+            <ProjectAiAgentPanel
+              moduleLabel={moduleLabel}
+              onExitAiAgent={() => {
+                setAiAgentOpen(false);
+                setHoverExpanded(false);
+                setFocusWithin(false);
+              }}
+            />
+          ) : (
+            renderRailBody(layoutState.visualExpanded, false, true)
+          )}
         </aside>
       </div>
 
@@ -686,7 +786,7 @@ export function ContextualRail({
           className="fixed inset-0 z-50 flex md:hidden"
           role="dialog"
           aria-modal="true"
-          aria-label={`${moduleLabel} navigation drawer`}
+          aria-label={aiPanelActive ? 'VONTA AI Agent drawer' : `${moduleLabel} navigation drawer`}
           data-testid="mobile-contextual-rail-drawer"
         >
           <div
@@ -694,22 +794,36 @@ export function ContextualRail({
             aria-hidden="true"
             onClick={() => setMobileRailOpen(false)}
           />
-          <aside className="relative z-10 flex h-full w-[min(280px,86vw)] flex-col overflow-hidden rounded-r-3xl border-r border-[#D9DEE2] bg-white shadow-xl">
-            <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-[#D9DEE2] px-4">
-              <span className="text-[16px] leading-[22px] font-semibold text-[#1B2A4A]">
-                {moduleLabel}
-              </span>
-              <button
-                ref={mobileCloseRef}
-                type="button"
-                onClick={() => setMobileRailOpen(false)}
-                aria-label="Close navigation drawer"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
-            {renderRailBody(true, true, false)}
+          <aside
+            className={`relative z-10 flex h-full flex-col overflow-hidden rounded-r-3xl border-r border-[#D9DEE2] bg-white shadow-xl ${
+              aiPanelActive ? 'w-[min(390px,94vw)]' : 'w-[min(280px,86vw)]'
+            }`}
+          >
+            {aiPanelActive ? (
+              <ProjectAiAgentPanel
+                moduleLabel={moduleLabel}
+                onExitAiAgent={() => setAiAgentOpen(false)}
+                closeMobileOnNavigate={() => setMobileRailOpen(false)}
+              />
+            ) : (
+              <>
+                <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-[#D9DEE2] px-4">
+                  <span className="text-[16px] leading-[22px] font-semibold text-[#1B2A4A]">
+                    {moduleLabel}
+                  </span>
+                  <button
+                    ref={mobileCloseRef}
+                    type="button"
+                    onClick={() => setMobileRailOpen(false)}
+                    aria-label="Close navigation drawer"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#4F5C67] hover:bg-[#F4F3EF] hover:text-[#1B2A4A]"
+                  >
+                    <X className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+                {renderRailBody(true, true, false)}
+              </>
+            )}
           </aside>
         </div>
       )}

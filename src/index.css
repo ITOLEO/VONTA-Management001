@@ -3450,6 +3450,62 @@ html[data-theme="dark"] .vonta-subnav {
   background-color: rgba(15, 23, 38, 0.94);
 }
 
+/* ============================================================================
+   VONTA In-Project Sidebar AI Agent (Light & Dark Palette Harmony)
+   ============================================================================ */
+.vonta-ai-rail {
+  font-family: var(--font-sans);
+}
+
+.vonta-ai-composer textarea {
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+
+.vonta-ai-mode-fill {
+  background: linear-gradient(
+    90deg,
+    #1B2A4A 0%,
+    #2B5B6C 36%,
+    #3F7D63 62%,
+    #C98A2B 82%,
+    #D4652F 100%
+  );
+}
+
+html[data-theme="dark"] .vonta-ai-mode-track {
+  background-color: #101722 !important;
+  border-color: #2D3B4E !important;
+}
+
+html[data-theme="dark"] .vonta-ai-mode-fill {
+  background: linear-gradient(
+    90deg,
+    #2A4474 0%,
+    #2F6E7D 38%,
+    #3F8A6B 62%,
+    #D49431 82%,
+    #F0824B 100%
+  );
+}
+
+html[data-theme="dark"] .vonta-ai-composer {
+  background-color: #1B2431 !important;
+  border-color: #2D3B4E !important;
+}
+
+html[data-theme="dark"] .vonta-ai-composer:focus-within {
+  border-color: #F0824B !important;
+}
+
+html[data-theme="dark"] .vonta-ai-popover {
+  background-color: #151C26 !important;
+  border-color: #2D3B4E !important;
+  box-shadow:
+    0 22px 48px -12px rgba(4, 8, 15, 0.78),
+    0 6px 18px -4px rgba(4, 8, 15, 0.5) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

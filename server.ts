@@ -308,6 +308,109 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
     }
   });
 
+  // In-Project VONTA AI Agent Chat (Contractor & Architect dashboards only)
+  app.post('/api/vonta-ai/project-chat', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const body = req.body ?? {};
+      const isDemo = body.isDemo === true;
+      let resolvedRole = String(body.userRole ?? '');
+
+      if (!isDemo) {
+        const auth = await requireAuthenticatedActor(req, res);
+        if (!auth) return;
+        const projectId = String(body.projectId ?? '').trim();
+        if (!projectId) {
+          res.status(400).json({
+            code: 'MISSING_PROJECT_ID',
+            message: 'A valid projectId is required for private project AI requests.',
+          });
+          return;
+        }
+        const project = await auth.service.getProjectDetail(auth.actor, projectId);
+        resolvedRole = project.membership.role;
+      }
+
+      if (!activeVontaAi.replyProjectAgent) {
+        res.status(501).json({
+          code: 'PROJECT_AI_UNSUPPORTED',
+          message: 'Project AI Agent handler is not available in this server instance.',
+        });
+        return;
+      }
+
+      const rawSnapshot =
+        body.snapshot && typeof body.snapshot === 'object' ? body.snapshot : {};
+      const routePrefix =
+        typeof body.routePrefix === 'string' && body.routePrefix.startsWith('/')
+          ? body.routePrefix
+          : isDemo
+            ? '/demo/projects/paviliun-kerja'
+            : `/projects/${encodeURIComponent(String(body.projectId ?? ''))}`;
+
+      const result = await activeVontaAi.replyProjectAgent({
+        message: String(body.message ?? ''),
+        mode:
+          body.mode === 'plan' || body.mode === 'max' ? body.mode : 'default',
+        userRole: resolvedRole,
+        routePrefix,
+        snapshot: {
+          projectId: String(rawSnapshot.projectId ?? body.projectId ?? 'paviliun-kerja'),
+          projectName: String(rawSnapshot.projectName ?? 'Project'),
+          isDemo,
+          sheetLabel: String(rawSnapshot.sheetLabel ?? 'Reference sheet'),
+          userRole:
+            resolvedRole.toLowerCase() === 'architect' ? 'architect' : 'contractor',
+          activeModule: String(rawSnapshot.activeModule ?? 'Overview'),
+          rooms: Array.isArray(rawSnapshot.rooms) ? rawSnapshot.rooms.slice(0, 30) : [],
+          pinStats: rawSnapshot.pinStats ?? {
+            total: 0,
+            open: 0,
+            inProgress: 0,
+            pendingReview: 0,
+            approved: 0,
+            verifiedProgressPercent: 0,
+            materialExceptions: 0,
+            missingBeforePhotos: 0,
+            missingAfterPhotos: 0,
+          },
+          pins: Array.isArray(rawSnapshot.pins) ? rawSnapshot.pins.slice(0, 30) : [],
+          departments: Array.isArray(rawSnapshot.departments)
+            ? rawSnapshot.departments.slice(0, 12)
+            : [],
+          teamSummary: rawSnapshot.teamSummary ?? {
+            totalMembers: 0,
+            activeWorkers: 0,
+            foremenCount: 0,
+            todayPresent: 0,
+            todayIzin: 0,
+            todayAlfa: 0,
+            pendingIzinRequests: 0,
+            membersPreview: [],
+          },
+          driveFilesPreview: Array.isArray(rawSnapshot.driveFilesPreview)
+            ? rawSnapshot.driveFilesPreview.slice(0, 12)
+            : [],
+        },
+        sessionMessages: Array.isArray(body.sessionMessages)
+          ? body.sessionMessages
+          : [],
+        attachments: Array.isArray(body.attachments) ? body.attachments : [],
+      });
+
+      res.json(result);
+    } catch (err) {
+      if (err instanceof VontaAiServiceError) {
+        res.status(err.status).json({
+          code: err.code,
+          message: err.message,
+        });
+        return;
+      }
+      handleRouteError(res, err);
+    }
+  });
+
   // Authorized Projects Directory
   app.get('/api/projects', async (req, res) => {
     const auth = await requireAuthenticatedActor(req, res);

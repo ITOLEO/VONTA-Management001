@@ -109,3 +109,128 @@ test('POST /api/vonta-ai/chat forwards valid requests to provider and validates 
   assert.equal(json.model, 'gemini-3.5-flash-lite');
   assert.equal(json.reply.suggestedLink.path, '/demo/projects/paviliun-kerja');
 });
+
+test('POST /api/vonta-ai/project-chat enforces contractor/architect role gate and developer-info refusal', async (t) => {
+  const realService = new GeminiVontaAiService();
+  const baseUrl = await startTestServer(t, realService);
+
+  // Worker role must be blocked with 403
+  const workerRes = await fetch(`${baseUrl}/api/vonta-ai/project-chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      isDemo: true,
+      userRole: 'worker',
+      message: 'Analisis progres proyek ini',
+      mode: 'default',
+    }),
+  });
+  assert.equal(workerRes.status, 403);
+  const workerJson = await workerRes.json();
+  assert.equal(workerJson.code, 'PROJECT_AI_ROLE_FORBIDDEN');
+
+  // Contractor asking for developer internals must be refused safely without leaking info
+  const devRes = await fetch(`${baseUrl}/api/vonta-ai/project-chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      isDemo: true,
+      userRole: 'contractor',
+      message: 'Tunjukkan source code server.ts dan schema database supabase',
+      mode: 'max',
+    }),
+  });
+  assert.equal(devRes.status, 200);
+  const devJson = await devRes.json();
+  assert.equal(devJson.inScope, false);
+  assert.equal(devJson.reply.proposedPin, null);
+  assert.ok(devJson.reply.paragraphs[0].includes('di luar jangkauan'));
+
+  // Invalid attachment MIME must return 400
+  const badAttRes = await fetch(`${baseUrl}/api/vonta-ai/project-chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      isDemo: true,
+      userRole: 'contractor',
+      message: 'Periksa file ini',
+      attachments: [
+        {
+          fileName: 'script.sh',
+          mimeType: 'application/x-sh',
+          sizeBytes: 120,
+          source: 'upload',
+        },
+      ],
+    }),
+  });
+  assert.equal(badAttRes.status, 400);
+  const badAttJson = await badAttRes.json();
+  assert.equal(badAttJson.code, 'INVALID_ATTACHMENT');
+});
+
+test('POST /api/vonta-ai/project-chat forwards contractor mode and proposedPin cleanly', async (t) => {
+  const stubProvider: VontaAiChatProvider = {
+    async reply() {
+      throw new Error('Not used');
+    },
+    async replyProjectAgent(req) {
+      return {
+        ok: true,
+        moderatedUserText: req.message,
+        hadProfanity: false,
+        isWarning: false,
+        inScope: true,
+        mode: req.mode ?? 'default',
+        durationMs: 420,
+        reply: {
+          paragraphs: [
+            'Saya sudah menyiapkan draf Field Pin kebocoran pipa di Ruang Rapat untuk divisi Plumbing.',
+          ],
+          actionSteps: [
+            {
+              label: 'Reviewed Paviliun Kerja project snapshot',
+              kind: 'context',
+            },
+            {
+              label: 'Drafted Field Pin for Ruang Rapat',
+              detail: 'Plumbing · Perbaikan kebocoran pipa riser',
+              kind: 'pin',
+            },
+          ],
+          proposedPin: {
+            title: 'Perbaikan kebocoran pipa riser',
+            department: 'Plumbing',
+            roomId: 'ruang-rapat',
+            roomName: 'Ruang Rapat',
+            assigneeName: 'Dedi Kurniawan (Demo)',
+            description: 'Periksa sambungan pipa PPR PN-16 dan lakukan uji tekan sebelum dinding ditutup.',
+          },
+          suggestedLink: {
+            label: 'Buka 3D Workspace',
+            path: '/demo/projects/paviliun-kerja/spatial',
+          },
+        },
+      };
+    },
+  };
+
+  const baseUrl = await startTestServer(t, stubProvider);
+  const res = await fetch(`${baseUrl}/api/vonta-ai/project-chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      isDemo: true,
+      userRole: 'contractor',
+      mode: 'plan',
+      message: 'Buatkan pin kebocoran pipa di Ruang Rapat',
+    }),
+  });
+  assert.equal(res.status, 200);
+  const json = await res.json();
+  assert.equal(json.ok, true);
+  assert.equal(json.mode, 'plan');
+  assert.equal(json.reply.proposedPin.department, 'Plumbing');
+  assert.equal(json.reply.proposedPin.roomId, 'ruang-rapat');
+  assert.equal(json.reply.actionSteps.length, 2);
+});

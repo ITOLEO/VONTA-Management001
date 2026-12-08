@@ -19,6 +19,10 @@ interface LayoutShellContextValue {
   mobileRailOpen: boolean;
   setMobileRailOpen: (next: boolean) => void;
   toggleMobileRail: () => void;
+  /** In-project sidebar AI Agent mode (in-memory only; no persisted chat history) */
+  aiAgentOpen: boolean;
+  setAiAgentOpen: (next: boolean) => void;
+  toggleAiAgent: () => void;
 }
 
 const LayoutShellContext = createContext<LayoutShellContextValue | null>(null);
@@ -40,10 +44,12 @@ export function LayoutShellProvider({ children }: { children: React.ReactNode })
     readSidebarMode(getBrowserStorage(), profileKey)
   );
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
+  const [aiAgentOpen, setAiAgentOpen] = useState(false);
 
   // Sync persisted preference when switching between authenticated users / local demo profile
   useEffect(() => {
     setSidebarModeState(readSidebarMode(getBrowserStorage(), profileKey));
+    setAiAgentOpen(false);
   }, [profileKey]);
 
   const setSidebarMode = useCallback(
@@ -75,6 +81,10 @@ export function LayoutShellProvider({ children }: { children: React.ReactNode })
     setMobileRailOpen((prev) => !prev);
   }, []);
 
+  const toggleAiAgent = useCallback(() => {
+    setAiAgentOpen((prev) => !prev);
+  }, []);
+
   const value = useMemo<LayoutShellContextValue>(
     () => ({
       sidebarMode,
@@ -85,6 +95,9 @@ export function LayoutShellProvider({ children }: { children: React.ReactNode })
       mobileRailOpen,
       setMobileRailOpen,
       toggleMobileRail,
+      aiAgentOpen,
+      setAiAgentOpen,
+      toggleAiAgent,
     }),
     [
       sidebarMode,
@@ -94,6 +107,8 @@ export function LayoutShellProvider({ children }: { children: React.ReactNode })
       toggleRailExpanded,
       mobileRailOpen,
       toggleMobileRail,
+      aiAgentOpen,
+      toggleAiAgent,
     ]
   );
 
