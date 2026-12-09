@@ -96,33 +96,29 @@ const roleItems: AccordionGalleryItem[] = [
     imagePosition: 'center 18%',
   },
 ];
+const PREVIEW_VIDEO_SRC = '/assets/aistudio/VONTA-Altitude-Fixed_50d92eb6.mp4';
+
 const steps = [
   {
     name: 'Drawing',
-    heading: 'Start with the dimensioned sheet.',
-    text: 'Open the A-03 floor plan. Match two points to a known dimension before you review walls, openings, and room boundaries.',
-    image: '/media/paviliun-a03.png',
-    alt: 'Dimensioned A-03 architectural sheet',
+    heading: 'Start with calibrated drawings.',
+    text: 'Upload architectural and engineering floor plans into one shared register. Match two reference points to a verified dimension so walls, openings, and room boundaries stay aligned across every discipline.',
     path: '/blueprints',
     action: 'Open drawing register',
   },
   {
     name: 'Model',
-    heading: 'Find the room on site.',
-    text: 'Orbit the Paviliun Kerja model. Select a wall or isolate a room to check where the team will work.',
-    image: '/media/detail.webp',
-    alt: 'Paviliun Kerja model with selectable walls and field Pins',
+    heading: 'Inspect every space in 3D.',
+    text: 'Turn calibrated drawings into a navigable 3D workspace. Isolate floors or rooms, trace structural and service layers, and review exact wall surfaces before site work begins.',
     path: '/spatial',
-    action: 'Inspect sample model',
+    action: 'Explore 3D workspace',
   },
   {
     name: 'Field Pin',
-    heading: 'Follow one job through inspection.',
-    text: 'Open the wall preparation Pin. Check its location, assigned work, material requirements, and evidence before the QC decision.',
-    image: '/media/detail.webp',
-    alt: 'Paviliun model showing the locations of field Pins',
-    path: '/pin/wall-surface-preparation',
-    action: 'Inspect sample Pin',
+    heading: 'Track every task to the exact spot.',
+    text: 'Anchor each work package directly onto the building surface as a Field Pin. Assign crews, link material requirements, review site photo evidence, and complete quality inspection in one place.',
+    path: '/pin',
+    action: 'Explore Field Pins',
   },
 ];
 
@@ -316,12 +312,12 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
                   <section id="blueprint-to-3d" className="vt-tour vt-inner">
                     <div className="vt-heading">
                       <div>
-                        <SectionLabel text="Sample project · A-03" icon={Compass} />
+                        <SectionLabel text="Workflow preview" icon={Compass} />
                         <ScrollRevealTitle delay={0.06} duration={0.64} stagger={0.06}>
-                          <h2>Inside Paviliun Kerja</h2>
+                          <h2>Preview</h2>
                         </ScrollRevealTitle>
                       </div>
-                      <div className="vt-pager" aria-label="Sample project steps">
+                      <div className="vt-pager" aria-label="Preview steps">
                         <button
                           type="button"
                           aria-label="Previous step"
@@ -344,8 +340,17 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
                       </div>
                     </div>
                     <div className="vt-tourgrid">
-                      <div className="vt-plate">
-                        <img loading="lazy" src={selected.image} alt={selected.alt} />
+                      <div className="vt-plate vt-plate-video" data-testid="landing-preview-video-frame">
+                        <video
+                          src={PREVIEW_VIDEO_SRC}
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                          preload="metadata"
+                          aria-label="VONTA workflow preview from calibrated drawing to 3D model and Field Pin verification"
+                          data-testid="landing-preview-video"
+                        />
                       </div>
                       <div className="vt-tourtext">
                         <div className="vt-tabs">

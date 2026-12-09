@@ -489,7 +489,7 @@ export function ModuleUnavailablePage({ moduleKey }: { moduleKey: string }) {
             className="w-full max-w-md rounded-3xl border border-[#D9DEE2] bg-white px-8 py-12 text-center"
           >
             <div className="flex justify-center">
-              <VontaWordmark className="h-[22px] w-auto" alt="VONTA" />
+              <VontaWordmark className="h-[28px] w-auto" alt="VONTA" />
             </div>
             <h1
               id="module-dev-heading"

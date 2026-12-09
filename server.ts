@@ -19,6 +19,7 @@ import type { Department } from './src/domain/types.ts';
 import { VontaAddendumService } from './src/server/addendumService.ts';
 import {
   GeminiVontaAiService,
+  sanitizeGeminiApiKey,
   VontaAiServiceError,
   type VontaAiChatProvider,
 } from './src/server/vontaAiService.ts';
@@ -279,7 +280,7 @@ export function createVontaApp(options?: CreateVontaAppOptions) {
     res.json({
       ok: true,
       supabaseConfigured: Boolean(activeService),
-      aiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+      aiConfigured: Boolean(sanitizeGeminiApiKey(process.env.GEMINI_API_KEY)),
     });
   });
 

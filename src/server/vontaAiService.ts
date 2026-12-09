@@ -23,6 +23,22 @@ import {
 const rawEnvModel = process.env.GEMINI_MODEL?.trim();
 export const VONTA_AI_CHAT_MODEL = rawEnvModel || 'gemini-3.5-flash-lite';
 
+const FALLBACK_GEMINI_MODELS = ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'] as const;
+
+export function getCandidateGeminiModels(): string[] {
+  const ordered = [VONTA_AI_CHAT_MODEL, ...FALLBACK_GEMINI_MODELS];
+  return Array.from(new Set(ordered.filter(Boolean)));
+}
+
+export function sanitizeGeminiApiKey(raw: string | undefined): string {
+  const cleaned = (raw || '').trim().replace(/^["']|["']$/g, '').trim();
+  if (!cleaned) return '';
+  if (/^(MY_GEMINI_API_KEY|YOUR_GEMINI_API_KEY|GEMINI_API_KEY|PLACEHOLDER|REPLACE_ME|changeme)$/i.test(cleaned)) {
+    return '';
+  }
+  return cleaned;
+}
+
 export interface VontaAiHistoryTurn {
   role: 'user' | 'assistant';
   text: string;
@@ -148,7 +164,7 @@ export class VontaAiServiceError extends Error {
 
 export class GeminiVontaAiService implements VontaAiChatProvider {
   private getApiKey(): string {
-    return (process.env.GEMINI_API_KEY || '').trim();
+    return sanitizeGeminiApiKey(process.env.GEMINI_API_KEY);
   }
 
   async reply(request: VontaAiChatRequest): Promise<VontaAiChatResponse> {
@@ -223,7 +239,7 @@ export class GeminiVontaAiService implements VontaAiChatProvider {
     ].join('\n');
 
     let rawJsonText = '';
-    const modelsToTry = [VONTA_AI_CHAT_MODEL];
+    const modelsToTry = getCandidateGeminiModels();
 
     let lastErr: unknown = null;
     for (let i = 0; i < modelsToTry.length; i++) {
@@ -278,9 +294,9 @@ export class GeminiVontaAiService implements VontaAiChatProvider {
     if (lastErr) {
       const rawDetail = lastErr instanceof Error ? lastErr.message : String(lastErr);
       const safeReason = rawDetail.replace(/AIza[0-9A-Za-z_-]+/g, '[redacted]').slice(0, 280);
-      console.error('[vonta-ai] Gemini upstream error:', safeReason);
 
       if (rawDetail.includes('API_KEY_INVALID') || rawDetail.includes('API key not valid')) {
+        console.warn('[vonta-ai] Gemini API key is invalid or unconfigured in this runtime.');
         throw new VontaAiServiceError(
           503,
           'AI_PROVIDER_UNCONFIGURED',
@@ -289,6 +305,8 @@ export class GeminiVontaAiService implements VontaAiChatProvider {
             : 'VONTA AI belum tersedia saat ini karena kunci layanan Gemini yang valid belum dikonfigurasi pada environment ini.'
         );
       }
+
+      console.error('[vonta-ai] Gemini upstream error:', safeReason);
 
       const explicitStatus =
         typeof (lastErr as { status?: unknown })?.status === 'number'
@@ -541,66 +559,87 @@ export class GeminiVontaAiService implements VontaAiChatProvider {
     }
 
     let rawJsonText = '';
-    try {
-      const response = await ai.models.generateContent({
-        model: VONTA_AI_CHAT_MODEL,
-        contents: [
-          ...sanitizedSession,
-          { role: 'user', parts: userParts },
-        ],
-        config: {
-          systemInstruction: VONTA_PROJECT_AGENT_SYSTEM_INSTRUCTION,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              inScope: { type: Type.BOOLEAN },
-              paragraphs: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              actionSteps: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    label: { type: Type.STRING },
-                    detail: { type: Type.STRING, nullable: true },
-                    kind: { type: Type.STRING },
+    const modelsToTry = getCandidateGeminiModels();
+    let lastErr: unknown = null;
+
+    for (let i = 0; i < modelsToTry.length; i++) {
+      const candidateModel = modelsToTry[i];
+      try {
+        const response = await ai.models.generateContent({
+          model: candidateModel,
+          contents: [
+            ...sanitizedSession,
+            { role: 'user', parts: userParts },
+          ],
+          config: {
+            systemInstruction: VONTA_PROJECT_AGENT_SYSTEM_INSTRUCTION,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                inScope: { type: Type.BOOLEAN },
+                paragraphs: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                actionSteps: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      label: { type: Type.STRING },
+                      detail: { type: Type.STRING, nullable: true },
+                      kind: { type: Type.STRING },
+                    },
                   },
                 },
-              },
-              proposedPin: {
-                type: Type.OBJECT,
-                nullable: true,
-                properties: {
-                  title: { type: Type.STRING },
-                  department: { type: Type.STRING },
-                  roomId: { type: Type.STRING },
-                  roomName: { type: Type.STRING },
-                  assigneeName: { type: Type.STRING },
-                  description: { type: Type.STRING },
+                proposedPin: {
+                  type: Type.OBJECT,
+                  nullable: true,
+                  properties: {
+                    title: { type: Type.STRING },
+                    department: { type: Type.STRING },
+                    roomId: { type: Type.STRING },
+                    roomName: { type: Type.STRING },
+                    assigneeName: { type: Type.STRING },
+                    description: { type: Type.STRING },
+                  },
                 },
-              },
-              suggestedLink: {
-                type: Type.OBJECT,
-                nullable: true,
-                properties: {
-                  label: { type: Type.STRING },
-                  path: { type: Type.STRING },
+                suggestedLink: {
+                  type: Type.OBJECT,
+                  nullable: true,
+                  properties: {
+                    label: { type: Type.STRING },
+                    path: { type: Type.STRING },
+                  },
                 },
               },
             },
           },
-        },
-      });
-      rawJsonText = (response.text ?? '').trim();
-    } catch (err) {
-      const rawDetail = err instanceof Error ? err.message : String(err);
+        });
+        rawJsonText = (response.text ?? '').trim();
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+        const msg = err instanceof Error ? err.message : String(err);
+        const isModelNotFound =
+          msg.includes('404') ||
+          msg.includes('NOT_FOUND') ||
+          msg.toLowerCase().includes('not found');
+        if (isModelNotFound && i < modelsToTry.length - 1) {
+          continue;
+        }
+        break;
+      }
+    }
+
+    if (lastErr) {
+      const rawDetail = lastErr instanceof Error ? lastErr.message : String(lastErr);
       const safeReason = rawDetail.replace(/AIza[0-9A-Za-z_-]+/g, '[redacted]').slice(0, 280);
-      console.error('[vonta-ai-project] Gemini upstream error:', safeReason);
 
       if (rawDetail.includes('API_KEY_INVALID') || rawDetail.includes('API key not valid')) {
+        console.warn('[vonta-ai-project] Gemini API key is invalid or unconfigured in this runtime.');
         throw new VontaAiServiceError(
           503,
           'AI_PROVIDER_UNCONFIGURED',
@@ -610,9 +649,11 @@ export class GeminiVontaAiService implements VontaAiChatProvider {
         );
       }
 
+      console.error('[vonta-ai-project] Gemini upstream error:', safeReason);
+
       const explicitStatus =
-        typeof (err as { status?: unknown })?.status === 'number'
-          ? (err as { status: number }).status
+        typeof (lastErr as { status?: unknown })?.status === 'number'
+          ? (lastErr as { status: number }).status
           : undefined;
       const status =
         explicitStatus === 400 || rawDetail.includes('400') || rawDetail.includes('INVALID_ARGUMENT')
@@ -624,8 +665,8 @@ export class GeminiVontaAiService implements VontaAiChatProvider {
         status,
         'AI_PROVIDER_ERROR',
         decision.language === 'en'
-          ? 'VONTA AI Agent could not complete that analysis right now. Please try again in a moment.'
-          : 'VONTA AI Agent sedang tidak dapat menyelesaikan analisis tersebut. Silakan coba beberapa saat lagi.'
+          ? 'VONTA AI Agent could not complete that request right now. Please try again in a moment.'
+          : 'VONTA AI Agent sedang tidak dapat memproses permintaan tersebut. Silakan coba beberapa saat lagi.'
       );
     }
 

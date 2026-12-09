@@ -1,4 +1,4 @@
-import { VONTA_WORDMARK_SRC } from './VontaWordmark';
+import { VontaWordmark } from './VontaWordmark';
 
 interface VontaLogoMarqueeProps {
   direction?: 'left' | 'right';
@@ -25,14 +25,9 @@ export default function VontaLogoMarquee({
         {[0, 1].map((groupIndex) => (
           <div key={groupIndex} className="vonta-marquee__group">
             {items.map((idx) => (
-              <img
+              <VontaWordmark
                 key={`${groupIndex}-${idx}`}
-                src={VONTA_WORDMARK_SRC}
                 alt=""
-                width={2026}
-                height={475}
-                draggable={false}
-                decoding="async"
                 className="vonta-marquee__logo"
               />
             ))}

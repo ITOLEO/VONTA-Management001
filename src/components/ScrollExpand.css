@@ -258,20 +258,18 @@ html[data-theme='dark'] .scroll-expand__hint {
 }
 
 .vonta-marquee__logo {
-  height: clamp(52px, 6.2vw, 88px);
+  height: clamp(48px, 5.6vw, 80px);
   width: auto;
-  display: block;
+  display: inline-block;
   flex-shrink: 0;
-  filter: none;
-  opacity: 0.13;
+  opacity: 0.14;
   user-select: none;
   pointer-events: none;
-  transition: opacity 180ms ease, filter 180ms ease;
+  transition: opacity 180ms ease;
 }
 
 html[data-theme='dark'] .vonta-marquee__logo {
-  filter: brightness(0) invert(1);
-  opacity: 0.16;
+  opacity: 0.18;
 }
 
 @keyframes vonta-marquee-left {

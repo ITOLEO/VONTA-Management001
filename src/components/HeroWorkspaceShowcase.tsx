@@ -158,7 +158,7 @@ export default function HeroWorkspaceShowcase() {
           {/* Top navigation bar inside workspace */}
           <div className="vt-hero-showcase-topbar">
             <div className="vt-hero-showcase-topbar-brand">
-              <VontaWordmark className="h-[15px] w-auto" />
+              <VontaWordmark className="h-[20px] w-auto" />
               <span className="vt-hero-showcase-slash" aria-hidden="true">
                 /
               </span>

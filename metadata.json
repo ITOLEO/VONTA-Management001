@@ -1,0 +1,6 @@
+{
+  "name": "VONTA Management",
+  "description": "Construction blueprint calibration, 3D spatial workspace, Field Pin QC tracking, inventory, accounting, attendance, and VONTA AI Agent.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

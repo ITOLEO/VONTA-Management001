@@ -29,6 +29,7 @@ import {
   Square,
   ThumbsDown,
   ThumbsUp,
+  Trash2,
   Upload,
   Wrench,
   X,
@@ -54,39 +55,35 @@ import {
   type ProjectAiProposedPin,
   type ProjectAiSnapshot,
 } from '../utils/projectAiAgent';
+import {
+  buildProjectAiHistoryStorageKey,
+  deleteThreadInAccountHistory,
+  formatThreadTimestamp,
+  getActiveThreadMessages,
+  readProjectAiAccountHistory,
+  resolveProjectAiAccountKey,
+  selectThreadInAccountHistory,
+  startNewThreadInAccountHistory,
+  updateActiveThreadMessages,
+  writeProjectAiAccountHistory,
+  type ProjectAiAccountHistory,
+  type ProjectAiStoredMessage,
+} from '../utils/projectAiHistory';
 
 interface ComposerAttachment extends ProjectAiAttachmentInput {
   id: string;
   previewUrl?: string | null;
 }
 
-interface AgentMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  paragraphs: string[];
-  attachments?: Array<{
-    id: string;
-    fileName: string;
-    mimeType: string;
-    source: 'upload' | 'camera' | 'drive';
-    previewUrl?: string | null;
-  }>;
-  mode?: ProjectAiMode;
-  durationMs?: number;
-  actionSteps?: ProjectAiActionStep[];
-  proposedPin?: ProjectAiProposedPin | null;
-  createdPinResult?: {
-    pinId: string;
-    title: string;
-    roomName: string;
-    workspacePath: string;
-  } | null;
-  suggestedLink?: { label: string; path: string } | null;
-  feedback?: 'up' | 'down' | null;
-  isWarning?: boolean;
-  isError?: boolean;
-  isCanceled?: boolean;
-  createdAt: number;
+type AgentMessage = ProjectAiStoredMessage;
+
+function getBrowserStorage(): Storage | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
 }
 
 interface ProjectAiAgentPanelProps {
@@ -105,37 +102,6 @@ interface BrowserSpeechRecognition {
   start: () => void;
   stop: () => void;
 }
-
-const QUICK_PROJECT_STARTERS = [
-  {
-    id: 'create-pin',
-    label: 'Buatkan Field Pin',
-    sublabel: 'Draft & pasang Pin pekerjaan langsung ke model 3D',
-    prompt:
-      'Buatkan Field Pin untuk pemeriksaan kebocoran sambungan pipa di Ruang Rapat untuk divisi Plumbing beserta checklist QC.',
-  },
-  {
-    id: 'analyze-budget',
-    label: 'Analisis keuangan & anggaran',
-    sublabel: 'Cek serapan biaya, komitmen PR, & risiko overrun',
-    prompt:
-      'Analisis kondisi keuangan dan serapan anggaran per departemen pada proyek ini, termasuk komitmen terbuka dan prioritas pengendalian biaya.',
-  },
-  {
-    id: 'review-team',
-    label: 'Evaluasi tim & absensi',
-    sublabel: 'Kehadiran harian, pembagian divisi & bottleneck lapangan',
-    prompt:
-      'Evaluasi komposisi tim, status kehadiran hari ini, dan rekomendasi koordinasi mandor serta pekerja untuk proyek ini.',
-  },
-  {
-    id: 'progress-qc',
-    label: 'Ringkasan progres & konsultasi teknis',
-    sublabel: 'Status Field Pin, material exception, & urutan kerja',
-    prompt:
-      'Berikan ringkasan perkembangan proyek, status Field Pin yang terbuka, kendala material, serta urutan kerja konstruksi yang paling efisien berikutnya.',
-  },
-] as const;
 
 function createUid(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -173,7 +139,7 @@ export function ProjectAiAgentPanel({
   closeMobileOnNavigate,
 }: ProjectAiAgentPanelProps) {
   const location = useLocation();
-  const { accessToken } = useAuth();
+  const { user, accessToken } = useAuth();
   const demo = useOptionalDemo();
   const demoAddendum = useOptionalDemoAddendum();
   const { activeProject, syncProjectInCache } = usePrivateProjects();
@@ -181,8 +147,62 @@ export function ProjectAiAgentPanel({
   const isDemoRoute = location.pathname.startsWith('/demo/');
   const isDemoMode = Boolean(demo && (isDemoRoute || !activeProject));
 
-  // In-memory session messages ONLY (explicitly NO localStorage persistence per user requirement)
-  const [messages, setMessages] = useState<AgentMessage[]>([]);
+  const accountKey = useMemo(
+    () =>
+      resolveProjectAiAccountKey({
+        authUserId: user?.id ?? null,
+        authEmail: user?.email ?? null,
+        demoPersonaId: demoAddendum?.activePersona.accountId ?? null,
+        isDemoMode,
+      }),
+    [user?.id, user?.email, demoAddendum?.activePersona.accountId, isDemoMode]
+  );
+
+  // Persisted per-account chat history shared across every page/route for the active account
+  const [accountHistory, setAccountHistory] = useState<ProjectAiAccountHistory>(() =>
+    readProjectAiAccountHistory(getBrowserStorage(), accountKey)
+  );
+  const messages = useMemo(() => getActiveThreadMessages(accountHistory), [accountHistory]);
+
+  const activeProjectName = isDemoMode
+    ? demo?.state.project.name ?? 'Paviliun Kerja'
+    : activeProject?.name ?? 'Active Project';
+
+  // Reload account-scoped history whenever user switches accounts or updates in another tab
+  useEffect(() => {
+    setAccountHistory(readProjectAiAccountHistory(getBrowserStorage(), accountKey));
+  }, [accountKey]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const expectedStorageKey = buildProjectAiHistoryStorageKey(accountKey);
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === expectedStorageKey) {
+        setAccountHistory(readProjectAiAccountHistory(getBrowserStorage(), accountKey));
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [accountKey]);
+
+  const setMessages = useCallback(
+    (updater: AgentMessage[] | ((prev: AgentMessage[]) => AgentMessage[])) => {
+      setAccountHistory((prevHistory) => {
+        const nextHistory = updateActiveThreadMessages(
+          prevHistory,
+          (prevMessages) => (typeof updater === 'function' ? updater(prevMessages) : updater),
+          {
+            newThreadId: createUid('thread'),
+            projectName: activeProjectName,
+          }
+        );
+        writeProjectAiAccountHistory(getBrowserStorage(), accountKey, nextHistory);
+        return nextHistory;
+      });
+    },
+    [accountKey, activeProjectName]
+  );
+
   const [inputText, setInputText] = useState('');
   const [mode, setMode] = useState<ProjectAiMode>('default');
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
@@ -440,7 +460,11 @@ export function ProjectAiAgentPanel({
 
   const handleStartNewChat = useCallback(() => {
     abortControllerRef.current?.abort();
-    setMessages([]);
+    setAccountHistory((prev) => {
+      const next = startNewThreadInAccountHistory(prev);
+      writeProjectAiAccountHistory(getBrowserStorage(), accountKey, next);
+      return next;
+    });
     setInputText('');
     setAttachments([]);
     setComposerNotice(null);
@@ -448,7 +472,33 @@ export function ProjectAiAgentPanel({
     setNewChatMenuOpen(false);
     setExpandedActionIds({});
     textareaRef.current?.focus();
-  }, []);
+  }, [accountKey]);
+
+  const handleSelectThread = useCallback(
+    (threadId: string) => {
+      abortControllerRef.current?.abort();
+      setAccountHistory((prev) => {
+        const next = selectThreadInAccountHistory(prev, threadId);
+        writeProjectAiAccountHistory(getBrowserStorage(), accountKey, next);
+        return next;
+      });
+      setIsSending(false);
+      setComposerNotice(null);
+      setNewChatMenuOpen(false);
+    },
+    [accountKey]
+  );
+
+  const handleDeleteThread = useCallback(
+    (threadId: string) => {
+      setAccountHistory((prev) => {
+        const next = deleteThreadInAccountHistory(prev, threadId);
+        writeProjectAiAccountHistory(getBrowserStorage(), accountKey, next);
+        return next;
+      });
+    },
+    [accountKey]
+  );
 
   const handleFilesSelected = useCallback(
     async (e: ChangeEvent<HTMLInputElement>, source: 'upload' | 'camera') => {
@@ -971,82 +1021,74 @@ export function ProjectAiAgentPanel({
 
               <div className="my-1 border-t border-[#E6E8EB]" />
 
-              <div className="px-3 pt-1 pb-1 text-[11px] font-semibold tracking-wide text-[#4F5C67] uppercase">
-                Quick project prompts
-              </div>
-
-              <div className="space-y-0.5">
-                {QUICK_PROJECT_STARTERS.map((starter) => (
-                  <button
-                    key={starter.id}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setNewChatMenuOpen(false);
-                      void submitMessage(starter.prompt);
-                    }}
-                    className="flex w-full cursor-pointer flex-col rounded-xl px-3 py-2 text-left transition-colors hover:bg-[#F4F3EF]"
-                  >
-                    <span className="truncate text-[13px] font-semibold text-[#1B2A4A]">
-                      {starter.label}
-                    </span>
-                    <span className="truncate text-[11.5px] text-[#4F5C67]">
-                      {starter.sublabel}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              {accountHistory.threads.length === 0 ? (
+                <p
+                  data-testid="project-ai-history-empty"
+                  className="px-3 py-2 text-[12px] text-[#4F5C67]"
+                >
+                  Belum ada riwayat percakapan.
+                </p>
+              ) : (
+                <div
+                  data-testid="project-ai-history-list"
+                  className="max-h-[280px] space-y-0.5 overflow-y-auto"
+                >
+                  {accountHistory.threads.map((thread) => {
+                    const isActiveThread = thread.id === accountHistory.activeThreadId;
+                    return (
+                      <div
+                        key={thread.id}
+                        data-testid="project-ai-history-item"
+                        className={`group flex items-center gap-1 rounded-xl transition-colors ${
+                          isActiveThread ? 'bg-[#FFF3EB]/85' : 'hover:bg-[#F4F3EF]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => handleSelectThread(thread.id)}
+                          className="flex min-w-0 flex-1 cursor-pointer flex-col px-3 py-2 text-left"
+                        >
+                          <span
+                            className={`truncate text-[13px] font-semibold ${
+                              isActiveThread ? 'text-[#A64011]' : 'text-[#1B2A4A]'
+                            }`}
+                          >
+                            {thread.title}
+                          </span>
+                          <span className="truncate text-[11.5px] text-[#4F5C67]">
+                            {formatThreadTimestamp(thread.updatedAt)}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete conversation ${thread.title}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteThread(thread.id);
+                          }}
+                          className="mr-1.5 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#4F5C67] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-white/80 hover:text-[#B42318] focus-visible:opacity-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
       </header>
 
-      {/* Scrollable In-Session Conversation Viewport */}
+      {/* Scrollable Conversation Viewport */}
       <div
         ref={scrollRef}
         data-testid="project-ai-messages-scroll"
         className="flex-1 overflow-y-auto px-3.5 py-4"
       >
         {messages.length === 0 ? (
-          <div className="flex min-h-full flex-col justify-between gap-5 py-2">
-            <div className="space-y-2.5 pt-2">
-              <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4652F]/30 bg-[#FFF3EB] px-2.5 py-1 text-[11.5px] font-semibold text-[#A64011]">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Project &amp; Construction Copilot</span>
-              </div>
-              <h2 className="text-[17px] leading-snug font-semibold tracking-[-0.02em] text-[#1B2A4A]">
-                Siap membantu proyek {projectSnapshot.projectName}
-              </h2>
-              <p className="text-[13px] leading-relaxed text-[#4F5C67]">
-                Tanyakan apa saja tentang progres, analisis keuangan, tim &amp; absensi, konsultasi
-                teknis konstruksi, atau minta AI membuatkan Field Pin langsung ke model 3D.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-[11px] font-semibold tracking-wide text-[#4F5C67] uppercase">
-                Mulai cepat
-              </p>
-              <div className="grid grid-cols-1 gap-1.5">
-                {QUICK_PROJECT_STARTERS.map((starter) => (
-                  <button
-                    key={starter.id}
-                    type="button"
-                    data-testid={`project-ai-starter-${starter.id}`}
-                    onClick={() => void submitMessage(starter.prompt)}
-                    className="group flex w-full cursor-pointer flex-col rounded-2xl border border-[#D9DEE2] bg-[#FAF9F6] px-3.5 py-2.5 text-left transition-colors hover:border-[#D4652F]/50 hover:bg-[#FFF3EB]/60"
-                  >
-                    <span className="text-[13px] font-semibold text-[#1B2A4A] group-hover:text-[#A64011]">
-                      {starter.label}
-                    </span>
-                    <span className="mt-0.5 text-[12px] text-[#4F5C67]">
-                      {starter.sublabel}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+          <div data-testid="project-ai-empty-canvas" className="h-full" />
         ) : (
           <div className="flex flex-col gap-5">
             {messages.map((msg) =>

@@ -3506,6 +3506,65 @@ html[data-theme="dark"] .vonta-ai-popover {
     0 6px 18px -4px rgba(4, 8, 15, 0.5) !important;
 }
 
+/* ============================================================================
+   VONTA Brand Lockup (Tight Crop Framing + Two-Tone Dark Surface Rendering)
+   ============================================================================ */
+.vonta-wordmark {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  aspect-ratio: 1850 / 422;
+  overflow: hidden;
+  vertical-align: middle;
+  user-select: none;
+  line-height: 0;
+}
+
+.vonta-wordmark-img {
+  position: absolute;
+  left: -7.838%;
+  top: -36.967%;
+  width: 117.405%;
+  height: 171.564%;
+  max-width: none;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.vonta-wordmark-base {
+  transition: filter 150ms ease;
+}
+
+.vonta-wordmark-accent {
+  opacity: 0;
+  filter: none !important;
+  transition: opacity 150ms ease;
+}
+
+/* Dark theme & dark surfaces: turn navy wordmark/tagline crisp white while keeping faceted orange V vibrant */
+html[data-theme="dark"] .vonta-wordmark:not(.vonta-wordmark--on-light) .vonta-wordmark-base,
+html[data-theme="dark"] .vonta-wordmark-split .vonta-wordmark-base,
+.vonta-wordmark--on-dark .vonta-wordmark-base,
+.vt-nav-transparent .vonta-wordmark .vonta-wordmark-base,
+.vt-foot-brand-img .vonta-wordmark-base,
+.vt-brand-mini-img .vonta-wordmark-base,
+.vt-vonta-expand-wordmark .vonta-wordmark-base,
+.vt-vonta-wordmark-white .vonta-wordmark-base {
+  filter: brightness(0) invert(1);
+}
+
+html[data-theme="dark"] .vonta-wordmark:not(.vonta-wordmark--on-light) .vonta-wordmark-accent,
+html[data-theme="dark"] .vonta-wordmark-split .vonta-wordmark-accent,
+.vonta-wordmark--on-dark .vonta-wordmark-accent,
+.vt-nav-transparent .vonta-wordmark .vonta-wordmark-accent,
+.vt-foot-brand-img .vonta-wordmark-accent,
+.vt-brand-mini-img .vonta-wordmark-accent,
+.vt-vonta-expand-wordmark .vonta-wordmark-accent,
+.vt-vonta-wordmark-white .vonta-wordmark-accent {
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

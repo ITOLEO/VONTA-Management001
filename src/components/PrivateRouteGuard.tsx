@@ -40,7 +40,7 @@ export function PrivateRouteGuard({ children }: { children: React.ReactNode }) {
               to="/"
               className="inline-flex items-center rounded py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
             >
-              <VontaWordmark className="h-[19px] w-auto" alt="VONTA" />
+              <VontaWordmark className="h-[26px] w-auto" alt="VONTA" />
             </Link>
             <Link
               to="/auth/sign-in"
