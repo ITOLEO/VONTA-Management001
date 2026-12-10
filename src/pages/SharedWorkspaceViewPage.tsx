@@ -20,6 +20,7 @@ import {
 } from '../components/SpatialViewport3D';
 import { WorkspaceCompassWidget } from '../components/WorkspaceCompassWidget';
 import { Button } from '../components/Button';
+import { VontaEmblemMark } from '../components/VontaWordmark';
 import { resolvePinColorHex } from '../domain/attendanceEngine';
 import type { LayerKey, SpatialPin } from '../domain/types';
 
@@ -335,9 +336,7 @@ export const SharedWorkspaceViewPage: React.FC<{ demoMode?: boolean }> = ({
       {/* Minimal isolated header — NO project directory link, NO module tabs, NO edit/download/share actions */}
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#D9DEE2] bg-white px-4">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#1B2A4A] text-[12px] font-bold text-white">
-            V
-          </span>
+          <VontaEmblemMark className="h-[28px] w-auto shrink-0" alt="VONTA" />
           <div>
             <div className="text-[14px] leading-[18px] font-semibold text-[#1B2A4A]">
               Shared 3D View

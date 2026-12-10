@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { ArrowRight, Loader2, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { VontaWordmark } from './VontaWordmark';
+import { VontaEmblemMark } from './VontaWordmark';
 
 /**
  * Protects all private /projects/* and /profile routes.
@@ -40,7 +40,7 @@ export function PrivateRouteGuard({ children }: { children: React.ReactNode }) {
               to="/"
               className="inline-flex items-center rounded py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
             >
-              <VontaWordmark className="h-[26px] w-auto" alt="VONTA" />
+              <VontaEmblemMark className="h-[30px] w-auto" alt="VONTA" />
             </Link>
             <Link
               to="/auth/sign-in"

@@ -7,14 +7,29 @@ import {
   type SplashPhase,
 } from '../utils/vontaSplashAnimation';
 
+/**
+ * Exact faceted orange V emblem vector paths measured from the 394x320 emblem bounds
+ * inside Vonta_Precision_Logo_Lockup_678aa628.png:
+ * - Left facet: bright warm orange (#FD7F24) folding diagonally from the inner notch to the bottom-left tip.
+ * - Right facet: deep vibrant orange (#FB5701) forming the bold right arm & base bevel.
+ * - Silhouette: unified outer contour for crisp infinite-scale zoom-through cutout masking.
+ */
+const VONTA_EMBLEM_VB_W = 394;
+const VONTA_EMBLEM_VB_H = 320;
+const VONTA_EMBLEM_SILHOUETTE_PATH =
+  'M 0 0 L 121 0 L 199 172 L 278 0 L 394 0 L 224 320 L 162 320 Z';
+const VONTA_EMBLEM_LEFT_FACET_PATH = 'M 0 0 L 121 0 L 199 172 L 162 320 Z';
+const VONTA_EMBLEM_RIGHT_FACET_PATH = 'M 278 0 L 394 0 L 224 320 L 162 320 L 199 172 Z';
+
 let hasPlayedSplashThisLoad = false;
 
 export function shouldShowLandingSplash(search: string): boolean {
-  if (hasPlayedSplashThisLoad) return false;
   if (typeof window !== 'undefined') {
     const params = new URLSearchParams(search);
+    if (params.get('splash') === '1') return true;
     if (params.get('autostart') === '1') return false;
   }
+  if (hasPlayedSplashThisLoad) return false;
   return true;
 }
 
@@ -29,13 +44,15 @@ export function VontaSplashScreen({ visible, onComplete }: VontaSplashScreenProp
   const cutoutMaskId = `vonta-cutout-mask-${rawId}`;
   const shadeMaskId = `vonta-shade-mask-${rawId}`;
   const shadeGradId = `vonta-shade-grad-${rawId}`;
+  const leftFacetGradId = `vonta-emblem-left-${rawId}`;
+  const rightFacetGradId = `vonta-emblem-right-${rawId}`;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const curtainRectRef = useRef<SVGRectElement | null>(null);
   const maskGroupRef = useRef<SVGGElement | null>(null);
-  const maskTextRef = useRef<SVGTextElement | null>(null);
+  const maskLockupRef = useRef<SVGGElement | null>(null);
   const solidGroupRef = useRef<SVGGElement | null>(null);
-  const solidTextRef = useRef<SVGTextElement | null>(null);
+  const solidLockupRef = useRef<SVGGElement | null>(null);
   const shadeStopLeadRef = useRef<SVGStopElement | null>(null);
   const shadeStopTrailRef = useRef<SVGStopElement | null>(null);
 
@@ -58,6 +75,30 @@ export function VontaSplashScreen({ visible, onComplete }: VontaSplashScreenProp
   }, [visible]);
 
   const metrics = computeSplashResponsiveMetrics(viewport.width, viewport.height);
+
+  // Proportional horizontal lockup: [Faceted V Emblem] + gap + "VONTA"
+  const emblemH = metrics.fontSize * 0.84;
+  const emblemW = emblemH * (VONTA_EMBLEM_VB_W / VONTA_EMBLEM_VB_H);
+  const lockupGap = metrics.fontSize * 0.16;
+  const estimatedTextW = metrics.fontSize * 3.74;
+  const totalLockupW = emblemW + lockupGap + estimatedTextW;
+  const fitScale = Math.min(1, (metrics.width * 0.86) / totalLockupW);
+  const scaledFs = metrics.fontSize * fitScale;
+  const scaledEmblemH = emblemH * fitScale;
+  const scaledEmblemW = emblemW * fitScale;
+  const scaledGap = lockupGap * fitScale;
+  const scaledTotalW = totalLockupW * fitScale;
+
+  const lockupLeftX = metrics.cx - scaledTotalW / 2;
+  const emblemX = lockupLeftX;
+  const emblemY = metrics.cy - scaledEmblemH / 2 - scaledFs * 0.015;
+  const emblemScale = scaledEmblemH / VONTA_EMBLEM_VB_H;
+  const emblemTransform = `translate(${emblemX.toFixed(2)}, ${emblemY.toFixed(2)}) scale(${emblemScale.toFixed(4)})`;
+  const textX = lockupLeftX + scaledEmblemW + scaledGap;
+
+  // Aim zoom-through straight through the thick upper-left stem/diagonal junction of "N"
+  const zoomTargetOffsetX = scaledFs * 0.42;
+  const zoomTargetOffsetY = -scaledFs * 0.12;
 
   useEffect(() => {
     if (!visible) return;
@@ -96,8 +137,8 @@ export function VontaSplashScreen({ visible, onComplete }: VontaSplashScreenProp
         }
       }
 
-      const tx = metrics.cx + metrics.targetOffsetX * frame.shiftProgress;
-      const ty = metrics.cy + metrics.targetOffsetY * frame.shiftProgress;
+      const tx = metrics.cx + zoomTargetOffsetX * frame.shiftProgress;
+      const ty = metrics.cy + zoomTargetOffsetY * frame.shiftProgress;
       const transform = `translate(${metrics.cx}, ${metrics.cy}) scale(${frame.scale.toFixed(4)}) translate(${-tx.toFixed(2)}, ${-ty.toFixed(2)})`;
 
       if (maskGroupRef.current) {
@@ -106,19 +147,19 @@ export function VontaSplashScreen({ visible, onComplete }: VontaSplashScreenProp
       if (solidGroupRef.current) {
         solidGroupRef.current.setAttribute('transform', transform);
       }
-      if (maskTextRef.current) {
-        maskTextRef.current.setAttribute('fill-opacity', frame.cutoutOpacity.toFixed(4));
+      if (maskLockupRef.current) {
+        maskLockupRef.current.setAttribute('opacity', frame.cutoutOpacity.toFixed(4));
       }
       if (curtainRectRef.current) {
         curtainRectRef.current.setAttribute('opacity', frame.curtainOpacity.toFixed(4));
       }
-      if (solidTextRef.current) {
-        solidTextRef.current.setAttribute('opacity', frame.solidOpacity.toFixed(4));
-        solidTextRef.current.style.filter =
+      if (solidLockupRef.current) {
+        solidLockupRef.current.setAttribute('opacity', frame.solidOpacity.toFixed(4));
+        solidLockupRef.current.style.filter =
           frame.shadeBlurPx > 0.05 ? `blur(${frame.shadeBlurPx}px)` : 'none';
       }
 
-      // Directional shade-in gradient stops across "VONTA"
+      // Directional shade-in gradient stops sweeping smoothly across [V Emblem] + "VONTA"
       const lead = Math.min(1, frame.shadeSweepProgress * 1.35);
       const trail = Math.max(0, frame.shadeSweepProgress * 1.35 - 0.35);
       if (shadeStopTrailRef.current) {
@@ -135,11 +176,11 @@ export function VontaSplashScreen({ visible, onComplete }: VontaSplashScreenProp
           frame.shadeSweepProgress >= 0.98 ? '1' : '0'
         );
       }
-      if (solidTextRef.current) {
+      if (solidLockupRef.current) {
         if (frame.shadeSweepProgress >= 0.995) {
-          solidTextRef.current.removeAttribute('mask');
+          solidLockupRef.current.removeAttribute('mask');
         } else {
-          solidTextRef.current.setAttribute('mask', `url(#${shadeMaskId})`);
+          solidLockupRef.current.setAttribute('mask', `url(#${shadeMaskId})`);
         }
       }
 
@@ -183,8 +224,8 @@ export function VontaSplashScreen({ visible, onComplete }: VontaSplashScreenProp
     prefersReducedMotion,
     metrics.cx,
     metrics.cy,
-    metrics.targetOffsetX,
-    metrics.targetOffsetY,
+    zoomTargetOffsetX,
+    zoomTargetOffsetY,
     shadeMaskId,
   ]);
 
@@ -193,9 +234,11 @@ export function VontaSplashScreen({ visible, onComplete }: VontaSplashScreenProp
   const textStyle = {
     fontFamily: 'var(--font-display)',
     fontWeight: 700,
-    fontSize: `${metrics.fontSize}px`,
+    fontSize: `${scaledFs}px`,
     letterSpacing: '0.06em',
   } as const;
+
+  const sweepHalfW = scaledTotalW * 0.56;
 
   return (
     <div
@@ -218,15 +261,25 @@ export function VontaSplashScreen({ visible, onComplete }: VontaSplashScreenProp
           <linearGradient
             id={shadeGradId}
             gradientUnits="userSpaceOnUse"
-            x1={metrics.cx - metrics.fontSize * 2.15}
-            y1={metrics.cy - metrics.fontSize * 0.45}
-            x2={metrics.cx + metrics.fontSize * 2.15}
-            y2={metrics.cy + metrics.fontSize * 0.45}
+            x1={metrics.cx - sweepHalfW}
+            y1={metrics.cy - scaledFs * 0.45}
+            x2={metrics.cx + sweepHalfW}
+            y2={metrics.cy + scaledFs * 0.45}
           >
             <stop offset="0%" stopColor="white" stopOpacity="1" />
             <stop ref={shadeStopTrailRef} offset="0%" stopColor="white" stopOpacity="0" />
             <stop ref={shadeStopLeadRef} offset="0%" stopColor="white" stopOpacity="0" />
             <stop offset="100%" stopColor="white" stopOpacity="0" />
+          </linearGradient>
+
+          <linearGradient id={leftFacetGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FF862A" />
+            <stop offset="100%" stopColor="#FA711B" />
+          </linearGradient>
+
+          <linearGradient id={rightFacetGradId} x1="25%" y1="0%" x2="75%" y2="100%">
+            <stop offset="0%" stopColor="#FD5D04" />
+            <stop offset="100%" stopColor="#EE4A00" />
           </linearGradient>
 
           <mask id={shadeMaskId}>
@@ -249,22 +302,28 @@ export function VontaSplashScreen({ visible, onComplete }: VontaSplashScreenProp
           >
             <rect x="0" y="0" width={metrics.width} height={metrics.height} fill="white" />
             <g ref={maskGroupRef}>
-              <text
-                ref={maskTextRef}
-                x={metrics.cx}
-                y={metrics.cy}
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill="black"
-                style={textStyle}
-              >
-                VONTA
-              </text>
+              <g ref={maskLockupRef} opacity="0">
+                <path
+                  d={VONTA_EMBLEM_SILHOUETTE_PATH}
+                  transform={emblemTransform}
+                  fill="black"
+                />
+                <text
+                  x={textX}
+                  y={metrics.cy}
+                  textAnchor="start"
+                  dominantBaseline="central"
+                  fill="black"
+                  style={textStyle}
+                >
+                  VONTA
+                </text>
+              </g>
             </g>
           </mask>
         </defs>
 
-        {/* Solid VONTA canvas curtain with vector letterform cutout */}
+        {/* Solid VONTA canvas curtain with unified V-emblem + VONTA letterform cutout */}
         <rect
           ref={curtainRectRef}
           x="0"
@@ -275,21 +334,26 @@ export function VontaSplashScreen({ visible, onComplete }: VontaSplashScreenProp
           style={{ fill: 'var(--vonta-bg-canvas)' }}
         />
 
-        {/* Foreground "VONTA" wordmark that shades in solidly, then turns transparent into the cutout */}
+        {/* Foreground faceted V emblem + "VONTA" wordmark sharing identical shade-in, dissolve, and zoom-through */}
         <g ref={solidGroupRef}>
-          <text
-            ref={solidTextRef}
-            x={metrics.cx}
-            y={metrics.cy}
-            textAnchor="middle"
-            dominantBaseline="central"
-            style={{
-              ...textStyle,
-              fill: 'var(--vonta-text-primary)',
-            }}
-          >
-            VONTA
-          </text>
+          <g ref={solidLockupRef} data-testid="vonta-splash-lockup">
+            <g transform={emblemTransform} data-testid="vonta-splash-emblem">
+              <path d={VONTA_EMBLEM_LEFT_FACET_PATH} fill={`url(#${leftFacetGradId})`} />
+              <path d={VONTA_EMBLEM_RIGHT_FACET_PATH} fill={`url(#${rightFacetGradId})`} />
+            </g>
+            <text
+              x={textX}
+              y={metrics.cy}
+              textAnchor="start"
+              dominantBaseline="central"
+              style={{
+                ...textStyle,
+                fill: 'var(--vonta-text-primary)',
+              }}
+            >
+              VONTA
+            </text>
+          </g>
         </g>
       </svg>
     </div>

@@ -19,7 +19,7 @@ import {
 import { ProfileMenu } from './ProfileMenu';
 import { ProjectClock } from './ProjectClock';
 import { ProjectHeaderActions } from './ProjectHeaderActions';
-import { VontaWordmark } from './VontaWordmark';
+import { VontaEmblemMark } from './VontaWordmark';
 
 type OpenMenuKey = 'project' | 'warehouse' | 'overflow' | 'profile' | null;
 
@@ -209,7 +209,7 @@ export function PrivateNavbar({
             data-testid="vonta-navbar-logo"
             className="inline-flex shrink-0 items-center rounded py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
           >
-            <VontaWordmark className="h-[22px] w-auto sm:h-[26px]" alt="VONTA" />
+            <VontaEmblemMark className="h-[26px] w-auto sm:h-[30px]" alt="VONTA" />
           </Link>
 
           {inProjectContext && routes ? (

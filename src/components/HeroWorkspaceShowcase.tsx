@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { SpatialViewport3D, type CameraFocusCommand } from './SpatialViewport3D';
 import { WorkspaceCompassWidget } from './WorkspaceCompassWidget';
-import { VontaWordmark } from './VontaWordmark';
+import { VontaEmblemMark } from './VontaWordmark';
 import {
   buildPaviliunShowcaseData,
   EXPERIENCE_3D_LAYERS,
@@ -158,7 +158,7 @@ export default function HeroWorkspaceShowcase() {
           {/* Top navigation bar inside workspace */}
           <div className="vt-hero-showcase-topbar">
             <div className="vt-hero-showcase-topbar-brand">
-              <VontaWordmark className="h-[20px] w-auto" />
+              <VontaEmblemMark className="h-[24px] w-auto" alt="VONTA" />
               <span className="vt-hero-showcase-slash" aria-hidden="true">
                 /
               </span>

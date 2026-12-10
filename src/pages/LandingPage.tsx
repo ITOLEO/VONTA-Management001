@@ -32,6 +32,7 @@ import ContactChannelsSection from '../components/ContactChannelsSection';
 import MostOftenAskedSection from '../components/MostOftenAskedSection';
 import VontaAiBridgeSection from '../components/VontaAiBridgeSection';
 import VontaLogoMarquee from '../components/VontaLogoMarquee';
+import { VontaEmblemMark } from '../components/VontaWordmark';
 import workerRoleImg from '../assets/images/vonta_role_worker_1796006931410.jpg';
 import mandorRoleImg from '../assets/images/vonta_role_mandor_1796006934399.jpg';
 import accountingRoleImg from '../assets/images/vonta_role_accounting_1796006933906.jpg';
@@ -402,6 +403,7 @@ export function LandingPage({ section = 'overview' }: { section?: PublicSection 
                 src={HERO_VIDEO_WEB_SRC}
                 poster={HERO_VIDEO_POSTER_SRC}
                 title="VONTA MANAGEMENT"
+                titleLeading={<VontaEmblemMark className="scroll-expand__title-emblem" />}
                 scrollHint="Scroll to expand"
                 startWidth={28}
                 startHeight={33}

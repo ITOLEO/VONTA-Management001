@@ -23,6 +23,7 @@ export interface ScrollExpandProps extends Omit<HTMLAttributes<HTMLDivElement>, 
   poster?: string;
   alt?: string;
   title?: string;
+  titleLeading?: ReactNode;
   scrollHint?: string;
   startWidth?: number;
   startHeight?: number;
@@ -50,6 +51,7 @@ export default function ScrollExpand({
   poster = '',
   alt = '',
   title = '',
+  titleLeading,
   scrollHint = '',
   startWidth = 42,
   startHeight = 58,
@@ -282,7 +284,7 @@ export default function ScrollExpand({
       track.style.height = `${stageH * (1 + Math.max(0, c.scrollDistance) + Math.max(0, c.holdDistance))}px`;
 
       const w = root.clientWidth || stageH;
-      stage.style.setProperty('--se-title-size', `${clamp(w * 0.053, 18, 76)}px`);
+      stage.style.setProperty('--se-title-size', `${clamp(w * 0.047, 16, 68)}px`);
       stage.style.setProperty('--se-start-height', `${c.startHeight}%`);
     };
 
@@ -418,7 +420,8 @@ export default function ScrollExpand({
                 data-testid="scroll-expand-title"
                 className="scroll-expand__title scroll-expand__title--outer"
               >
-                {title}
+                {titleLeading}
+                <span className="scroll-expand__title-text">{title}</span>
               </div>
             </div>
           ) : null}
@@ -436,7 +439,8 @@ export default function ScrollExpand({
                   ref={innerTitleRef}
                   className="scroll-expand__title scroll-expand__title--inner"
                 >
-                  {title}
+                  {titleLeading}
+                  <span className="scroll-expand__title-text">{title}</span>
                 </div>
               </div>
             ) : null}

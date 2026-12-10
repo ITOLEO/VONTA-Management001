@@ -172,18 +172,34 @@ html[data-theme='dark'] .scroll-expand__pixel-cell {
 .scroll-expand__title {
   margin: 0;
   padding: 0 clamp(16px, 4vw, 48px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28em;
   text-align: center;
   font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
-  font-size: var(--se-title-size, clamp(18px, 5.3vw, 76px));
+  font-size: var(--se-title-size, clamp(16px, 4.7vw, 68px));
   font-weight: 800;
   line-height: 1.02;
-  letter-spacing: 0.22em;
-  word-spacing: 0.14em;
-  text-indent: 0.22em;
   white-space: nowrap;
   pointer-events: none;
   user-select: none;
   will-change: opacity, transform;
+}
+
+.scroll-expand__title-text {
+  display: inline-block;
+  letter-spacing: 0.22em;
+  word-spacing: 0.14em;
+  margin-right: -0.22em;
+}
+
+.scroll-expand__title-emblem {
+  display: block;
+  height: 0.88em;
+  width: auto;
+  flex-shrink: 0;
+  transform: translateY(-0.02em);
 }
 
 .scroll-expand__title--outer {
@@ -195,6 +211,10 @@ html[data-theme='dark'] .scroll-expand__pixel-cell {
   text-shadow:
     0 6px 28px rgba(11, 18, 32, 0.55),
     0 2px 8px rgba(11, 18, 32, 0.35);
+}
+
+.scroll-expand__title--inner .scroll-expand__title-emblem {
+  filter: drop-shadow(0 6px 22px rgba(11, 18, 32, 0.45));
 }
 
 /* Positioned directly underneath the video block bottom edge */

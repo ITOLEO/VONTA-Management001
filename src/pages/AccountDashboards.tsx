@@ -19,7 +19,8 @@ import {
 } from '../domain/demoAccounts';
 import { useAuth } from '../context/AuthContext';
 import FeaturePanoramaBanner from '../components/FeaturePanoramaBanner';
-import { Brand, PublicFooter, PublicHeader } from '../components/PublicSiteChrome';
+import { PublicFooter, PublicHeader } from '../components/PublicSiteChrome';
+import { VontaEmblemMark } from '../components/VontaWordmark';
 
 export const SampleRole = createContext<DemoRole | null>(null);
 
@@ -95,7 +96,9 @@ export function ConsoleShell({
   return (
     <div className="vt-console">
       <header>
-        <Brand />
+        <Link to="/" className="vt-brand" aria-label="VONTA home">
+          <VontaEmblemMark className="h-[30px] w-auto" alt="VONTA" />
+        </Link>
         {action || <Link to="/">Home</Link>}
       </header>
       {showPanorama && <FeaturePanoramaBanner />}
