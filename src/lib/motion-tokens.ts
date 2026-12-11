@@ -3,6 +3,7 @@ export const motionTokens = {
     enter: [0.22, 1, 0.36, 1] as const,
     standard: [0.2, 0, 0, 1] as const,
     exit: [0.4, 0, 1, 1] as const,
+    inOut: [0.42, 0, 0.58, 1] as const,
   },
   duration: {
     instant: 0.08,
@@ -16,6 +17,7 @@ export const motionTokens = {
   },
   spring: {
     snappy: { type: 'spring', stiffness: 520, damping: 32 } as const,
+    responsive: { type: 'spring', stiffness: 500, damping: 36 } as const,
     morph: { type: 'spring', stiffness: 420, damping: 34 } as const,
     smooth: { type: 'spring', stiffness: 320, damping: 32 } as const,
   },

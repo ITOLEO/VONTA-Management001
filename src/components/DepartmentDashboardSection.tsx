@@ -1,24 +1,31 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, ChevronLeft, ChevronRight, Filter, TrendingUp } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Filter } from 'lucide-react';
 import type { Department, SpatialPin } from '../domain/types';
 import type { ProjectDepartment } from '../domain/departmentCatalog';
 import { seedDefaultDepartments } from '../domain/departmentCatalog';
 import type { DepartmentAttendanceDayMetric } from '../domain/attendanceEngine';
 import {
-  buildAxisTicks,
   computeApprovedRingMetric,
   computeAttendanceBarChartModel,
   computeAttendanceDistribution,
   computeWorkPinBarChartModel,
-  computeWorkPinTrend,
   filterPinsForDashboard,
   type DashboardGranularity,
   type DashboardValueMode,
 } from '../domain/dashboardAnalytics';
+import {
+  buildApprovedDonutData,
+  buildAttendanceBarData,
+  buildWorkPinsWaffleData,
+  type WorkPinsWaffleScope,
+} from '../domain/opsChartAdapters';
 import SegmentedControl from './SegmentedControl';
 import { DatePicker } from './DatePicker';
 import { ChipGroup } from './ChipGroup';
+import { DonutChart } from './DonutChart';
+import { WaffleChart } from './WaffleChart';
+import { BarChart } from './BarChart';
 import { formatIsoDateLocal, parseIsoDateLocal } from '../utils/datePickerHelpers';
 
 export interface DepartmentDashboardSectionProps {
@@ -34,8 +41,6 @@ export interface DepartmentDashboardSectionProps {
   projectTimezone?: string;
   defaultSelectedDate?: string;
 }
-
-const PLOT_BAR_MAX_PX = 128;
 
 function useHorizontalScrollControls(ref: React.RefObject<HTMLDivElement | null>, depKey: string) {
   const [canLeft, setCanLeft] = useState(false);
@@ -76,7 +81,7 @@ function useHorizontalScrollControls(ref: React.RefObject<HTMLDivElement | null>
     (dir: -1 | 1) => {
       const el = ref.current;
       if (!el) return;
-      const step = Math.max(180, Math.round(el.clientWidth * 0.65));
+      const step = Math.max(220, Math.round(el.clientWidth * 0.65));
       el.scrollBy({ left: dir * step, behavior: 'smooth' });
     },
     [ref]
@@ -87,14 +92,9 @@ function useHorizontalScrollControls(ref: React.RefObject<HTMLDivElement | null>
 
 /**
  * VONTA 05 — Department Operations & Attendance Dashboard:
- * - Equal 360px outer height cards with identical Header (44px), Plot Area (224px), and Footer (60px)
- *   so switching Day / Month / Year, Department, or Count / % never shifts card or plot bounds.
- * - Card 1: Approved Pins ring independent of attendance (no decorative check icon in corner).
- * - Card 2: Work Pins approved-only bars with Y from 0 to total eligible Pins (All) or department total
- *   (single dept), or 0–100% in % mode, with units, light gridlines, exact counts, empty state & Trend view.
- * - Card 3: Attendance bars (Present, Approved leave, Absent, Pending check-in), zero-height bars at 0,
- *   scheduled attendances across shifts labeling, Present / (Present + Absent) presence rate with "—" when
- *   undefined, and Partial coverage banner removed while preserving underlying coverage rules.
+ * - Card 1: Approved Pins — animated DonutChart with rounded segments, rolling center readout, and synced legend.
+ * - Card 2: Work Pins — animated 10x10 WaffleChart with persistent travelling cells, shape variety, and All | Approved toggle.
+ * - Card 3: Attendance — animated compact BarChart with spring morphing, dashed average line, and pointer/keyboard scrubbing.
  */
 export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProps> = ({
   pins,
@@ -115,10 +115,9 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
   const [granularity, setGranularity] = useState<DashboardGranularity>('month');
   const [selectedDate, setSelectedDate] = useState<string>(defaultSelectedDate);
   const [valueMode, setValueMode] = useState<DashboardValueMode>('count');
-  const [workChartView, setWorkChartView] = useState<'bars' | 'trend'>('bars');
+  const [workScope, setWorkScope] = useState<WorkPinsWaffleScope>('all');
 
   const cardsRowRef = useRef<HTMLDivElement | null>(null);
-  const workBarsScrollRef = useRef<HTMLDivElement | null>(null);
 
   const eligiblePins = useMemo(
     () =>
@@ -134,6 +133,11 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
 
   const approvedRing = useMemo(() => computeApprovedRingMetric(eligiblePins), [eligiblePins]);
 
+  const approvedDonut = useMemo(
+    () => buildApprovedDonutData(approvedRing, valueMode),
+    [approvedRing, valueMode]
+  );
+
   const workPinChart = useMemo(
     () =>
       computeWorkPinBarChartModel({
@@ -145,16 +149,15 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
     [eligiblePins, catalogDepartments, selectedDepartment, valueMode]
   );
 
-  const pinTrend = useMemo(
+  const workWaffle = useMemo(
     () =>
-      computeWorkPinTrend({
-        pins,
+      buildWorkPinsWaffleData({
+        eligible: eligiblePins,
+        departments: catalogDepartments,
         departmentFilter: selectedDepartment,
-        selectedDate,
-        granularity,
-        timezone: projectTimezone,
+        scope: workScope,
       }),
-    [pins, selectedDepartment, selectedDate, granularity, projectTimezone]
+    [eligiblePins, catalogDepartments, selectedDepartment, workScope]
   );
 
   const filteredAttendanceDays = useMemo(() => {
@@ -187,49 +190,20 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
     [attendanceDist, granularity, valueMode]
   );
 
-  const cardsRowScroll = useHorizontalScrollControls(cardsRowRef, `${granularity}-${selectedDepartment}`);
-  const workBarsScroll = useHorizontalScrollControls(
-    workBarsScrollRef,
-    `${workPinChart.bars.length}-${selectedDepartment}-${workChartView}`
+  const attendanceBar = useMemo(
+    () =>
+      buildAttendanceBarData({
+        attendanceChart,
+        attendanceDist,
+        valueMode,
+      }),
+    [attendanceChart, attendanceDist, valueMode]
   );
 
-  // Donut geometry
-  const radius = 48;
-  const circumference = 2 * Math.PI * radius;
-  const ringPct = approvedRing.approvedPercent ?? 0;
-  const dashOffset = circumference * (1 - ringPct / 100);
-
-  // Trend SVG geometry (approved counts vs eligible total or 0..100%)
-  const trendMaxY = useMemo(() => {
-    if (valueMode === 'percent') return 100;
-    return Math.max(1, workPinChart.totalEligible, ...pinTrend.map((pt) => pt.eligibleCount));
-  }, [pinTrend, valueMode, workPinChart.totalEligible]);
-
-  const trendTicks = useMemo(
-    () => buildAxisTicks(trendMaxY, valueMode === 'percent'),
-    [trendMaxY, valueMode]
+  const cardsRowScroll = useHorizontalScrollControls(
+    cardsRowRef,
+    `${granularity}-${selectedDepartment}-${workScope}`
   );
-
-  const trendPolylinePoints = useMemo(() => {
-    if (pinTrend.length === 0) return '';
-    const leftX = 34;
-    const rightX = 252;
-    const topY = 14;
-    const bottomY = 122;
-    const usableW = rightX - leftX;
-    const usableH = bottomY - topY;
-    return pinTrend
-      .map((pt, idx) => {
-        const x =
-          pinTrend.length === 1
-            ? leftX + usableW / 2
-            : leftX + (idx / (pinTrend.length - 1)) * usableW;
-        const val = valueMode === 'percent' ? pt.approvedPercent : pt.approvedCount;
-        const y = bottomY - (val / trendMaxY) * usableH;
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ');
-  }, [pinTrend, valueMode, trendMaxY]);
 
   const periodLabel =
     granularity === 'day'
@@ -238,20 +212,19 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
         ? selectedDate.slice(0, 7)
         : selectedDate.slice(0, 4);
 
+  const approvedPct = Math.round(approvedRing.approvedPercent ?? 0);
+
   return (
     <section
       data-testid="overview-department-dashboard"
       aria-labelledby="department-ops-heading"
       className="space-y-4"
     >
-      {/* Shared Filter & Controls Header (unboxed directly on page canvas) */}
+      {/* Shared Filter & Controls Header */}
       <div className="flex flex-col gap-3 pb-1">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2
-              id="department-ops-heading"
-              className="vonta-section-title text-[#1B2A4A]"
-            >
+            <h2 id="department-ops-heading" className="vonta-section-title text-[#1B2A4A]">
               Department Operations &amp; Attendance
             </h2>
             <p className="mt-0.5 text-[13px] leading-[18px] text-[#4F5C67]">
@@ -307,7 +280,7 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
           </div>
         </div>
 
-        {/* Shared Department Filter Strip (includes 5th+ catalog departments) */}
+        {/* Shared Department Filter Strip */}
         <div className="flex flex-wrap items-center gap-2">
           <Filter className="h-4 w-4 shrink-0 text-[#4F5C67]" aria-hidden="true" />
           <ChipGroup
@@ -333,7 +306,7 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
         </div>
       </div>
 
-      {/* Three Equal-Height (360px) Plot Cards with Subdued Inset Carousel Arrows on Overflow */}
+      {/* Three Equal-Height Operational Motion Chart Cards */}
       <div className="relative">
         {cardsRowScroll.canLeft && (
           <button
@@ -362,14 +335,13 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
         <div
           ref={cardsRowRef}
           data-testid="ops-cards-row"
-          className="grid grid-cols-1 gap-5 md:flex md:snap-x md:snap-mandatory md:overflow-x-auto md:pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible lg:pb-0"
+          className="grid grid-cols-1 gap-5 md:flex md:snap-x md:snap-mandatory md:overflow-x-auto md:pb-1 lg:grid lg:grid-cols-3 lg:items-stretch lg:overflow-visible lg:pb-0"
         >
-          {/* Card 1: Approved Pins Ring (Independent of Attendance; No Decorative Corner Check Icon) */}
+          {/* Card 1: Approved Pins — Animated DonutChart */}
           <article
             data-testid="dashboard-approved-donut"
-            className="flex h-[360px] shrink-0 flex-col overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white px-5 py-4 md:w-[340px] md:snap-start lg:w-auto"
+            className="flex min-h-[416px] shrink-0 flex-col rounded-3xl border border-[#D9DEE2] bg-white px-5 py-4 md:w-[376px] md:snap-start lg:w-auto"
           >
-            {/* Common Header (44px) */}
             <div
               data-testid="ops-card-header-approved"
               className="flex h-[44px] shrink-0 items-start justify-between gap-2"
@@ -383,81 +355,35 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
                   {periodLabel}
                 </p>
               </div>
+              <span
+                data-testid="dashboard-donut-counts"
+                className="shrink-0 text-[12px] leading-[20px] font-semibold text-[#1B2A4A] tabular-nums"
+              >
+                {approvedRing.approvedCount}/{approvedRing.eligibleCount} ({approvedPct}%)
+              </span>
             </div>
 
-            {/* Common Plot Area (224px) */}
             <div
               data-testid="ops-card-plot-approved"
-              className="flex h-[224px] shrink-0 flex-col items-center justify-center overflow-hidden py-2"
+              className="flex flex-1 flex-col items-center justify-center py-3"
             >
-              <div className="relative flex h-32 w-32 items-center justify-center">
-                <svg viewBox="0 0 120 120" className="h-32 w-32 -rotate-90" aria-hidden="true">
-                  <circle
-                    cx="60"
-                    cy="60"
-                    r={radius}
-                    fill="none"
-                    stroke="#D9DEE2"
-                    strokeWidth="11"
-                  />
-                  {approvedRing.eligibleCount > 0 && approvedRing.approvedCount > 0 && (
-                    <circle
-                      cx="60"
-                      cy="60"
-                      r={radius}
-                      fill="none"
-                      stroke="#15803D"
-                      strokeWidth="11"
-                      strokeLinecap="round"
-                      strokeDasharray={circumference}
-                      strokeDashoffset={dashOffset}
-                    />
-                  )}
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center tabular-nums">
-                  {approvedRing.eligibleCount === 0 ? (
-                    <span className="text-[14px] font-semibold text-[#4F5C67]">0 / 0</span>
-                  ) : valueMode === 'percent' ? (
-                    <>
-                      <span className="text-[20px] font-bold text-[#1B2A4A]">
-                        {Math.round(ringPct)}%
-                      </span>
-                      <span className="text-[11px] text-[#4F5C67]">Approved</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="text-[20px] font-bold text-[#1B2A4A]">
-                        {approvedRing.approvedCount}/{approvedRing.eligibleCount}
-                      </span>
-                      <span className="text-[11px] text-[#4F5C67]">Approved</span>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {approvedRing.eligibleCount === 0 ? (
-                <p
-                  data-testid="dashboard-donut-empty"
-                  className="mt-3 text-[13px] font-medium text-[#4F5C67]"
-                >
-                  No eligible Pins.
-                </p>
-              ) : (
-                <p
-                  data-testid="dashboard-donut-counts"
-                  className="mt-3 text-center text-[12px] leading-[18px] text-[#4F5C67] tabular-nums"
-                >
-                  <strong className="text-[#1B2A4A]">{approvedRing.approvedCount}</strong> of{' '}
-                  <strong className="text-[#1B2A4A]">{approvedRing.eligibleCount}</strong> eligible
-                  Pins QC-approved ({Math.round(ringPct)}%)
-                </p>
-              )}
+              <DonutChart
+                data={approvedDonut.data}
+                label="Approved Pins breakdown"
+                unit={approvedDonut.unit}
+                totalLabel={approvedDonut.totalLabel}
+                size={156}
+                thickness={18}
+                groupBelow={0}
+                maxSegments={6}
+                legendAction="select"
+                emptyLabel="No eligible Pins."
+              />
             </div>
 
-            {/* Common Footer (60px) */}
             <div
               data-testid="ops-card-footer-approved"
-              className="grid h-[60px] shrink-0 grid-cols-3 items-center divide-x divide-[#E6E8EB] border-t border-[#E6E8EB] pt-2 text-center text-[12px] tabular-nums"
+              className="grid min-h-[54px] shrink-0 grid-cols-3 items-center divide-x divide-[#E6E8EB] border-t border-[#E6E8EB] pt-2.5 text-center text-[12px] tabular-nums"
             >
               <div className="px-2">
                 <div className="leading-[16px] font-bold text-[#1B2A4A]">
@@ -480,12 +406,11 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
             </div>
           </article>
 
-          {/* Card 2: Work Pins (Approved-Only Bars & Dated Trend) */}
+          {/* Card 2: Work Pins — Animated WaffleChart */}
           <article
             data-testid="dashboard-work-pins-chart"
-            className="flex h-[360px] shrink-0 flex-col overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white px-5 py-4 md:w-[340px] md:snap-start lg:w-auto"
+            className="flex min-h-[416px] shrink-0 flex-col rounded-3xl border border-[#D9DEE2] bg-white px-5 py-4 md:w-[376px] md:snap-start lg:w-auto"
           >
-            {/* Common Header (44px) */}
             <div
               data-testid="ops-card-header-pins"
               className="flex h-[44px] shrink-0 items-start justify-between gap-2"
@@ -495,268 +420,60 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
                   Work Pins
                 </h3>
                 <p className="truncate text-[12px] leading-[16px] text-[#4F5C67]">
-                  {workChartView === 'bars'
-                    ? selectedDepartment === 'All'
-                      ? 'QC-approved Pins by department'
-                      : `${selectedDepartment} · QC-approved Pins`
-                    : 'QC-approved trajectory from status history'}
+                  {workWaffle.subtitle}
                 </p>
               </div>
               <SegmentedControl
                 size="sm"
-                label="Work Pins chart mode"
+                label="Work Pins scope"
                 className="shrink-0"
-                value={workChartView}
-                onValueChange={(next) => setWorkChartView(next as 'bars' | 'trend')}
+                value={workScope}
+                onValueChange={(next) => setWorkScope(next as WorkPinsWaffleScope)}
                 options={[
                   {
-                    value: 'bars',
-                    label: 'Bars',
-                    icon: <BarChart3 className="h-3 w-3" />,
-                    testId: 'work-pins-mode-bars',
+                    value: 'all',
+                    label: 'All',
+                    testId: 'work-pins-scope-all',
                   },
                   {
-                    value: 'trend',
-                    label: 'Trend',
-                    icon: <TrendingUp className="h-3 w-3" />,
-                    testId: 'work-pins-mode-trend',
+                    value: 'approved',
+                    label: 'Approved',
+                    testId: 'work-pins-scope-approved',
                   },
                 ]}
               />
             </div>
 
-            {/* Common Plot Area (224px) */}
             <div
               data-testid="ops-card-plot-pins"
-              className="relative flex h-[224px] shrink-0 flex-col justify-end overflow-hidden py-2"
+              className="flex flex-1 flex-col items-center justify-center py-3"
             >
-              {workPinChart.isEmpty ? (
-                <div
-                  data-testid="work-pins-empty"
-                  className="flex h-full items-center justify-center text-center text-[13px] text-[#4F5C67]"
-                >
-                  No eligible Pins for this filter.
-                </div>
-              ) : workChartView === 'bars' ? (
-                <div data-testid="work-pins-bars-plot" className="flex h-full flex-col">
-                  {/* Unit label row */}
-                  <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-[#4F5C67]">
-                    <span data-testid="work-pins-y-unit">{workPinChart.unit}</span>
-                    <span className="tabular-nums">
-                      {valueMode === 'percent'
-                        ? 'Approved / eligible (%)'
-                        : `0–${workPinChart.yMax} eligible`}
-                    </span>
-                  </div>
-
-                  {/* Chart Body: Y-axis + Gridlines + Scrollable Bars */}
-                  <div className="relative flex min-h-0 flex-1 items-stretch">
-                    {/* Y-Axis Ticks */}
-                    <div
-                      data-testid="work-pins-y-axis"
-                      aria-hidden="true"
-                      className="flex w-[30px] shrink-0 flex-col justify-between pb-[34px] pr-1.5 pt-[16px] text-right text-[10px] leading-none font-medium text-[#4F5C67] tabular-nums"
-                    >
-                      {[...workPinChart.yTicks].reverse().map((tick) => (
-                        <span key={tick}>
-                          {valueMode === 'percent' ? `${tick}%` : tick}
-                        </span>
-                      ))}
-                    </div>
-
-                    {/* Gridlines + Bars Scroll Track */}
-                    <div className="relative min-w-0 flex-1">
-                      {/* Light horizontal gridlines aligned with bar plot region */}
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-0 top-[16px] bottom-[34px] flex flex-col justify-between"
-                      >
-                        <div className="border-t border-dashed border-[#D9DEE2]" />
-                        <div className="border-t border-dashed border-[#E6E8EB]" />
-                        <div className="border-b border-[#CBD2D9]" />
-                      </div>
-
-                      {workBarsScroll.canLeft && (
-                        <button
-                          type="button"
-                          aria-label="Scroll department bars left"
-                          onClick={() => workBarsScroll.scrollByDir(-1)}
-                          className="absolute left-0.5 top-[64px] z-10 flex h-6 w-6 items-center justify-center rounded-full border border-[#D9DEE2] bg-white/90 text-[#4F5C67] shadow-xs hover:text-[#1B2A4A]"
-                        >
-                          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      )}
-                      {workBarsScroll.canRight && (
-                        <button
-                          type="button"
-                          aria-label="Scroll department bars right"
-                          onClick={() => workBarsScroll.scrollByDir(1)}
-                          className="absolute right-0.5 top-[64px] z-10 flex h-6 w-6 items-center justify-center rounded-full border border-[#D9DEE2] bg-white/90 text-[#4F5C67] shadow-xs hover:text-[#1B2A4A]"
-                        >
-                          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      )}
-
-                      <div
-                        ref={workBarsScrollRef}
-                        className="relative flex h-full items-end gap-2 overflow-x-auto px-1"
-                      >
-                        {workPinChart.bars.map((bar) => {
-                          const barPx =
-                            bar.value > 0
-                              ? Math.max(2, Math.round(bar.barRatio * PLOT_BAR_MAX_PX))
-                              : 0;
-                          const displayLabel =
-                            valueMode === 'percent' ? `${bar.value}%` : String(bar.value);
-
-                          return (
-                            <div
-                              key={bar.key}
-                              data-testid={`work-pin-bar-${bar.label.toLowerCase().replace(/\s+/g, '-')}`}
-                              className="flex h-full min-w-[52px] flex-1 flex-col items-center justify-end"
-                            >
-                              <div className="flex h-[144px] w-full flex-col items-center justify-end">
-                                <span
-                                  data-testid={`work-pin-bar-value-${bar.label.toLowerCase().replace(/\s+/g, '-')}`}
-                                  className="mb-1 text-[11px] leading-[14px] font-semibold text-[#1B2A4A] tabular-nums"
-                                >
-                                  {displayLabel}
-                                </span>
-                                <div
-                                  data-testid={`work-pin-bar-fill-${bar.label.toLowerCase().replace(/\s+/g, '-')}`}
-                                  style={{
-                                    height: `${barPx}px`,
-                                    backgroundColor: '#15803D',
-                                  }}
-                                  className="w-full max-w-[36px] rounded-t-sm transition-[height] duration-150"
-                                  title={`${bar.label}: ${bar.approved} of ${bar.total} QC-approved (${bar.approvedPercent}%)`}
-                                />
-                              </div>
-                              <div className="flex h-[34px] w-full items-start justify-center pt-1.5">
-                                <span
-                                  className="w-full truncate text-center text-[11px] leading-[14px] font-medium text-[#4F5C67]"
-                                  title={bar.label}
-                                >
-                                  {bar.label}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div
-                  data-testid="work-pins-trend-plot"
-                  className="flex h-full flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between text-[10px] font-semibold text-[#4F5C67]">
-                    <span>{valueMode === 'percent' ? '%' : 'Pins'}</span>
-                    <span className="tabular-nums">
-                      {valueMode === 'percent' ? '0–100%' : `0–${trendMaxY} eligible`}
-                    </span>
-                  </div>
-                  <svg
-                    viewBox="0 0 264 148"
-                    className="h-[184px] w-full overflow-visible"
-                    role="img"
-                    aria-label="Work Pins approval trend"
-                  >
-                    {[...trendTicks].reverse().map((tick, idx, arr) => {
-                      const frac = arr.length === 1 ? 0 : idx / (arr.length - 1);
-                      const y = 14 + frac * 108;
-                      return (
-                        <g key={tick}>
-                          <line
-                            x1="34"
-                            y1={y}
-                            x2="254"
-                            y2={y}
-                            stroke={idx === arr.length - 1 ? '#CBD2D9' : '#E6E8EB'}
-                            strokeDasharray={idx === arr.length - 1 ? undefined : '3 3'}
-                          />
-                          <text
-                            x="28"
-                            y={y + 3}
-                            textAnchor="end"
-                            fontSize="9"
-                            fill="#4F5C67"
-                          >
-                            {valueMode === 'percent' ? `${tick}%` : tick}
-                          </text>
-                        </g>
-                      );
-                    })}
-                    {trendPolylinePoints && (
-                      <polyline
-                        fill="none"
-                        stroke="#15803D"
-                        strokeWidth="2.25"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        points={trendPolylinePoints}
-                      />
-                    )}
-                    {pinTrend.map((pt, idx) => {
-                      const leftX = 34;
-                      const rightX = 252;
-                      const usableW = rightX - leftX;
-                      const x =
-                        pinTrend.length === 1
-                          ? leftX + usableW / 2
-                          : leftX + (idx / (pinTrend.length - 1)) * usableW;
-                      const val = valueMode === 'percent' ? pt.approvedPercent : pt.approvedCount;
-                      const y = 122 - (val / trendMaxY) * 108;
-                      return (
-                        <g key={pt.bucketKey}>
-                          <circle
-                            cx={x}
-                            cy={y}
-                            r="3.5"
-                            fill="#15803D"
-                            stroke="#FFFFFF"
-                            strokeWidth="1.5"
-                          >
-                            <title>
-                              {pt.label}: {pt.approvedCount}/{pt.eligibleCount} approved (
-                              {pt.approvedPercent}%)
-                            </title>
-                          </circle>
-                          <text
-                            x={x}
-                            y="140"
-                            textAnchor="middle"
-                            fontSize="9"
-                            fill="#4F5C67"
-                          >
-                            {pt.label}
-                          </text>
-                        </g>
-                      );
-                    })}
-                  </svg>
-                </div>
-              )}
+              <WaffleChart
+                data={workWaffle.data}
+                label={`Work Pins — ${workWaffle.subtitle}`}
+                unit="pins"
+                rows={10}
+                columns={10}
+                showLegend
+                showTooltip
+                showRawInLegend={valueMode === 'count'}
+                emptyLabel={workWaffle.emptyLabel}
+                valueLabel="Pins"
+                shareLabel="Share"
+              />
             </div>
 
-            {/* Common Footer (60px) */}
             <div
               data-testid="ops-card-footer-pins"
-              className="flex h-[60px] shrink-0 items-center justify-between gap-2 border-t border-[#E6E8EB] pt-2 text-[12px]"
+              className="flex min-h-[54px] shrink-0 items-center justify-between gap-2 border-t border-[#E6E8EB] pt-2.5 text-[12px]"
             >
               <div className="min-w-0 space-y-0.5 text-[#4F5C67]">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#1B2A4A]">
-                    <span className="h-2.5 w-2.5 rounded-xs bg-[#15803D]" aria-hidden="true" />
-                    Approved (QC)
-                  </span>
+                <div className="truncate text-[12px] font-medium text-[#1B2A4A] tabular-nums">
+                  {workPinChart.totalEligible} eligible Pin
+                  {workPinChart.totalEligible === 1 ? '' : 's'}
                 </div>
                 <div className="truncate text-[11px] tabular-nums">
-                  {workPinChart.totalEligible} eligible Pin
-                  {workPinChart.totalEligible === 1 ? '' : 's'} · {approvedRing.approvedCount}{' '}
-                  approved
+                  {approvedRing.approvedCount} QC-approved · 100-unit grid
                 </div>
               </div>
               {pinListHref && (
@@ -770,12 +487,11 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
             </div>
           </article>
 
-          {/* Card 3: Attendance Distribution Bars */}
+          {/* Card 3: Attendance — Animated Compact BarChart */}
           <article
             data-testid="dashboard-daily-attendance"
-            className="flex h-[360px] shrink-0 flex-col overflow-hidden rounded-3xl border border-[#D9DEE2] bg-white px-5 py-4 md:w-[340px] md:snap-start lg:w-auto"
+            className="flex min-h-[416px] shrink-0 flex-col rounded-3xl border border-[#D9DEE2] bg-white px-5 py-4 md:w-[376px] md:snap-start lg:w-auto"
           >
-            {/* Common Header (44px) */}
             <div
               data-testid="ops-card-header-attendance"
               className="flex h-[44px] shrink-0 items-start justify-between gap-2"
@@ -796,10 +512,9 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
               </Link>
             </div>
 
-            {/* Common Plot Area (224px) */}
             <div
               data-testid="ops-card-plot-attendance"
-              className="flex h-[224px] shrink-0 flex-col justify-end overflow-hidden py-2"
+              className="flex flex-1 flex-col justify-center py-2"
             >
               {attendanceChart.isEmpty ? (
                 <div
@@ -810,91 +525,28 @@ export const DepartmentDashboardSection: React.FC<DepartmentDashboardSectionProp
                   <p className="mt-1 text-[12px]">Try switching Date or Day / Month granularity.</p>
                 </div>
               ) : (
-                <div data-testid="attendance-distribution-bars" className="flex h-full flex-col">
-                  {/* Unit label row */}
-                  <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-[#4F5C67]">
-                    <span data-testid="attendance-y-unit">{attendanceChart.unit}</span>
-                    <span className="tabular-nums">
-                      {valueMode === 'percent'
-                        ? 'Share of scheduled attendances'
-                        : `0–${attendanceChart.yMax} scheduled`}
-                    </span>
-                  </div>
-
-                  {/* Chart Body: Y-axis + Gridlines + 4 Status Bars */}
-                  <div className="relative flex min-h-0 flex-1 items-stretch">
-                    {/* Y-Axis Ticks */}
-                    <div
-                      data-testid="attendance-y-axis"
-                      aria-hidden="true"
-                      className="flex w-[30px] shrink-0 flex-col justify-between pb-[34px] pr-1.5 pt-[16px] text-right text-[10px] leading-none font-medium text-[#4F5C67] tabular-nums"
-                    >
-                      {[...attendanceChart.yTicks].reverse().map((tick) => (
-                        <span key={tick}>
-                          {valueMode === 'percent' ? `${tick}%` : tick}
-                        </span>
-                      ))}
-                    </div>
-
-                    {/* Gridlines + 4 Status Columns */}
-                    <div className="relative min-w-0 flex-1">
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-0 top-[16px] bottom-[34px] flex flex-col justify-between"
-                      >
-                        <div className="border-t border-dashed border-[#D9DEE2]" />
-                        <div className="border-t border-dashed border-[#E6E8EB]" />
-                        <div className="border-b border-[#CBD2D9]" />
-                      </div>
-
-                      <div className="relative grid h-full grid-cols-4 gap-1.5 px-1">
-                        {attendanceChart.bars.map((s) => {
-                          const barPx =
-                            s.value > 0
-                              ? Math.max(2, Math.round(s.barRatio * PLOT_BAR_MAX_PX))
-                              : 0;
-                          return (
-                            <div
-                              key={s.key}
-                              data-testid={`attendance-bar-${s.key}`}
-                              className="flex h-full min-w-0 flex-col items-center justify-end"
-                            >
-                              <div className="flex h-[144px] w-full flex-col items-center justify-end">
-                                <span
-                                  data-testid={`attendance-bar-value-${s.key}`}
-                                  className="mb-1 text-[11px] leading-[14px] font-semibold text-[#1B2A4A] tabular-nums"
-                                >
-                                  {valueMode === 'percent' ? `${s.percent}%` : s.count}
-                                </span>
-                                <div
-                                  data-testid={`attendance-bar-fill-${s.key}`}
-                                  style={{
-                                    height: `${barPx}px`,
-                                    backgroundColor: s.colorHex,
-                                  }}
-                                  className="w-full max-w-[34px] rounded-t-sm transition-[height] duration-150"
-                                  title={`${s.label}: ${s.count} (${s.percent}%)`}
-                                />
-                              </div>
-                              <div className="flex h-[34px] w-full items-start justify-center pt-1">
-                                <span className="line-clamp-2 text-center text-[10px] leading-[13px] font-medium text-[#4F5C67]">
-                                  {s.label}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
+                <div data-testid="attendance-distribution-bars" className="w-full">
+                  <BarChart
+                    compact
+                    testIdPrefix="attendance-barchart"
+                    data={attendanceBar.data}
+                    label={granularity === 'day' ? 'Daily Attendance' : 'Attendance'}
+                    period={attendanceBar.period}
+                    unit={attendanceBar.unit}
+                    averageLabel={attendanceBar.averageLabel}
+                    valueLabel={attendanceBar.valueLabel}
+                    categoryLabel={attendanceBar.categoryLabel}
+                    showAverage
+                    height={162}
+                    tone="budget"
+                  />
                 </div>
               )}
             </div>
 
-            {/* Common Footer (60px) — No Partial Coverage Banner */}
             <div
               data-testid="ops-card-footer-attendance"
-              className="flex h-[60px] shrink-0 flex-col justify-center space-y-1 border-t border-[#E6E8EB] pt-2 text-[12px] text-[#4F5C67]"
+              className="flex min-h-[54px] shrink-0 flex-col justify-center space-y-1 border-t border-[#E6E8EB] pt-2.5 text-[12px] text-[#4F5C67]"
             >
               <div className="flex items-center justify-between gap-2 tabular-nums">
                 <span className="truncate">Presence rate (Present / (Present + Absent))</span>

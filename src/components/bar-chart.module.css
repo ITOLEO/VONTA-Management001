@@ -1,0 +1,320 @@
+.figure {
+  margin: 0;
+  width: 100%;
+  font-family: var(--font-sans);
+  --bc-ink: #1b2a4a;
+  --bc-muted: #52606b;
+  --bc-grid: #e6e8eb;
+  --bc-baseline: #cbd5e1;
+  --bc-bar: #94a3b8;
+  --bc-bar-active: #1b2a4a;
+  --bc-bar-dim: rgba(148, 163, 184, 0.36);
+  --bc-cursor: rgba(27, 42, 74, 0.16);
+  --bc-mean: rgba(27, 42, 74, 0.45);
+  --bc-mean-label: #1b2a4a;
+}
+
+.figure[data-tone='usage'] {
+  --bc-bar: #c98667;
+  --bc-bar-active: #a64011;
+  --bc-bar-dim: rgba(201, 134, 103, 0.34);
+  --bc-cursor: rgba(166, 64, 17, 0.22);
+  --bc-mean: rgba(166, 64, 17, 0.52);
+  --bc-mean-label: #a64011;
+}
+
+:global(html[data-theme='dark']) .figure {
+  --bc-ink: #f1f5f9;
+  --bc-muted: #94a3b8;
+  --bc-grid: #243040;
+  --bc-baseline: #334155;
+  --bc-bar: #64748b;
+  --bc-bar-active: #f1f5f9;
+  --bc-bar-dim: rgba(100, 116, 139, 0.32);
+  --bc-cursor: rgba(241, 245, 249, 0.18);
+  --bc-mean: rgba(241, 245, 249, 0.48);
+  --bc-mean-label: #f8fafc;
+}
+
+:global(html[data-theme='dark']) .figure[data-tone='usage'] {
+  --bc-bar: #b66642;
+  --bc-bar-active: #f0824b;
+  --bc-bar-dim: rgba(182, 102, 66, 0.3);
+  --bc-cursor: rgba(240, 130, 75, 0.24);
+  --bc-mean: rgba(240, 130, 75, 0.56);
+  --bc-mean-label: #fdba74;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-bottom: 16px;
+  user-select: none;
+}
+
+.kind {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--bc-muted);
+}
+
+.value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 2.6vw, 2.25rem);
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  color: var(--bc-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  font-size: 0.52em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--bc-muted);
+}
+
+.when {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--bc-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.swap {
+  position: relative;
+  display: inline-grid;
+  align-items: center;
+}
+
+.swapText {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.roll {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  overflow: visible;
+  vertical-align: baseline;
+}
+
+.sizer {
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre;
+}
+
+.digits {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  white-space: pre;
+}
+
+.digit {
+  position: relative;
+  display: inline-block;
+}
+
+.chart {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  grid-template-rows: auto 24px;
+  column-gap: 14px;
+  row-gap: 8px;
+  width: 100%;
+  user-select: none;
+}
+
+.plot {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--bc-grid);
+  stroke-width: 1;
+}
+
+.baseline {
+  stroke: var(--bc-baseline);
+  stroke-width: 1;
+}
+
+.cursor {
+  stroke: var(--bc-cursor);
+  stroke-width: 1;
+}
+
+.bar {
+  fill: var(--bc-bar);
+  transition: fill 140ms ease, opacity 140ms ease;
+}
+
+.chart[data-scrubbing='true'] .bar {
+  fill: var(--bc-bar-dim);
+}
+
+.chart[data-scrubbing='true'] .bar[data-active='true'] {
+  fill: var(--bc-bar-active);
+}
+
+.mean {
+  stroke: var(--bc-mean);
+  stroke-width: 1.25;
+  stroke-dasharray: 3 4;
+}
+
+.gutter {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.tick,
+.meanLabel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  margin-top: -8px;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tick {
+  color: var(--bc-muted);
+  font-weight: 500;
+}
+
+.meanLabel {
+  color: var(--bc-mean-label);
+  font-weight: 700;
+}
+
+.tickText {
+  display: inline-block;
+}
+
+.axis {
+  grid-column: 1;
+  grid-row: 2;
+  position: relative;
+  height: 20px;
+  overflow: hidden;
+}
+
+.axisLabel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--bc-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.scrubber {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  position: relative;
+  z-index: 2;
+  cursor: crosshair;
+  touch-action: pan-y;
+  border-radius: 10px;
+  outline: none;
+}
+
+.scrubber:focus-visible {
+  outline: 2px solid var(--vonta-focus);
+  outline-offset: 2px;
+}
+
+.figure[data-compact='true'] .header {
+  margin-bottom: 10px;
+  gap: 1px;
+}
+
+.figure[data-compact='true'] .kind,
+.figure[data-compact='true'] .when {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.figure[data-compact='true'] .value {
+  font-size: 1.55rem;
+  line-height: 1.1;
+}
+
+.figure[data-compact='true'] .chart {
+  grid-template-columns: minmax(0, 1fr) 64px;
+  column-gap: 10px;
+}
+
+.figure[data-compact='true'] .tick,
+.figure[data-compact='true'] .meanLabel,
+.figure[data-compact='true'] .axisLabel {
+  font-size: 11px;
+}
+
+@media (max-width: 640px) {
+  .chart {
+    grid-template-columns: minmax(0, 1fr) 74px;
+    column-gap: 8px;
+  }
+
+  .tick,
+  .meanLabel,
+  .axisLabel {
+    font-size: 11px;
+  }
+}

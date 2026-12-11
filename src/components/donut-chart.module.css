@@ -1,0 +1,236 @@
+.figure {
+  margin: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--font-sans);
+  --surface: #ffffff;
+  --foreground: #1b2a4a;
+  --muted: #52606b;
+  --track: #e6e8eb;
+  --row-hover: #f4f3ef;
+  --series-1: #15803d;
+  --series-2: #d4652f;
+  --series-3: #0b63ce;
+  --series-4: #64748b;
+}
+
+:global(html[data-theme='dark']) .figure {
+  --surface: #151c26;
+  --foreground: #f1f5f9;
+  --muted: #94a3b8;
+  --track: #243040;
+  --row-hover: #1f2938;
+  --series-1: #22c55e;
+  --series-2: #f0824b;
+  --series-3: #60a5fa;
+  --series-4: #94a3b8;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ring {
+  position: relative;
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  outline: none;
+}
+
+.ring:focus-visible {
+  border-radius: 9999px;
+  outline: 2px solid var(--vonta-focus);
+  outline-offset: 4px;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  cursor: pointer;
+}
+
+.track {
+  fill: none;
+  stroke: var(--track);
+  opacity: 0.32;
+  transition: opacity 220ms ease;
+}
+
+.track[data-idle='true'] {
+  opacity: 0.9;
+}
+
+.segment {
+  fill: var(--slice);
+  transition: opacity 160ms ease;
+}
+
+.segment[data-dim='true'] {
+  opacity: 0.34;
+}
+
+.center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--inner, 64%);
+  transform: translate(-50%, -50%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  pointer-events: none;
+  user-select: none;
+}
+
+.readout {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  min-width: 0;
+  padding: 0 6px;
+}
+
+.centerLabel {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.centerValue {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.centerMeta {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.item {
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.row:hover,
+.row[data-active='true'] {
+  background-color: var(--row-hover);
+}
+
+.row[data-hidden='true'] {
+  opacity: 0.42;
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--vonta-focus);
+  outline-offset: -2px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: var(--slice);
+  flex-shrink: 0;
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rowLabel {
+  font-weight: 500;
+  color: var(--foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowMembers {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowValue {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rowShare {
+  flex-shrink: 0;
+  min-width: 34px;
+  text-align: right;
+  font-weight: 600;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
